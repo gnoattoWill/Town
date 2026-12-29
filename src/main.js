@@ -19,13 +19,12 @@ import {
   podePassar,
   WORLD_SIZE,
   HALF_WORLD,
-  wrapCoord,
-  wrapRelativeCoord,
   distanciaNoMundo,
   getTerrainInfoAt,
   createBiomeColor
 } from './world/terreno.js';
 import { CURVATURA_PADRAO } from './world/curvatura.js';
+import { criarCeu } from './render/atmosfera.js';
 import { criarDecoracao } from './render/decoracao.js';
 import { apareceNaTela, applyRollingLogShader, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
 import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarEsquiva, posarParry } from './render/animDefesa.js';
@@ -82,7 +81,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x93d5f5);
+    scene.add(criarCeu());
 
     const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 220);
     const baseCameraOffset = new THREE.Vector3(0, 7.6, 12.2);
@@ -122,7 +121,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // 3. SHADER ROLLING LOG (Eixo Z puro, ancorado em uPlayerPos.z)
     // ============================================================
     // ============================================================
-    // 4. FUNÇÕES TOROIDAIS E TERRENO PROCEDURAL QUADRADO (MINECRAFT)
+    // 4. TERRENO EM BLOCOS
     // ============================================================
     // Gera textura procedural periódica 512x512 em blocos (estilo Minecraft)
     const mapCanvas = document.createElement('canvas');
@@ -175,12 +174,10 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     // Chão, paredes e água em blocos
-    const terreno = criarTerreno(mapCanvas);
-    overworldGroup.add(terreno.grupo);
+    overworldGroup.add(criarTerreno(mapCanvas));
 
     // Árvores e cactos
-    const decoracao = criarDecoracao();
-    overworldGroup.add(decoracao.grupo);
+    overworldGroup.add(criarDecoracao());
 
     // ============================================================
     // 5. PERSONAGEM PRINCIPAL (Herói <= 256 tri) + MAGA (Party)
@@ -193,7 +190,7 @@ window.addEventListener('DOMContentLoaded', () => {
     overworldGroup.add(mageFollower);
 
     // ============================================================
-    // 6. CRISTAIS COLETÁVEIS (com shader Rolling Log + wrap relativo)
+    // 6. CRISTAIS COLETÁVEIS (com shader Rolling Log)
     // ============================================================
     const crystals = [];
     const crystalGeo = new THREE.OctahedronGeometry(0.42, 0);
@@ -221,6 +218,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // Pontos de descanso
     const fogueiras = PONTOS_DE_DESCANSO.map((ponto) => {
       const mesh = semCorteAutomatico(buildFogueiraMesh());
+      mesh.position.set(ponto.x, alturaDoChao(ponto.x, ponto.z), ponto.z);
       overworldGroup.add(mesh);
       return { ponto, mesh, chama: mesh.getObjectByName('Chama') };
     });
@@ -1346,22 +1344,11 @@ window.addEventListener('DOMContentLoaded', () => {
             const nz = my / Math.max(1, inputLen);
             const stepDist = state.moveSpeed * speedMult * dt;
 
-            const nextX = wrapCoord(state.playerPos.x + nx * stepDist);
-            const nextZ = wrapCoord(state.playerPos.z + nz * stepDist);
-
-            const prevPlayerX = state.playerPos.x;
-            const prevPlayerZ = state.playerPos.z;
+            const nextX = state.playerPos.x + nx * stepDist;
+            const nextZ = state.playerPos.z + nz * stepDist;
 
             if (podePassar(state.playerPos.x, state.playerPos.z, nextX, state.playerPos.z)) state.playerPos.x = nextX;
             if (podePassar(state.playerPos.x, state.playerPos.z, state.playerPos.x, nextZ)) state.playerPos.z = nextZ;
-
-            // Se o Herói atravessou a borda toroidal (-75 <-> +75), aplica o mesmo deslocamento à Maga
-            const shiftX = state.playerPos.x - prevPlayerX;
-            const shiftZ = state.playerPos.z - prevPlayerZ;
-            if (shiftX > HALF_WORLD) mageFollower.position.x += WORLD_SIZE;
-            else if (shiftX < -HALF_WORLD) mageFollower.position.x -= WORLD_SIZE;
-            if (shiftZ > HALF_WORLD) mageFollower.position.z += WORLD_SIZE;
-            else if (shiftZ < -HALF_WORLD) mageFollower.position.z -= WORLD_SIZE;
 
             state.playerAngle = Math.atan2(nx, nz);
             player.rotation.y = state.playerAngle;
@@ -1370,21 +1357,16 @@ window.addEventListener('DOMContentLoaded', () => {
           const alturaJogador = acompanharChao(passoJogador, alturaDoChao(state.playerPos.x, state.playerPos.z), dt);
           player.position.set(state.playerPos.x, alturaJogador, state.playerPos.z);
 
-          // Maga seguindo o Herói usando o menor delta toroidal
+          // Maga seguindo o Herói 
           const followDist = 1.55;
           const targetMageX = state.playerPos.x - Math.sin(state.playerAngle) * followDist;
           const targetMageZ = state.playerPos.z - Math.cos(state.playerAngle) * followDist;
 
-          let mageDx = targetMageX - mageFollower.position.x;
-          let mageDz = targetMageZ - mageFollower.position.z;
-          if (mageDx > HALF_WORLD) mageDx -= WORLD_SIZE;
-          else if (mageDx < -HALF_WORLD) mageDx += WORLD_SIZE;
-          if (mageDz > HALF_WORLD) mageDz -= WORLD_SIZE;
-          else if (mageDz < -HALF_WORLD) mageDz += WORLD_SIZE;
-
+          const mageDx = targetMageX - mageFollower.position.x;
+          const mageDz = targetMageZ - mageFollower.position.z;
           const followLerp = Math.min(1, dt * 6);
-          mageFollower.position.x = wrapRelativeCoord(mageFollower.position.x + mageDx * followLerp, state.playerPos.x);
-          mageFollower.position.z = wrapRelativeCoord(mageFollower.position.z + mageDz * followLerp, state.playerPos.z);
+          mageFollower.position.x += mageDx * followLerp;
+          mageFollower.position.z += mageDz * followLerp;
           // Cortando caminho, a Maga pode passar por cima da água: não afunda até o leito do mar
           const chaoMaga = Math.max(-ALTURA_NIVEL, alturaDoChao(mageFollower.position.x, mageFollower.position.z));
           mageFollower.position.y = acompanharChao(passoMaga, chaoMaga, dt);
@@ -1411,14 +1393,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
           sunLight.position.set(state.playerPos.x + 16, alturaCamera + 26, state.playerPos.z + 14);
           sunLight.target.position.set(state.playerPos.x, alturaCamera, state.playerPos.z);
-          terreno.atualizar(state.playerPos.x, state.playerPos.z);
-          decoracao.atualizar(state.playerPos.x, state.playerPos.z);
           mirar(camera);
-          terreno.esconderForaDaTela();
 
           for (const f of fogueiras) {
-            f.mesh.position.x = wrapRelativeCoord(f.ponto.x, state.playerPos.x);
-            f.mesh.position.z = wrapRelativeCoord(f.ponto.z, state.playerPos.z);
             f.mesh.visible = apareceNaTela(f.mesh.position.x, 1, f.mesh.position.z, 4);
             f.chama.scale.y = 1 + Math.sin(elapsedTotal * 9) * 0.12;
             f.chama.rotation.y = elapsedTotal * 1.5;
@@ -1427,8 +1404,6 @@ window.addEventListener('DOMContentLoaded', () => {
           for (const c of crystals) {
             if (c.userData.collected) continue;
             c.rotation.y += dt * 1.8;
-            c.position.x = wrapRelativeCoord(c.userData.baseX, state.playerPos.x);
-            c.position.z = wrapRelativeCoord(c.userData.baseZ, state.playerPos.z);
             c.position.y = c.userData.baseY + 0.65 + Math.sin(elapsedTotal * 2.5 + c.userData.phase) * 0.15;
             c.visible = apareceNaTela(c.position.x, c.position.y, c.position.z, 0.6);
             const perto = Math.hypot(c.position.x - state.playerPos.x, c.position.z - state.playerPos.z) < 1.35;
@@ -1456,8 +1431,8 @@ window.addEventListener('DOMContentLoaded', () => {
               ind.position.y = 1.55 + Math.sin(elapsedTotal * 3 + en.phase) * 0.12;
             }
 
-            const dispX = wrapRelativeCoord(en.baseX, state.playerPos.x);
-            const dispZ = wrapRelativeCoord(en.baseZ, state.playerPos.z);
+            const dispX = en.baseX;
+            const dispZ = en.baseZ;
             const dx = state.playerPos.x - dispX;
             const dz = state.playerPos.z - dispZ;
             const dist = Math.hypot(dx, dz);
@@ -1466,8 +1441,8 @@ window.addEventListener('DOMContentLoaded', () => {
               if (dist < 7.5 && dist > 0.1) {
                 const nx = dx / dist;
                 const nz = dz / dist;
-                const tx = wrapCoord(en.baseX + nx * 2.35 * dt);
-                const tz = wrapCoord(en.baseZ + nz * 2.35 * dt);
+                const tx = en.baseX + nx * 2.35 * dt;
+                const tz = en.baseZ + nz * 2.35 * dt;
                 if (podePassar(en.baseX, en.baseZ, tx, tz)) {
                   en.baseX = tx;
                   en.baseZ = tz;
@@ -1480,9 +1455,9 @@ window.addEventListener('DOMContentLoaded', () => {
             }
 
             en.mesh.position.set(
-              wrapRelativeCoord(en.baseX, state.playerPos.x),
+              en.baseX,
               acompanharChao(en.passo, alturaDoChao(en.baseX, en.baseZ), dt),
-              wrapRelativeCoord(en.baseZ, state.playerPos.z)
+              en.baseZ
             );
             en.mesh.visible = apareceNaTela(en.mesh.position.x, en.mesh.position.y + 0.8, en.mesh.position.z, 1.6);
           }

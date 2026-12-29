@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.7 (visão distante) |
+| Versão | 0.8 (ilha e atmosfera) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -242,7 +242,7 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 
 **Tamanho da versão 1.0** `[PROPOSTA]`: 1 cidade, 3 áreas, 3 personagens, 10 a 12 inimigos, 3 chefes, 3 a 5 horas.
 
-**Exploração** `[JÁ EXISTE]`: mundo de 150 × 150 com curvatura no horizonte ("rolling log") e sem bordas: sair por um lado entra pelo outro. Tem campo, deserto, floresta, rios, mar e montanhas, além de minimapa e mapa-múndi. Essa curvatura é uma boa marca visual do jogo.
+**Exploração** `[JÁ EXISTE]`: uma ilha dentro de um quadrado de 150 × 150, cercada de mar até o horizonte, com curvatura ("rolling log"). O mundo não se repete: o mar é o limite. Tem campo, deserto, floresta, rios, mar e montanhas, além de minimapa e mapa-múndi. Essa curvatura é uma boa marca visual do jogo.
 
 **Relevo em blocos** `[JÁ EXISTE]`: o mundo é uma grade de 64 × 64 blocos com níveis de altura, no estilo dos RPGs táticos.
 
@@ -259,7 +259,9 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 - O acampamento e o ponto inicial são planos.
 - A câmera sobe sozinha quando um bloco esconderia o grupo.
 - Árvores no campo, pinheiros na floresta e cactos no deserto, sempre nos mesmos lugares. São só visuais: não bloqueiam a passagem.
-- Sem neblina. A curvatura padrão é 0,0035, com o horizonte a cerca de 47 unidades; objetos altos aparecem além dele. O mundo se repete a 75, por isso a curvatura mínima é 0,002.
+- Atmosfera: céu em degradê, clarão quente no horizonte e um leve azulado no que está longe, no máximo 35% em terra. Não esconde objetos distantes.
+- A curvatura padrão é 0,0035, com o horizonte a cerca de 47 unidades; objetos altos aparecem além dele.
+- O terreno é uma peça única, sempre desenhada inteira, para nenhum pedaço sumir.
 - A batalha ainda acontece em chão plano, e a altura não muda o dano.
 
 Para a 1.0, este é o **único** mapa grande. A cidade e as três áreas ficam dentro dele, uma por bioma `[PROPOSTA]`.
@@ -314,7 +316,7 @@ src/
   core/        relógio do jogo e leitura das músicas
   data/        inimigos, grupo, descanso e músicas
   audio/       efeitos e música gerados por código
-  render/      modelos, poses de defesa e curvatura do mundo
+  render/      modelos, poses de defesa e curvatura do mundo, terreno, plantas e atmosfera
   world/       terreno: níveis, rampas, passagem, triângulos dos blocos, plantas e curvatura
 vendor/        Three.js r128 guardado no projeto
 tests/
@@ -330,8 +332,8 @@ Sem Vite por enquanto: o jogo roda direto no GitHub Pages, sem compilar nada. At
 | Item | Meta |
 |---|---|
 | Quadros por segundo | 60, com opção de 30 (falta medir no seu celular) |
-| Chamadas de desenho | até 100 (hoje: até 71 em pé e 154 deitado, no navegador de teste: **acima da meta deitado**) |
-| Triângulos em cena | até 100 mil (hoje: pico de 54 mil) |
+| Chamadas de desenho | até 100 (hoje: até 79 em pé e 119 deitado, no navegador de teste: **acima da meta deitado**) |
+| Triângulos em cena | até 100 mil (hoje: pico de 32 mil) |
 | Resolução (`pixelRatio`) | limitada a 1,5; 2 no modo alto (hoje: 2) |
 | Texturas | até 1024 px |
 | Primeira carga | até 5 s |

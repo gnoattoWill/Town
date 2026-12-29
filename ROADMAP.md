@@ -51,6 +51,7 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Faísca no ponto de contato
 - [x] Terreno em blocos com níveis de altura, rampas, paredões e fundo do mar
 - [x] Visão distante sem neblina, com árvores e cactos
+- [x] Mundo em forma de ilha, sem repetição nas bordas, e shader de atmosfera
 - [ ] Reduzir os desenhos por quadro com o celular deitado (meta: 100)
 - [x] Janelas de parry e esquiva mais largas e sem indicador de tempo na tela
 - [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi

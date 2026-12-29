@@ -1,26 +1,9 @@
-// Mundo em forma de rosca: sair por um lado entra pelo outro. Funções puras.
+// O mundo é uma ilha: um quadrado de 150 x 150 com mar em toda a volta. Funções puras.
 
 export const WORLD_SIZE = 150;
 export const HALF_WORLD = WORLD_SIZE / 2;
 
-export function wrapCoord(v) {
-  let r = (v + HALF_WORLD) % WORLD_SIZE;
-  if (r < 0) r += WORLD_SIZE;
-  return r - HALF_WORLD;
-}
-
-export function wrapRelativeCoord(val, playerVal, size = WORLD_SIZE) {
-  const half = size / 2;
-  let d = val - playerVal;
-  while (d > half) d -= size;
-  while (d < -half) d += size;
-  return playerVal + d;
-}
-
-// Menor distância entre dois pontos, contando a passagem pela borda.
-export function distanciaNoMundo(x1, z1, x2, z2) {
-  return Math.hypot(wrapRelativeCoord(x1, x2) - x2, wrapRelativeCoord(z1, z2) - z2);
-}
+export const distanciaNoMundo = (x1, z1, x2, z2) => Math.hypot(x1 - x2, z1 - z2);
 
 // ------------------------------------------------------------
 // Blocos: o mundo é uma grade de 64 x 64 células. Cada uma tem um nível inteiro de altura
@@ -35,17 +18,26 @@ export const FOLGA_AGUA = 0.35;
 const DEGRAU_MAX = ALTURA_NIVEL * 1.3;
 
 const NIVEL_MONTANHA = 6;
+export const NIVEL_MAR_FUNDO = -4;
 
 function relevo(wx, wz) {
   const u = ((wx + HALF_WORLD) / WORLD_SIZE) * Math.PI * 2;
   const v = ((wz + HALF_WORLD) / WORLD_SIZE) * Math.PI * 2;
 
-  // Ruído periódico para emendar perfeitamente nas bordas
-  const h =
+  const ruido =
     0.38 * Math.sin(u * 2.0 + 0.5) * Math.cos(v * 2.0 - 0.3) +
     0.24 * Math.sin(u * 3.0 - v * 2.0 + 1.1) +
     0.18 * Math.cos(v * 4.0 + u * 1.0) +
     0.1 * Math.sin(u * 5.0 + v * 5.0);
+
+  // Longe do centro o relevo afunda até virar mar. O contorno ondula, para a costa ter baías e pontas.
+  const angulo = Math.atan2(wz, wx);
+  const raio = 66 + 4 * Math.sin(angulo * 3 + 0.7) + 3 * Math.sin(angulo * 5 + 2.1) + 1.5 * Math.sin(angulo * 9);
+  const costa = Math.hypot(wx, wz) / raio;
+  // Perto da borda da grade o fundo desce de vez, para emendar com o mar aberto
+  const borda = Math.max(0, Math.max(Math.abs(wx), Math.abs(wz)) - 62) / 10;
+  const mergulho = Math.max(0, costa - 0.78) ** 2 * 14 + borda ** 2 * 1.5;
+  const h = ruido + 0.1 - mergulho;
 
   const riverWave = Math.sin(u * 2.0 + 0.8) * 0.18 + Math.cos(u * 1.0 - 0.4) * 0.12;
   const riverDist = Math.abs(Math.sin(v * 1.0 - riverWave * Math.PI));
@@ -54,13 +46,13 @@ function relevo(wx, wz) {
   const comRampas = regiao > -0.2;
   // e nas mais fortes o chão vira platôs, com paredões de dois níveis
   const comPlatos = regiao < -0.35;
-  return { h, riverDist, comRampas, comPlatos };
+  return { h, costa, riverDist, comRampas, comPlatos };
 }
 
 function criarCelula(cx, cz) {
   const wx = (cx + 0.5) * CELULA - HALF_WORLD;
   const wz = (cz + 0.5) * CELULA - HALF_WORLD;
-  const { h, riverDist, comRampas, comPlatos } = relevo(wx, wz);
+  const { h, costa, riverDist, comRampas, comPlatos } = relevo(wx, wz);
   const dOrigin = Math.hypot(wx, wz);
   const biome = wx < -25 ? 'deserto' : wx > 25 ? 'floresta' : 'campo';
   let nivelTerra = Math.max(0, Math.min(4, Math.floor((h + 0.18) / 0.15)));
@@ -72,7 +64,7 @@ function criarCelula(cx, cz) {
   let nivel = nivelTerra;
   if (h < -0.18 && dOrigin > 9) {
     type = 'ocean';
-    nivel = Math.max(-4, -1 - Math.floor((-0.18 - h) / 0.12));
+    nivel = Math.max(NIVEL_MAR_FUNDO, -1 - Math.floor((-0.18 - h) / 0.12));
   } else if (riverDist < 0.055 && h < 0.5 && dOrigin > 7.5) {
     type = 'river';
   } else if (h > 0.56 && dOrigin > 10) {
@@ -80,7 +72,7 @@ function criarCelula(cx, cz) {
     nivel = NIVEL_MONTANHA + Math.floor((h - 0.56) / 0.05);
   }
   const walkable = type === 'land' || type === 'river';
-  return { cx, cz, type, biome, walkable, nivel, nivelTerra, comRampas, cantos: null, rampa: false };
+  return { cx, cz, type, biome, walkable, nivel, nivelTerra, comRampas, costa, praia: false, cantos: null, rampa: false };
 }
 
 const celulas = [];
@@ -88,8 +80,14 @@ for (let cz = 0; cz < GRADE; cz++) {
   for (let cx = 0; cx < GRADE; cx++) celulas.push(criarCelula(cx, cz));
 }
 
-const volta = (i) => ((i % GRADE) + GRADE) % GRADE;
-export const celulaEm = (cx, cz) => celulas[volta(cz) * GRADE + volta(cx)];
+// Fora da grade é sempre mar fundo
+const MAR_ABERTO = {
+  cx: -1, cz: -1, type: 'ocean', biome: 'campo', walkable: false, nivel: NIVEL_MAR_FUNDO, nivelTerra: 0,
+  comRampas: false, costa: 9, praia: false, rampa: false,
+  cantos: [NIVEL_MAR_FUNDO, NIVEL_MAR_FUNDO, NIVEL_MAR_FUNDO, NIVEL_MAR_FUNDO]
+};
+export const celulaEm = (cx, cz) =>
+  cx < 0 || cz < 0 || cx >= GRADE || cz >= GRADE ? MAR_ABERTO : celulas[cz * GRADE + cx];
 export const temAgua = (c) => c.type === 'ocean' || c.type === 'river';
 
 // O leito do rio fica um nível abaixo da margem mais baixa, para a água nunca sobrar de lado.
@@ -100,6 +98,14 @@ for (const c of celulas) {
     for (let dx = -1; dx <= 1; dx++) margem = Math.min(margem, celulaEm(c.cx + dx, c.cz + dz).nivelTerra);
   }
   c.nivel = margem - 1;
+}
+
+// Praia: chão baixo encostado no mar aberto
+for (const c of celulas) {
+  if (c.type !== 'land' || c.nivel !== 0 || c.costa < 0.7) continue;
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) if (celulaEm(c.cx + dx, c.cz + dz).type === 'ocean') c.praia = true;
+  }
 }
 
 // Cantos em níveis, na ordem: noroeste, nordeste, sudeste, sudoeste. Norte é -z.
@@ -120,7 +126,7 @@ for (const c of celulas) {
   c.rampa = true;
 }
 
-const indice = (v) => Math.min(GRADE - 1, Math.floor((wrapCoord(v) + HALF_WORLD) / CELULA));
+const indice = (v) => Math.floor((v + HALF_WORLD) / CELULA);
 
 export function getTerrainInfoAt(x, z) {
   return celulaEm(indice(x), indice(z));
@@ -133,8 +139,8 @@ export const diagonalNoroeste = ([no, , se]) => no === se;
 export function alturaDoChao(x, z) {
   const c = getTerrainInfoAt(x, z);
   const [no, ne, se, so] = c.cantos;
-  const fx = (wrapCoord(x) + HALF_WORLD) / CELULA - c.cx;
-  const fz = (wrapCoord(z) + HALF_WORLD) / CELULA - c.cz;
+  const fx = (x + HALF_WORLD) / CELULA - c.cx;
+  const fz = (z + HALF_WORLD) / CELULA - c.cz;
   let h;
   if (diagonalNoroeste(c.cantos)) {
     h = fx >= fz ? no + (ne - no) * fx + (se - ne) * fz : no + (so - no) * fz + (se - so) * fx;
@@ -212,7 +218,7 @@ export function createBiomeColor(info, gx, gy) {
   if (info.type === 'mountain') {
     return info.nivel >= NIVEL_MONTANHA + 2 ? cor(112, 118, 128) : cor(62, 70, 82);
   }
-  if (info.biome === 'deserto') return cor(178, 146, 82);
+  if (info.praia || info.biome === 'deserto') return cor(178, 146, 82);
   if (info.biome === 'floresta') return cor(26, 110, 48);
   return cor(72, 154, 62);
 }

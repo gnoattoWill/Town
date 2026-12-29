@@ -69,8 +69,3 @@ test('a fogueira fica em lugar acessível e o grupo acorda ao lado dela', () => 
   }
   assert.ok(DISTANCIA_SEGURA - RAIO_DESCANSO >= 7);
 });
-
-test('a distância no mundo atravessa a borda', () => {
-  assert.equal(distanciaNoMundo(74, 0, -74, 0), 2);
-  assert.equal(distanciaNoMundo(0, 0, 3, 4), 5);
-});

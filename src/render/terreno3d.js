@@ -1,15 +1,11 @@
-// Desenha o mundo de blocos em pedaços grandes, para gastar poucos desenhos por quadro.
-// Uma janela de 7 x 7 pedaços acompanha o jogador e repete o mundo ao passar da borda.
-import { apareceNaTela, applyRollingLogShader } from './rollingLog.js';
+// Desenha a ilha de blocos em uma peça só, fixa, e o mar aberto em volta até o horizonte.
+import { applyRollingLogShader } from './rollingLog.js';
 import { ATLAS, PAREDES, montarPedaco } from '../world/blocos.js';
-import { CELULA, GRADE, HALF_WORLD } from '../world/terreno.js';
+import { ALTURA_NIVEL, FOLGA_AGUA, GRADE, HALF_WORLD, NIVEL_MAR_FUNDO } from '../world/terreno.js';
 const THREE = globalThis.THREE;
 
-const CELULAS_POR_PEDACO = 16;
-const PEDACOS = GRADE / CELULAS_POR_PEDACO;
-const LADO = CELULAS_POR_PEDACO * CELULA;
-const ALCANCE = 3;
-const RAIO = LADO * 0.71 + 12; // metade da diagonal, mais a altura e a curva dentro do pedaço
+const MAR_ATE = 330; // bem além do horizonte
+const PASSO_MAR = 3; // faixas estreitas, para o mar acompanhar a curva
 
 // Cor da parede e da faixa de cima, que continua a cor do topo do bloco
 const CORES = {
@@ -64,63 +60,50 @@ function geometria(posicoes, extra, nome, tamanho) {
   return g;
 }
 
+// Faixas de um plano em volta da ilha, com um buraco no lugar dela.
+function planoDoMar(y, cor) {
+  const posicoes = [];
+  const cores = [];
+  const faixa = (x0, x1, z0, z1) => {
+    posicoes.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0);
+    for (let i = 0; i < 6; i++) cores.push(...cor);
+  };
+  for (let z = -MAR_ATE; z < MAR_ATE; z += PASSO_MAR) {
+    const z1 = z + PASSO_MAR;
+    if (z1 <= -HALF_WORLD || z >= HALF_WORLD) {
+      faixa(-MAR_ATE, MAR_ATE, z, z1);
+    } else {
+      faixa(-MAR_ATE, -HALF_WORLD, z, z1);
+      faixa(HALF_WORLD, MAR_ATE, z, z1);
+    }
+  }
+  return { posicoes, cores };
+}
+
 export function criarTerreno(mapa) {
   const grupo = new THREE.Group();
   const matChao = applyRollingLogShader(new THREE.MeshLambertMaterial({ map: criarAtlas(mapa) }));
+  const matFundo = applyRollingLogShader(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const matAgua = applyRollingLogShader(
-    new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false })
+    new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false }),
+    { neblina: 0.95 }
   );
-  const modelos = [];
-  for (let z = 0; z < PEDACOS; z++) {
-    for (let x = 0; x < PEDACOS; x++) {
-      const { chao, agua } = montarPedaco(x * CELULAS_POR_PEDACO, z * CELULAS_POR_PEDACO, CELULAS_POR_PEDACO);
-      modelos.push({
-        solo: geometria(chao.posicoes, chao.uvs, 'uv', 2),
-        agua: geometria(agua.posicoes, agua.cores, 'color', 3),
-        temAgua: agua.posicoes.length > 0
-      });
-    }
-  }
+  const { chao, agua } = montarPedaco(0, 0, GRADE);
+  const solo = new THREE.Mesh(geometria(chao.posicoes, chao.uvs, 'uv', 2), matChao);
+  solo.receiveShadow = true;
 
-  const janela = [];
-  for (let dz = -ALCANCE; dz <= ALCANCE; dz++) {
-    for (let dx = -ALCANCE; dx <= ALCANCE; dx++) {
-      const solo = new THREE.Mesh(modelos[0].solo, matChao);
-      solo.receiveShadow = true;
-      const agua = new THREE.Mesh(modelos[0].agua, matAgua);
-      solo.frustumCulled = false;
-      agua.frustumCulled = false;
-      grupo.add(solo, agua);
-      janela.push({ dx, dz, solo, agua });
-    }
-  }
-
-  const volta = (i) => ((i % PEDACOS) + PEDACOS) % PEDACOS;
-  let atualX = null;
-  let atualZ = null;
-  const atualizar = (px, pz) => {
-    const cx = Math.floor((px + HALF_WORLD) / LADO);
-    const cz = Math.floor((pz + HALF_WORLD) / LADO);
-    if (cx === atualX && cz === atualZ) return;
-    atualX = cx;
-    atualZ = cz;
-    for (const j of janela) {
-      const m = modelos[volta(cz + j.dz) * PEDACOS + volta(cx + j.dx)];
-      j.solo.geometry = m.solo;
-      j.agua.geometry = m.agua;
-      j.temAgua = m.temAgua;
-      j.solo.position.set((cx + j.dx + 0.5) * LADO - HALF_WORLD, 0, (cz + j.dz + 0.5) * LADO - HALF_WORLD);
-      j.agua.position.copy(j.solo.position);
-    }
-  };
-  atualizar(0, 0);
-
-  const esconderForaDaTela = () => {
-    for (const j of janela) {
-      const { x, z } = j.solo.position;
-      j.solo.visible = apareceNaTela(x, 0, z, RAIO);
-      j.agua.visible = j.solo.visible && j.temAgua;
-    }
-  };
-  return { grupo, atualizar, esconderForaDaTela };
+  const fundo = planoDoMar(NIVEL_MAR_FUNDO * ALTURA_NIVEL, [0, 0.2, 0.6]);
+  const aberto = planoDoMar(-FOLGA_AGUA * ALTURA_NIVEL, [0.1, 0.36, 0.85]);
+  // A água da ilha e a do mar aberto ficam juntas, para não aparecer emenda.
+  // concat, e não push(...): são valores demais para passar como argumentos.
+  const posicoes = agua.posicoes.concat(aberto.posicoes);
+  const cores = agua.cores.concat(aberto.cores);
+  grupo.add(
+    solo,
+    new THREE.Mesh(geometria(fundo.posicoes, fundo.cores, 'color', 3), matFundo),
+    new THREE.Mesh(geometria(posicoes, cores, 'color', 3), matAgua)
+  );
+  // Sempre desenhado inteiro: nenhum pedaço da ilha pode sumir
+  for (const m of grupo.children) m.frustumCulled = false;
+  return grupo;
 }

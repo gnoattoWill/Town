@@ -1,7 +1,6 @@
 // Árvores e cactos. Cada tipo é desenhado de uma vez só, com todas as suas cópias.
 import { applyRollingLogShader } from './rollingLog.js';
 import { DECORACOES } from '../world/decoracao.js';
-import { wrapRelativeCoord } from '../world/terreno.js';
 const THREE = globalThis.THREE;
 
 const peca = (geo, cor, x, y, z = 0, giro = 0) => ({ geo: geo.rotateZ(giro).translate(x, y, z), cor });
@@ -48,33 +47,20 @@ function juntar(pecas) {
 export function criarDecoracao() {
   const grupo = new THREE.Group();
   const material = applyRollingLogShader(new THREE.MeshLambertMaterial({ vertexColors: true }));
-  const conjuntos = Object.keys(MODELOS).map((tipo) => {
+  const boneco = new THREE.Object3D();
+  for (const tipo of Object.keys(MODELOS)) {
     const itens = DECORACOES.filter((d) => d.tipo === tipo);
     const mesh = new THREE.InstancedMesh(juntar(MODELOS[tipo]()), material, itens.length);
+    itens.forEach((d, i) => {
+      boneco.position.set(d.x, d.y, d.z);
+      boneco.rotation.y = d.giro;
+      boneco.scale.setScalar(d.escala);
+      boneco.updateMatrix();
+      mesh.setMatrixAt(i, boneco.matrix);
+    });
     mesh.castShadow = true;
-    mesh.frustumCulled = false; // as cópias estão espalhadas pelo mundo todo
+    mesh.frustumCulled = false; // as cópias estão espalhadas pela ilha toda
     grupo.add(mesh);
-    return { mesh, itens };
-  });
-
-  const boneco = new THREE.Object3D();
-  let ultimoX = Infinity;
-  let ultimoZ = Infinity;
-  // Só recalcula depois de andar um pouco: quem troca de lado está além do horizonte
-  const atualizar = (px, pz) => {
-    if (Math.hypot(px - ultimoX, pz - ultimoZ) < 1) return;
-    ultimoX = px;
-    ultimoZ = pz;
-    for (const { mesh, itens } of conjuntos) {
-      itens.forEach((d, i) => {
-        boneco.position.set(wrapRelativeCoord(d.x, px), d.y, wrapRelativeCoord(d.z, pz));
-        boneco.rotation.y = d.giro;
-        boneco.scale.setScalar(d.escala);
-        boneco.updateMatrix();
-        mesh.setMatrixAt(i, boneco.matrix);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    }
-  };
-  return { grupo, atualizar };
+  }
+  return grupo;
 }

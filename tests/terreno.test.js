@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ALTURA_NIVEL, CELULA, GRADE, HALF_WORLD, WORLD_SIZE,
-  acessivel, acompanharChao, alturaDoChao, celulaEm, criarPasso, inclinacaoParaVer, getTerrainInfoAt, mesmoAlcance, podePassar
+  ALTURA_NIVEL, CELULA, GRADE, HALF_WORLD, NIVEL_MAR_FUNDO, WORLD_SIZE,
+  acessivel, acompanharChao, alturaDoChao, celulaEm, criarPasso, inclinacaoParaVer, getTerrainInfoAt, podePassar
 } from '../src/world/terreno.js';
 import { montarPedaco } from '../src/world/blocos.js';
 import { PONTOS_DE_DESCANSO } from '../src/data/descanso.js';
@@ -70,12 +70,17 @@ test('quase todo o chão é acessível a pé e o acampamento é plano', () => {
   }
 });
 
-test('o relevo emenda na borda do mundo', () => {
-  for (let z = -70; z < 70; z += 7) {
-    assert.equal(alturaDoChao(-74, z), alturaDoChao(-74 + WORLD_SIZE, z));
-    assert.equal(getTerrainInfoAt(75, z), getTerrainInfoAt(-75, z));
+test('o mundo é uma ilha: mar fundo em toda a volta e nada se repete', () => {
+  for (const c of todas) {
+    if (Math.min(c.cx, c.cz, GRADE - 1 - c.cx, GRADE - 1 - c.cz) < 2) assert.equal(c.type, 'ocean');
+    if (Math.min(c.cx, c.cz, GRADE - 1 - c.cx, GRADE - 1 - c.cz) === 0) assert.equal(c.nivel, NIVEL_MAR_FUNDO);
   }
-  assert.ok(mesmoAlcance(0, 0, WORLD_SIZE, 0));
+  for (const [x, z] of [[HALF_WORLD + 1, 0], [-500, 20], [0, WORLD_SIZE], [0, -WORLD_SIZE]]) {
+    assert.equal(getTerrainInfoAt(x, z).type, 'ocean');
+    assert.equal(alturaDoChao(x, z), NIVEL_MAR_FUNDO * ALTURA_NIVEL);
+    assert.equal(podePassar(x, z, x + 0.1, z), false);
+  }
+  assert.ok(todas.filter((c) => c.praia).length > 20);
 });
 
 test('os triângulos dos blocos são válidos e o topo bate com a altura do chão', () => {

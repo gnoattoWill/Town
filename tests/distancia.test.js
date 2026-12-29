@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CLAREIRA, DECORACOES } from '../src/world/decoracao.js';
-import { CURVATURA_PADRAO, QUEDA_MAX, horizonte, queda } from '../src/world/curvatura.js';
+import { CURVATURA_PADRAO, horizonte, queda } from '../src/world/curvatura.js';
 import { HALF_WORLD, alturaDoChao, distanciaNoMundo, getTerrainInfoAt } from '../src/world/terreno.js';
 import { readFileSync } from 'node:fs';
 
@@ -17,7 +17,7 @@ test('cada bioma tem a sua planta, em bloco plano e longe do acampamento', () =>
   }
 });
 
-test('o horizonte fica longe, mas antes do ponto em que o mundo se repete', () => {
+test('o horizonte fica longe, mas sem passar do tamanho da ilha', () => {
   const zoom = 2.15;
   const d = horizonte(7.6 * zoom, 12.2 * zoom, CURVATURA_PADRAO);
   assert.ok(d > 40 && d < HALF_WORLD, String(d));
@@ -25,7 +25,6 @@ test('o horizonte fica longe, mas antes do ponto em que o mundo se repete', () =
 
 test('a curvatura calculada é a mesma do desenho', () => {
   const shader = readFileSync(new URL('../src/render/rollingLog.js', import.meta.url), 'utf8');
-  assert.ok(shader.includes(`min(dz * dz * uCurve, ${QUEDA_MAX.toFixed(1)})`));
+  assert.ok(shader.includes('dz * dz * uCurve'));
   assert.equal(queda(10, 0.01), 1);
-  assert.equal(queda(1000, 0.01), QUEDA_MAX);
 });

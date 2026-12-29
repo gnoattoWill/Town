@@ -8,7 +8,7 @@ export const PAREDES = ['terra', 'arenito', 'barro', 'pedra', 'fundo'];
 function materialDaParede(c) {
   if (c.type === 'mountain') return 'pedra';
   if (c.type === 'ocean') return 'fundo';
-  if (c.biome === 'deserto') return 'arenito';
+  if (c.praia || c.biome === 'deserto') return 'arenito';
   return c.biome === 'floresta' ? 'barro' : 'terra';
 }
 

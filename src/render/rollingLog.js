@@ -1,4 +1,5 @@
 // Curvatura "rolling log": afasta do jogador = desce no horizonte.
+import { ATMOSFERA, NEBLINA_GLSL } from './atmosfera.js';
 import { CURVATURA_PADRAO, queda } from '../world/curvatura.js';
 const THREE = globalThis.THREE;
 
@@ -7,11 +8,12 @@ export const rollingLogUniforms = {
   uCurve: { value: CURVATURA_PADRAO }
 };
 
-export function applyRollingLogShader(material) {
+// neblina: quanto do ar aparece por cima do objeto distante, de 0 a 1.
+export function applyRollingLogShader(material, { neblina = 0.35 } = {}) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPlayerPos = rollingLogUniforms.uPlayerPos;
     shader.uniforms.uCurve = rollingLogUniforms.uCurve;
-    shader.vertexShader = 'uniform vec3 uPlayerPos;\nuniform float uCurve;\n' + shader.vertexShader;
+    shader.vertexShader = 'uniform vec3 uPlayerPos;\nuniform float uCurve;\nvarying float vDistancia;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <worldpos_vertex>',
       `
@@ -22,9 +24,17 @@ export function applyRollingLogShader(material) {
       #endif
       rlWorldPos = modelMatrix * rlWorldPos;
       float dz = rlWorldPos.z - uPlayerPos.z;
-      rlWorldPos.y -= min(dz * dz * uCurve, 26.0);
+      rlWorldPos.y -= dz * dz * uCurve;
       gl_Position = projectionMatrix * viewMatrix * rlWorldPos;
+      // Pela viewMatrix: nesta versão, cameraPosition não é atualizada neste tipo de material
+      vDistancia = length((viewMatrix * rlWorldPos).xyz);
       `
+    );
+    shader.uniforms.uCorAr = ATMOSFERA.uCorAr;
+    shader.uniforms.uNeblina = { value: neblina };
+    shader.fragmentShader = NEBLINA_GLSL.declaracoes + shader.fragmentShader.replace(
+      '#include <fog_fragment>',
+      NEBLINA_GLSL.aplicar
     );
   };
   material.needsUpdate = true;
