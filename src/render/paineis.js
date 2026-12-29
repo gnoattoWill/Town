@@ -79,7 +79,7 @@ export function painelDeRecrutamento(ouro, grupo, reserva) {
     const v = VOCACOES[p.vocacao];
     return `<button class="linha" data-recrutar="${id}" ${ouro < p.custo ? 'disabled' : ''}><i>👤</i><span>${p.nome} • ${v.nome}<small>${p.texto}<br>${nomesDasHabilidades(p)}</small></span><em>${p.custo} 💰</em></button>`;
   });
-  return `<h3>Seu grupo (${grupo.length} de ${MAX_NO_GRUPO})</h3>${meus.join('')}${cheio ? '<p>Grupo cheio: para levar outra pessoa, deixe alguém aqui antes. Quem for recrutado agora espera no acampamento.</p>' : ''}<h3>Para recrutar</h3>${novos.join('') || '<p>Todos já estão com você!</p>'}`;
+  return `<h3>Seu grupo (${grupo.length} de ${MAX_NO_GRUPO})</h3>${meus.join('')}${cheio ? '<p>Grupo cheio: para levar outra pessoa, deixe alguém aqui antes. Quem for recrutado agora espera em Pedra Clara.</p>' : ''}<h3>Para recrutar</h3>${novos.join('') || '<p>Todos já estão com você!</p>'}`;
 }
 
 // ------------------------------------------------------------

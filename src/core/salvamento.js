@@ -10,8 +10,8 @@ export const VERSAO_DO_ARQUIVO = 5;
 // Antes do formato 5 as magias vinham da vocação: quem já tinha não perde
 const MAGIAS_DE_ANTES = { mago: ['fagulha', 'geada', 'raio', 'curar'], ladino: ['rajada', 'sombra'], curandeiro: ['clarao', 'brisa', 'curarMais'] };
 export const ESPACOS = [1, 2, 3];
-// Trocar quando os lugares dos inimigos mudarem: o progresso do grupo fica, e o mundo recomeça.
-export const MUNDO = 2;
+// Trocar quando os lugares dos inimigos mudarem: o progresso do grupo fica, o mundo recomeça e o grupo acorda na última fogueira.
+export const MUNDO = 3;
 
 const ATRIBUTOS = ['level', 'xp', 'nextXp', 'hp', 'maxHp', 'mp', 'maxMp', 'atk'];
 const numero = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -90,7 +90,8 @@ export function abrir(texto) {
   // Entrou no meio do formato 2, sem mudar o resto: se faltar ou vier estragado, começa vazio
   const anotado = d.descobertas && typeof d.descobertas === 'object' ? Object.entries(d.descobertas) : [];
   d.descobertas = Object.fromEntries(anotado.filter(([, lista]) => Array.isArray(lista)));
-  return d.mundo === MUNDO ? d : { ...d, vencidos: [] };
+  // Mapa novo: o lugar antigo não vale mais, e o grupo acorda na última fogueira
+  return d.mundo === MUNDO ? d : { ...d, vencidos: [], posicao: null };
 }
 
 // guarda: algo como o localStorage. Tudo aqui aguenta um armazém que falha ou não existe.

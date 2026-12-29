@@ -1,12 +1,15 @@
 // O mundo é uma ilha dentro de um quadrado, com mar em toda a volta. Funções puras.
 import { BIOMAS, CONE } from '../data/biomas.js';
 import { blocoDaSala } from '../data/salaDeTestes.js';
-import { PONTOS_DE_DESCANSO, RAIO_PLANO } from '../data/descanso.js';
+import { CELULA, ESTRADAS, LUGARES, RIOS, pontoDaPlanta } from '../data/lugares.js';
+import { espalhar, nivelar, suavizar } from './caminhos.js';
+
+export { CELULA };
 
 export const GRADE = 160;
-export const CELULA = 150 / 64;
 export const WORLD_SIZE = GRADE * CELULA; // 375
 export const HALF_WORLD = WORLD_SIZE / 2;
+const indice = (v) => Math.floor((v + HALF_WORLD) / CELULA);
 
 export const distanciaNoMundo = (x1, z1, x2, z2) => Math.hypot(x1 - x2, z1 - z2);
 
@@ -23,91 +26,126 @@ const DEGRAU_MAX = ALTURA_NIVEL * 1.3;
 const NIVEL_MONTANHA = 6;
 export const NIVEL_MAR_FUNDO = -4;
 
-// As ondas do relevo têm até 150 unidades; as duas lentas abaixo evitam que uma região copie a outra
-const ONDA = 150;
-function relevo(wx, wz) {
-  const u = (wx / ONDA + 0.5) * Math.PI * 2;
-  const v = (wz / ONDA + 0.5) * Math.PI * 2;
-  const lentas = 0.22 * Math.sin(wx * 0.029) * Math.cos(wz * 0.023 + 0.6) + 0.12 * Math.sin(wz * 0.034 - wx * 0.012);
-
-  const ruido =
-    0.38 * Math.sin(u * 2.0 + 0.5) * Math.cos(v * 2.0 - 0.3) +
-    0.24 * Math.sin(u * 3.0 - v * 2.0 + 1.1) +
-    0.18 * Math.cos(v * 4.0 + u * 1.0) +
-    0.1 * Math.sin(u * 5.0 + v * 5.0) +
-    lentas;
-
-  // Longe do centro o relevo afunda até virar mar. O contorno ondula, para a costa ter baías e pontas.
-  const angulo = Math.atan2(wz, wx);
-  const raio = 165 + 8 * Math.sin(angulo * 3 + 0.7) + 6 * Math.sin(angulo * 5 + 2.1) + 4 * Math.sin(angulo * 9);
-  const costa = Math.hypot(wx, wz) / raio;
-  // Perto da borda da grade o fundo desce de vez, para emendar com o mar aberto
-  const borda = Math.max(0, Math.max(Math.abs(wx), Math.abs(wz)) - (HALF_WORLD - 13)) / 10;
-  const mergulho = Math.max(0, costa - 0.78) ** 2 * 14 + borda ** 2 * 1.5;
-  const h = ruido + 0.1 - mergulho;
-
-  const riverWave = Math.sin(u * 2.0 + 0.8) * 0.18 + Math.cos(u * 1.0 - 0.4) * 0.12;
-  const riverDist = Math.abs(Math.sin(v * 1.0 - riverWave * Math.PI));
-  // Em algumas regiões os desníveis viram rampa; nas outras ficam em degraus de bloco
-  const regiao = Math.sin(u * 3.0 + 1.0) * Math.cos(v * 3.0);
-  const comRampas = regiao > -0.2;
-  // e nas mais fortes o chão vira platôs, com paredões de dois níveis
-  const comPlatos = regiao < -0.35;
-  return { h, costa, riverDist, comRampas, comPlatos };
+// Ruído suave de -1 a 1: um valor por ponto de uma grade larga, misturado entre eles
+function ruido(x, z, semente) {
+  const valor = (i, j) => {
+    let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(semente, 1274126177);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return (((n ^ (n >>> 16)) >>> 0) / 4294967295) * 2 - 1;
+  };
+  const [i, j] = [Math.floor(x), Math.floor(z)];
+  const suave = (t) => t * t * (3 - 2 * t);
+  const [u, v] = [suave(x - i), suave(z - j)];
+  const cima = valor(i, j) * (1 - u) + valor(i + 1, j) * u;
+  const baixo = valor(i, j + 1) * (1 - u) + valor(i + 1, j + 1) * u;
+  return cima * (1 - v) + baixo * v;
 }
 
-// Bioma do centro mais próximo, com a divisa ondulada
+// Bioma do centro mais próximo, com a divisa ondulada. divisa: 0 em cima da fronteira, cresce para dentro.
 function biomaEm(wx, wz) {
   const x = wx + 6 * Math.sin(wz * 0.11) + 3 * Math.sin(wz * 0.27 + 1);
   const z = wz + 6 * Math.sin(wx * 0.1 + 2) + 3 * Math.sin(wx * 0.25);
-  let melhor = null;
-  let menor = Infinity;
-  for (const [nome, b] of Object.entries(BIOMAS)) {
-    for (const [bx, bz] of b.centros) {
-      const d = Math.hypot(x - bx, z - bz);
-      if (d < menor) [melhor, menor] = [nome, d];
-    }
-  }
-  return melhor;
+  const perto = Object.entries(BIOMAS)
+    .map(([nome, b]) => [nome, Math.min(...b.centros.map(([bx, bz]) => Math.hypot(x - bx, z - bz)))])
+    .sort((a, b) => a[1] - b[1]);
+  return { biome: perto[0][0], divisa: perto[1][1] - perto[0][1] };
 }
+
+function relevo(wx, wz, divisa) {
+  const colinas = 0.62 * ruido(wx / 38, wz / 38, 1) + 0.26 * ruido(wx / 17, wz / 17, 2) + 0.1 * ruido(wx / 8, wz / 8, 3);
+  // Serras acompanham a divisa entre os biomas, com falhas por onde se passa
+  const serra = Math.max(0, 1 - divisa / 17) * Math.max(0, ruido(wx / 24, wz / 24, 4) + 0.35) * 0.75;
+  // Longe do centro o relevo afunda até virar mar, com baías e pontas
+  const angulo = Math.atan2(wz, wx);
+  const raio = 163 + 9 * Math.sin(angulo * 2 + 2.4) + 7 * Math.sin(angulo * 5 + 0.4) + 5 * Math.sin(angulo * 8 + 1) + 10 * ruido(wx / 30, wz / 30, 5);
+  const costa = Math.hypot(wx, wz) / raio;
+  // Perto da borda da grade o fundo desce de vez, para emendar com o mar aberto
+  const borda = Math.max(0, Math.max(Math.abs(wx), Math.abs(wz)) - (HALF_WORLD - 13)) / 10;
+  const mergulho = Math.max(0, costa - 0.8) ** 2 * 18 + borda ** 2 * 1.5;
+  const h = 0.17 + colinas * 0.85 + serra - mergulho;
+  // Em algumas regiões os desníveis viram rampa; nas outras ficam em degraus de bloco
+  const regiao = ruido(wx / 30, wz / 30, 6);
+  return { h, costa, comRampas: regiao > -0.25, comPlatos: regiao < -0.45 };
+}
+const nivelNatural = (h) => Math.max(0, Math.min(4, Math.floor((h + 0.18) / 0.15)));
+
+// ------------------------------------------------------------
+// Cidades, vilas, casas, estradas e rios (src/data/lugares.js)
+// ------------------------------------------------------------
+const nivelEm = (x, z) => nivelNatural(relevo(x, z, biomaEm(x, z).divisa).h);
+const noMeio = (l) => pontoDaPlanta(l, (l.planta[0].length - 1) / 2, (l.planta.length - 1) / 2);
+const planos = LUGARES.map((l) => ({ ...l, nivel: l.nivel ?? Math.min(3, nivelEm(...noMeio(l))) }));
+
+// Em quantos blocos a célula está fora do lugar; 0 dentro dele
+const foraDoLugar = (l, cx, cz) =>
+  Math.max(l.cx - cx, cx - (l.cx + l.planta[0].length - 1), l.cz - cz, cz - (l.cz + l.planta.length - 1), 0);
+
+const LARGURA_ESTRADA = 1.75; // do meio à beira
+const LARGURA_RIO = 2.1;
+const ALCANCE_ESTRADA = 7; // em blocos: até onde o terreno se ajusta à estrada
+const estradas = espalhar(ESTRADAS.map((linha) => {
+  const pontos = suavizar(linha);
+  const naPonta = ([x, z]) => {
+    const [cx, cz] = [indice(x), indice(z)];
+    return planos.reduce((m, l) => (foraDoLugar(l, cx, cz) < foraDoLugar(m, cx, cz) ? l : m)).nivel;
+  };
+  const naturais = pontos.map(([x, z]) => nivelEm(x, z));
+  return { pontos, valores: nivelar(naturais, naPonta(pontos[0]), naPonta(pontos[pontos.length - 1]), 0.2) };
+}), GRADE, CELULA, ALCANCE_ESTRADA);
+const rios = espalhar(RIOS.map((linha) => ({
+  pontos: suavizar(linha).map(([x, z]) => [x + 5 * ruido(z / 14, x / 40, 7), z + 5 * ruido(x / 14, z / 40, 8)])
+})), GRADE, CELULA, 2);
+
+const CONSTRUIDO = 'CSTPB';
+// Aplica a letra da planta na célula
+const PISOS = { '=': 'rua', ':': 'praca', '#': 'muro', '~': 'lago', ...Object.fromEntries([...CONSTRUIDO].map((l) => [l, 'casa'])) };
 
 function criarCelula(cx, cz) {
   const daSala = blocoDaSala(cx, cz);
   if (daSala) {
     const walkable = daSala.type === 'land' || daSala.type === 'river';
-    return { cx, cz, ...daSala, walkable, nivelTerra: Math.max(0, daSala.nivel), costa: 0, rio: false, sala: true, cantos: null, rampa: false };
+    return { cx, cz, ...daSala, walkable, nivelTerra: Math.max(0, daSala.nivel), costa: 0, rio: false, sala: true, cantos: null, rampa: false, piso: null, lugar: null };
   }
   const wx = (cx + 0.5) * CELULA - HALF_WORLD;
   const wz = (cz + 0.5) * CELULA - HALF_WORLD;
-  const { h, costa, riverDist, comRampas, comPlatos } = relevo(wx, wz);
-  const dOrigin = Math.hypot(wx, wz);
-  const biome = biomaEm(wx, wz);
-  let nivelTerra = Math.max(0, Math.min(4, Math.floor((h + 0.18) / 0.15)));
+  const { biome, divisa } = biomaEm(wx, wz);
+  const { h, costa, comRampas, comPlatos } = relevo(wx, wz, divisa);
+  const k = cz * GRADE + cx;
+  let nivelTerra = nivelNatural(h);
   if (comPlatos) nivelTerra -= nivelTerra % 2;
-  // Em volta do ponto inicial e da fogueira o chão é plano e sobe aos poucos
-  nivelTerra = Math.min(nivelTerra, Math.max(0, Math.floor((dOrigin - 11) / CELULA)));
 
-  // As outras fogueiras ficam num pedaço plano, e o chão em volta se ajusta a ele aos poucos
-  let plano = dOrigin < 9;
-  for (const p of PONTOS_DE_DESCANSO.slice(1)) {
-    const d = Math.hypot(wx - p.x, wz - p.z);
-    const folga = Math.max(0, Math.ceil((d - RAIO_PLANO) / CELULA));
-    nivelTerra = Math.max(p.nivel - folga, Math.min(p.nivel + folga, nivelTerra));
-    if (d < RAIO_PLANO) plano = true;
+  // O terreno se ajusta aos poucos à altura da estrada e, por último, à dos lugares
+  const daEstrada = estradas.distancia[k];
+  const ajustar = (nivel, folga) => { nivelTerra = Math.max(nivel - folga, Math.min(nivel + folga, nivelTerra)); };
+  if (daEstrada < ALCANCE_ESTRADA * CELULA) ajustar(estradas.valor[k], Math.max(0, Math.ceil((daEstrada - LARGURA_ESTRADA) / CELULA)));
+  let lugar = null;
+  let letra = null;
+  let emVolta = false; // encostado em um lugar: sem água nem montanha
+  for (const l of planos) {
+    const fora = foraDoLugar(l, cx, cz);
+    ajustar(l.nivel, Math.max(0, fora - 1));
+    if (fora === 0) {
+      lugar = l;
+      letra = l.planta[cz - l.cz][cx - l.cx];
+    }
+    if (fora <= 1) emVolta = true;
   }
 
+  const rio = rios.distancia[k] < LARGURA_RIO && !emVolta && h > -0.18;
+  const estrada = daEstrada < LARGURA_ESTRADA && !lugar;
+  let piso = lugar ? PISOS[letra] ?? null : estrada ? 'estrada' : null;
   let type = 'land';
   let nivel = nivelTerra;
-  if (plano) {
-    // Nem água nem montanha
+  if (emVolta || estrada) {
+    if (estrada && !emVolta && (rio || h < -0.18)) piso = 'ponte';
   } else if (h < -0.18) {
     type = 'ocean';
     nivel = Math.max(NIVEL_MAR_FUNDO, -1 - Math.floor((-0.18 - h) / 0.12));
-  } else if (riverDist < 0.055 && h < 0.5 && dOrigin > 7.5) {
+  } else if (rio) {
     type = 'river';
-  } else if (h > 0.56 && dOrigin > 10) {
+  } else if (h > 0.6 && daEstrada > LARGURA_ESTRADA + CELULA) {
     type = 'mountain';
-    nivel = NIVEL_MONTANHA + Math.min(3, Math.floor((h - 0.56) / 0.07));
+    nivel = NIVEL_MONTANHA + Math.min(3, Math.floor((h - 0.6) / 0.09));
   }
   // No gelo, lagos e rios congelam: viram chão liso. No vulcão, viram lava, que bloqueia.
   const interior = type === 'river' || (type === 'ocean' && costa < 0.8);
@@ -130,8 +168,15 @@ function criarCelula(cx, cz) {
     nivel = NIVEL_MONTANHA - 2 + Math.floor((CONE.raio - Math.max(doCone, CONE.cratera)) / 1.9);
     if (doCone < CONE.cratera) nivel -= 2;
   }
-  const walkable = type === 'land' || type === 'river';
-  return { cx, cz, type, biome, walkable, nivel, nivelTerra, comRampas, costa, congelado, rio: riverDist < 0.055, praia: false, cantos: null, rampa: false };
+  if (piso === 'muro') {
+    type = 'mountain';
+    nivel = nivelTerra + 2;
+  } else if (piso === 'lago') type = 'river';
+  const walkable = (type === 'land' || type === 'river') && piso !== 'casa';
+  return {
+    cx, cz, type, biome, walkable, nivel, nivelTerra, comRampas, costa, congelado, rio: rio || piso === 'lago', praia: false, cantos: null, rampa: false,
+    piso, lugar, comPlanta: letra === 'a'
+  };
 }
 
 const celulas = [];
@@ -141,7 +186,7 @@ for (let cz = 0; cz < GRADE; cz++) {
 
 // Fora da grade é sempre mar fundo
 const MAR_ABERTO = {
-  cx: -1, cz: -1, type: 'ocean', biome: 'campo', walkable: false, nivel: NIVEL_MAR_FUNDO, nivelTerra: 0,
+  cx: -1, cz: -1, piso: null, lugar: null, type: 'ocean', biome: 'campo', walkable: false, nivel: NIVEL_MAR_FUNDO, nivelTerra: 0,
   comRampas: false, costa: 9, congelado: false, rio: false, praia: false, rampa: false,
   cantos: [NIVEL_MAR_FUNDO, NIVEL_MAR_FUNDO, NIVEL_MAR_FUNDO, NIVEL_MAR_FUNDO]
 };
@@ -163,7 +208,7 @@ for (const c of celulas) {
 
 // Praia: chão baixo encostado no mar aberto
 for (const c of celulas) {
-  if (c.type !== 'land' || c.nivel !== 0 || c.costa < 0.7) continue;
+  if (c.type !== 'land' || c.nivel !== 0 || c.costa < 0.7 || c.piso) continue;
   for (let dz = -1; dz <= 1; dz++) {
     for (let dx = -1; dx <= 1; dx++) if (celulaEm(c.cx + dx, c.cz + dz).type === 'ocean') c.praia = true;
   }
@@ -173,7 +218,7 @@ for (const c of celulas) {
 for (const c of celulas) {
   const n = c.nivel;
   c.cantos = [n, n, n, n];
-  if (c.type !== 'land' || !c.comRampas || c.congelado) continue;
+  if (c.type !== 'land' || !(c.comRampas || c.piso === 'estrada') || c.congelado || c.lugar) continue;
   const alta = (dx, dz) => {
     const v = celulaEm(c.cx + dx, c.cz + dz);
     return v.type === 'land' && v.nivel === n + 1;
@@ -186,8 +231,6 @@ for (const c of celulas) {
   c.cantos = sobe.map((s) => (s ? n + 1 : n));
   c.rampa = true;
 }
-
-const indice = (v) => Math.floor((v + HALF_WORLD) / CELULA);
 
 export function getTerrainInfoAt(x, z) {
   return celulaEm(indice(x), indice(z));
@@ -270,11 +313,22 @@ export function acompanharChao(passo, alvo, dt) {
   return passo.y;
 }
 
+// casa: cor do telhado, só para os mapas; no chão de verdade ela fica sobre a cor da rua
+const CORES_DO_PISO = {
+  estrada: { campo: [168, 134, 88], deserto: [150, 112, 66], floresta: [124, 98, 62], gelo: [150, 140, 128], vulcao: [112, 92, 82] },
+  rua: { campo: [132, 124, 108], deserto: [160, 118, 70], floresta: [116, 98, 68], gelo: [122, 118, 114], vulcao: [96, 84, 82] },
+  praca: { campo: [152, 142, 122], deserto: [178, 140, 90], floresta: [132, 114, 82], gelo: [138, 134, 130], vulcao: [112, 98, 94] },
+  casa: { campo: [176, 74, 52], deserto: [214, 170, 112], floresta: [112, 72, 40], gelo: [96, 112, 140], vulcao: [104, 46, 40] }
+};
 // Cor do topo do bloco, também usada no minimapa: mais alto, mais claro; mais fundo, mais escuro.
-export function createBiomeColor(info, gx, gy) {
+export function createBiomeColor(info, gx, gy, noMapa = false) {
   const luz = ((gx + gy) % 2 === 0 ? 5 : -5) + (info.type === 'ocean' ? (info.nivel + 1) * 22 : Math.min(info.nivel, 8) * 5);
   const cor = (r, g, b) => [r + luz, g + luz, b + luz].map((v) => Math.max(0, Math.min(255, v)));
   if (info.type === 'ocean') return cor(40, 118, 220);
+  if (info.piso === 'ponte') return cor(134, 92, 54);
+  if (info.piso === 'muro') return cor(122, 126, 134);
+  const piso = CORES_DO_PISO[info.piso === 'casa' && !noMapa ? 'rua' : info.piso];
+  if (info.type !== 'river' && piso) return cor(...piso[info.biome]);
   if (info.type === 'river') return cor(56, 178, 240);
   if (info.type === 'lava') return cor(228, 84 + ((gx * 7 + gy * 5) % 4) * 14, 16);
   if (info.congelado) return cor(92, 152, 192);

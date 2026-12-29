@@ -35,5 +35,8 @@ export const INIMIGOS = [
 
 export const inimigosDoBioma = (bioma) => INIMIGOS.filter((i) => i.bioma === bioma);
 
-// Quantos há na ilha, espalhados por igual
-export const TOTAL_DE_INIMIGOS = 64;
+// Quantos há em cada bioma. Dentro dele, os primeiros da lista acima moram perto das casas; os últimos, longe.
+export const INIMIGOS_POR_BIOMA = { campo: 16, floresta: 12, deserto: 12, gelo: 12, vulcao: 12 };
+// Eles percebem o grupo a 7,5: quem anda pela estrada ou perto das casas não é perseguido.
+export const DISTANCIA_SEGURA = 10;
+export const DISTANCIA_DA_ESTRADA = 8;

@@ -1,7 +1,7 @@
 // Mapa em baixa resolução: cada pixel representa um quadrado de blocos.
 import { GRADE, celulaEm, createBiomeColor } from './terreno.js';
 
-const chave = (c) => `${c.biome} ${c.type} ${c.praia ? 'praia' : ''} ${c.congelado ? 'gelo' : ''}`;
+const chave = (c) => `${c.biome} ${c.type} ${c.praia ? 'praia' : ''} ${c.congelado ? 'gelo' : ''} ${c.piso ?? ''}`;
 
 // Escolhe a célula que representa o quadrado: o chão mais comum. No empate ganha a água, para o rio não sumir.
 export function celulaDoPixel(px, py, blocos) {
@@ -22,7 +22,7 @@ export function mapaReduzido(blocos) {
   const lado = GRADE / blocos;
   const cores = [];
   for (let y = 0; y < lado; y++) {
-    for (let x = 0; x < lado; x++) cores.push(createBiomeColor(celulaDoPixel(x, y, blocos), 0, 0));
+    for (let x = 0; x < lado; x++) cores.push(createBiomeColor(celulaDoPixel(x, y, blocos), 0, 0, true));
   }
   return { lado, cores };
 }

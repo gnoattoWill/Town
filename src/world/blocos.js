@@ -3,10 +3,12 @@ import { ALTURA_NIVEL, CELULA, FOLGA_AGUA, GRADE, HALF_WORLD, NIVEL_MAR_FUNDO, c
 
 // A textura tem o mapa à esquerda (8 pixels por bloco) e, à direita, um quadradinho por tipo de parede.
 export const ATLAS = { mapa: GRADE * 8, largura: GRADE * 8 + 128, altura: GRADE * 8, ladrilho: 64 };
-export const PAREDES = ['terra', 'arenito', 'barro', 'pedra', 'fundo', 'neve', 'basalto', 'lava'];
+export const PAREDES = ['terra', 'arenito', 'barro', 'pedra', 'fundo', 'neve', 'basalto', 'lava', 'madeira'];
 
 function materialDaParede(c) {
   if (c.type === 'lava') return 'lava';
+  if (c.piso === 'ponte') return 'madeira';
+  if (c.piso === 'muro') return 'pedra';
   if (c.type === 'ocean') return 'fundo';
   if (c.biome === 'vulcao') return 'basalto';
   if (c.type === 'mountain') return 'pedra';

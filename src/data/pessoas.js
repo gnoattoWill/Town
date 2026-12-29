@@ -2,6 +2,8 @@
 // vocacao, base, resistencias (em %) e equipamento só importam para quem luta. mochila e magias: o que a pessoa já traz.
 // ensina: magias que o professor vende.
 
+import { PONTOS_DE_DESCANSO } from './descanso.js';
+
 // habilidades: técnicas que a vocação já traz. Magia se aprende com professores.
 export const VOCACOES = {
   guerreiro: { nome: 'Combate', habilidades: ['feroz', 'lamina'] },
@@ -24,7 +26,7 @@ export const PESSOAS = {
     aparencia: olhar('#fde68a', 'longo', '#a21caf', 'nada', 'tunica', '#7e22ce', 'nada', '#7e22ce')
   },
 
-  // Dá para recrutar no acampamento. custo em ouro
+  // Dá para recrutar em Pedra Clara. custo em ouro
   bento: {
     nome: 'Bento', vocacao: 'guerreiro', custo: 8, texto: 'Aguenta muito e bate firme.',
     base: { hp: 120, mp: 20, atk: 20 }, resistencias: { gelo: -30, fisico: 20 }, equipamento: veste('espada'),
@@ -83,7 +85,11 @@ export const GRUPO_INICIAL = ['hero', 'mage'];
 export const RECRUTAVEIS = Object.keys(PESSOAS).filter((id) => PESSOAS[id].custo);
 export const MAX_NO_GRUPO = 3;
 
-// Onde cada um fica: o acampamento e os professores das outras fogueiras. Quem está no grupo não aparece aqui.
+// Onde cada um fica: a praça de Pedra Clara e os professores das outras fogueiras. Quem está no grupo não aparece aqui.
+const naPraca = (id) => {
+  const fogo = PONTOS_DE_DESCANSO.find((p) => p.id === id);
+  return [fogo.x - 5.3, fogo.z - 1.5];
+};
 export const LUGARES_DAS_PESSOAS = {
   rosa: [-2.6, -5.2],
   tiao: [8.6, -5],
@@ -93,10 +99,10 @@ export const LUGARES_DAS_PESSOAS = {
   nina: [7, -9.2],
   mage: [-2.6, -7.8],
   anselmo: [9, -0.5],
-  samira: [-144.8, 11.4],
-  dalva: [106, 32.5],
-  olavo: [-44, -112.8],
-  ravena: [28.7, -66]
+  samira: naPraca('deserto'),
+  dalva: naPraca('floresta'),
+  olavo: naPraca('gelo'),
+  ravena: naPraca('vulcao')
 };
 // Distância em que o botão de conversar aparece
 export const RAIO_DE_CONVERSA = 2.2;

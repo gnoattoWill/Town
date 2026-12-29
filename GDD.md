@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.24 (professores de magia) |
+| Versão | 0.25 (cidades, vilas e mapa novo) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -268,7 +268,7 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
   - Arrastar um ícone até a pessoa equipa ou usa; até o nome de outra pessoa, passa 1; do corpo de volta à grade, tira.
   - Tudo também funciona com toques: a descrição traz os botões Usar em, Equipar, Passar e Descartar (que pede confirmação).
   - Cada um só equipa o que está na própria mochila. Um item pode ser usado em qualquer pessoa do grupo.
-  - Quem fica no acampamento guarda consigo o que carrega. No ferreiro, escolhe-se para quem é a compra.
+  - Quem fica em Pedra Clara guarda consigo o que carrega. No ferreiro, escolhe-se para quem é a compra.
 - `[DECIDIR]` Usar itens também na batalha, gastando o turno.
 - Evolução ajuda, mas não substitui habilidade: evitar exigir repetição de batalhas.
 
@@ -291,9 +291,9 @@ Grupo, recrutas e NPCs usam **o mesmo formato de dados** (`src/data/pessoas.js`)
 - **Arma na bainha:** fica nas costas (a adaga, na cintura) e só vai para a mão no ataque, no parry e no contra-ataque. Ao equipar uma arma, ela aparece na mão por um instante.
 - **Vocações:** Combate (Golpe Feroz e Lâmina Ardente), Astúcia (Punhalada, ATQ × 2,1), Magia e Cura (sem técnica própria). Todas podem Defender e Fugir.
 - **Atributos** saem sempre da mesma conta: base da pessoa + nível + equipamento.
-- **Rosa** recruta e troca quem vai no grupo. **Tião** vende equipamento. Os dois ficam no acampamento.
+- **Rosa** recruta e troca quem vai no grupo. **Tião** vende equipamento. Os dois ficam em Pedra Clara.
 - Recrutas: Bento (8 💰), Téo (14), Iara (18) e Nina (24). Chegam no nível do Herói.
-- O grupo tem até **3** pessoas; o Herói nunca sai. Os outros esperam no acampamento, ganham a mesma experiência e são curados no descanso.
+- O grupo tem até **3** pessoas; o Herói nunca sai. Os outros esperam em Pedra Clara, ganham a mesma experiência e são curados no descanso.
 - No modo de testes não dá para comprar, recrutar nem mudar ninguém.
 
 ### Professores de magia `[JÁ EXISTE]`
@@ -302,11 +302,11 @@ Como em Morrowind, magia se aprende pagando a um professor, e **qualquer pessoa 
 
 | Professor | Onde | Ensina (ouro) |
 |---|---|---|
-| Anselmo | Acampamento | Fagulha (12), Cura (12) |
-| Samira | Fogueira do Deserto | Rajada (20), Clarão (25) |
-| Dalva | Fogueira da Floresta | Brisa (25), Cura Maior (50) |
-| Olavo | Fogueira do Gelo | Geada (30) |
-| Ravena | Fogueira do Vulcão | Raio (40), Sombra (30) |
+| Anselmo | Pedra Clara | Fagulha (12), Cura (12) |
+| Samira | Areal | Rajada (20), Clarão (25) |
+| Dalva | Pinhal | Brisa (25), Cura Maior (50) |
+| Olavo | Vila Branca | Geada (30) |
+| Ravena | Vila da Brasa | Raio (40), Sombra (30) |
 
 - Já chegam sabendo uma: Maga (Fagulha), Nina (Raio) e Iara (Cura Maior). Os outros não sabem nenhuma.
 - Lâmina Ardente, Golpe Feroz e Punhalada são técnicas da vocação, não magia: não se ensinam.
@@ -315,7 +315,7 @@ Como em Morrowind, magia se aprende pagando a um professor, e **qualquer pessoa 
 
 ### Descanso e derrota `[JÁ EXISTE]`
 
-**Descansar:** há uma fogueira em cada bioma. Perto dela aparece o botão Descansar. A do campo é o acampamento, ao lado do ponto inicial.
+**Descansar:** há uma fogueira em cada bioma. Perto dela aparece o botão Descansar. Ficam na praça de uma cidade ou vila; a do campo, em Pedra Clara, ao lado do ponto inicial.
 
 - Enche vida e MP do grupo todo, inclusive de quem caiu.
 - Todos os inimigos vencidos reaparecem. É o preço do descanso.
@@ -327,7 +327,7 @@ Como em Morrowind, magia se aprende pagando a um professor, e **qualquer pessoa 
 - Perde 20% do ouro, arredondando para baixo: com menos de 5, não perde nenhum.
 - Os inimigos vencidos continuam vencidos: só o descanso os traz de volta.
 
-Antes do primeiro descanso, vale a fogueira do acampamento. Nos dois casos, os inimigos que perseguiam o grupo voltam ao lugar de origem, e nenhum nasce perto de uma fogueira. O chão em volta delas é plano.
+Antes do primeiro descanso, vale a fogueira de Pedra Clara. Nos dois casos, os inimigos que perseguiam o grupo voltam ao lugar de origem, e nenhum nasce perto de uma fogueira. O chão em volta delas é plano.
 
 Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.js`.
 
@@ -343,7 +343,32 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 
 **Tamanho da versão 1.0** `[PROPOSTA]`: 1 cidade, 3 áreas, 3 personagens, 10 a 12 inimigos, 3 chefes, 3 a 5 horas.
 
-**Exploração** `[JÁ EXISTE]`: uma ilha dentro de um quadrado de 375 × 375, cercada de mar até o horizonte, com curvatura ("rolling log"). O mundo não se repete: o mar é o limite. Tem campo no centro e no sul, deserto a oeste, floresta a leste, gelo ao norte e vulcão a nordeste, com rios, mar e montanhas. O minimapa mostra os arredores do grupo; o mapa-múndi, a ilha toda. Essa curvatura é uma boa marca visual do jogo.
+**Exploração** `[JÁ EXISTE]`: uma ilha dentro de um quadrado de 375 × 375, cercada de mar até o horizonte, com curvatura ("rolling log"). O mundo não se repete: o mar é o limite. Tem campo no centro e no sul, floresta a oeste, deserto a sudeste, gelo a nordeste e vulcão a noroeste. Serras seguem as divisas entre os biomas, rios descem até o mar e estradas ligam os lugares habitados. O minimapa mostra os arredores do grupo; o mapa-múndi, a ilha toda. Essa curvatura é uma boa marca visual do jogo.
+
+**Cidades, vilas e sítios** `[JÁ EXISTE]`
+
+| Lugar | Tipo | Bioma | Quem está lá |
+|---|---|---|---|
+| Pedra Clara | Cidade com muralha | Campo, no centro | Começo do jogo: fogueira, Rosa, Tião, Anselmo e os recrutas |
+| Areal | Cidade com muralha e oásis | Deserto | Fogueira e Samira |
+| Ribeira | Vila | Campo, no sul | Ninguém, por enquanto |
+| Pinhal | Vila | Floresta | Fogueira e Dalva |
+| Vila Branca | Vila | Gelo | Fogueira e Olavo |
+| Vila da Brasa | Vila | Vulcão | Fogueira e Ravena |
+
+- Há ainda 11 sítios, com uma casa cada, espalhados pelos cinco biomas.
+- Construções: casa, sobrado, torre, poço e banca, com material próprio de cada bioma. Bloqueiam a passagem; ainda não dá para entrar.
+- Quando uma casa ficaria na frente do grupo, ela abre um furo redondo em volta dele. A câmera não se mexe por causa disso.
+- Oito estradas ligam os lugares, com pontes sobre água e lava. Têm subidas suaves e dá para percorrê-las inteiras.
+- O mapa grande mostra o nome das cidades e vilas; na Mochila, o nome do lugar aparece no lugar do bioma.
+- As plantas são desenhadas com letras em `src/data/lugares.js`: mudar uma cidade é mudar o texto.
+
+**Onde ficam os inimigos** `[JÁ EXISTE]`: 64 na ilha, 16 no campo e 12 em cada outro bioma.
+
+- Dentro de cada bioma, os mais fracos nascem perto das casas e os mais fortes, longe.
+- Nascem a mais de 10 passos das casas e 8 das estradas. Como percebem o grupo a 7,5, quem segue pela estrada viaja em paz.
+- Nenhum entra em cidade, vila ou sítio, nem perseguindo o grupo.
+- Regra em `src/world/ninhos.js`; quantidades e distâncias em `src/data/inimigos.js`.
 
 **Relevo em blocos** `[JÁ EXISTE]`: o mundo é uma grade de 160 × 160 blocos com níveis de altura, no estilo dos RPGs táticos.
 
@@ -357,11 +382,10 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 - Desnível de 1 bloco: o grupo sobe e desce sozinho, com um pulinho. De 2 ou mais é paredão: precisa dar a volta.
 - Os inimigos seguem as mesmas regras. Ninguém ataca, embosca ou coleta através de um paredão.
 - Inimigos só nascem onde se chega a pé.
-- O acampamento e o ponto inicial são planos.
+- As cidades, as vilas e os sítios são planos, e o terreno em volta se ajusta aos poucos.
 - A câmera sobe sozinha quando um bloco esconderia o grupo.
 - Gelo: rios e lagos congelam e viram caminho. Vulcão: viram lava, que bloqueia a passagem, com trechos endurecidos para atravessar. A montanha com cratera também bloqueia.
 - Os biomas mudam só o cenário e a passagem. Lava não tira vida e gelo não escorrega.
-- São 64 inimigos na ilha.
 - Cada bioma tem a sua planta (`src/data/biomas.js`), sempre nos mesmos lugares. São só visuais: não bloqueiam a passagem.
 - Atmosfera: a cor do bioma toma o céu e o que está longe, que vira silhueta em camadas. Em terra cobre no máximo 84%, e o ar é sempre mais escuro que o céu, para a silhueta nunca sumir. A cor muda aos poucos ao trocar de bioma.
 - A curvatura padrão é 0,0035, com o horizonte a cerca de 47 unidades; objetos altos aparecem além dele.

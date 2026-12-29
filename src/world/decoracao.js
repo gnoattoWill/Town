@@ -1,6 +1,5 @@
 // Onde ficam árvores e cactos. Sempre nos mesmos lugares, no meio de blocos planos.
 import { BIOMAS } from '../data/biomas.js';
-import { PONTOS_DE_DESCANSO, RAIO_PLANO } from '../data/descanso.js';
 import { CELULA, GRADE, HALF_WORLD, alturaDoChao, celulaEm, distanciaNoMundo } from './terreno.js';
 
 export const CLAREIRA = 13; // em volta do ponto inicial
@@ -14,11 +13,11 @@ export const DECORACOES = [];
 for (let cz = 0; cz < GRADE; cz++) {
   for (let cx = 0; cx < GRADE; cx++) {
     const c = celulaEm(cx, cz);
-    if (c.type !== 'land' || c.rampa || c.praia || c.congelado || c.sala || sorteio(cx, cz, 1) >= BIOMAS[c.biome].chance) continue;
+    if (c.type !== 'land' || c.rampa || c.praia || c.congelado || c.sala || c.piso) continue;
+    if (c.lugar ? !c.comPlanta : sorteio(cx, cz, 1) >= BIOMAS[c.biome].chance) continue;
     const x = (cx + 0.5) * CELULA - HALF_WORLD;
     const z = (cz + 0.5) * CELULA - HALF_WORLD;
     if (distanciaNoMundo(x, z, 0, 0) < CLAREIRA) continue;
-    if (PONTOS_DE_DESCANSO.some((p) => distanciaNoMundo(x, z, p.x, p.z) < RAIO_PLANO)) continue;
     DECORACOES.push({
       tipo: BIOMAS[c.biome].planta,
       x,

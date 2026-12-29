@@ -5,11 +5,27 @@ const THREE = globalThis.THREE;
 
 export const rollingLogUniforms = {
   uPlayerPos: { value: new THREE.Vector3() },
-  uCurve: { value: CURVATURA_PADRAO }
+  uCurve: { value: CURVATURA_PADRAO },
+  uAlturaDoGrupo: { value: 0 }
+};
+
+// Abre um furo redondo no que fica entre a câmera e o grupo, para nenhuma casa esconder os personagens
+const FURO = {
+  vertice: `
+    vec4 grupo = viewMatrix * vec4(uPlayerPos.x, uAlturaDoGrupo + 0.8, uPlayerPos.z, 1.0);
+    vGrupo = vec3(grupo.xy, -grupo.z);
+    vTela = vec3(gl_Position.x / projectionMatrix[0][0], gl_Position.y / projectionMatrix[1][1], gl_Position.w);
+  `,
+  fragmento: `
+    if (vTela.z < vGrupo.z - 1.2) {
+      float longe = length(vTela.xy / vTela.z * vGrupo.z - vGrupo.xy);
+      if (longe < 2.0 || (longe < 2.7 && mod(floor(gl_FragCoord.x / 2.0) + floor(gl_FragCoord.y / 2.0), 2.0) < 1.0)) discard;
+    }
+  `
 };
 
 // neblina: quanto da cor do ar cobre o objeto mais distante, de 0 a 1. Nunca 1 em terra: a silhueta tem de aparecer.
-export function applyRollingLogShader(material, { neblina = 0.84 } = {}) {
+export function applyRollingLogShader(material, { neblina = 0.84, abreParaOGrupo = false } = {}) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPlayerPos = rollingLogUniforms.uPlayerPos;
     shader.uniforms.uCurve = rollingLogUniforms.uCurve;
@@ -37,7 +53,15 @@ export function applyRollingLogShader(material, { neblina = 0.84 } = {}) {
       '#include <fog_fragment>',
       NEBLINA_GLSL.aplicar
     );
+    if (abreParaOGrupo) {
+      const passa = 'varying vec3 vTela;\nvarying vec3 vGrupo;\n';
+      shader.uniforms.uAlturaDoGrupo = rollingLogUniforms.uAlturaDoGrupo;
+      shader.vertexShader = `uniform float uAlturaDoGrupo;\n${passa}` + shader.vertexShader.replace('// Conta a partir do grupo', `${FURO.vertice}\n// Conta a partir do grupo`);
+      shader.fragmentShader = passa + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${FURO.fragmento}`);
+    }
   };
+  // Sem isto o Three.js reaproveita o programa de outro material igual, sem o furo
+  if (abreParaOGrupo) material.customProgramCacheKey = () => 'abre-para-o-grupo';
   material.needsUpdate = true;
   return material;
 }

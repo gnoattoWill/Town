@@ -7,9 +7,9 @@ import {
   recompensa,
   recuperarMpDoAtaque
 } from '../src/combat/descanso.js';
-import { DISTANCIA_SEGURA, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from '../src/data/descanso.js';
+import { PONTOS_DE_DESCANSO, RAIO_DESCANSO } from '../src/data/descanso.js';
 import { BIOMAS } from '../src/data/biomas.js';
-import { INIMIGOS, inimigosDoBioma } from '../src/data/inimigos.js';
+import { DISTANCIA_SEGURA, INIMIGOS, inimigosDoBioma } from '../src/data/inimigos.js';
 import { distanciaNoMundo, getTerrainInfoAt } from '../src/world/terreno.js';
 
 const grupo = () => [

@@ -17,7 +17,8 @@ const CORES = {
   fundo: ['#7d7a5c', '#8f8c6a'],
   neve: ['#8fa6bb', '#c3d3e0'],
   basalto: ['#3b3034', '#51434a'],
-  lava: ['#e2571a', '#ff9a2e']
+  lava: ['#e2571a', '#ff9a2e'],
+  madeira: ['#7a5230', '#9a6b3f']
 };
 
 function criarAtlas(mapa) {

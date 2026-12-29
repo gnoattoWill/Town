@@ -3,8 +3,10 @@ import { JANELA, avaliarDefesa, calcularToque, esperarDecisao, toleranciaFinal }
 import { descansar, perderBatalha, recompensa, recuperarMpDoAtaque } from './combat/descanso.js';
 import { danoRecebido, ganharXp, ganhosDeNivel } from './combat/regras.js';
 import { criarRelogio } from './core/relogio.js';
-import { DISTANCIA_SEGURA, MP_ATAQUE_BASICO, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from './data/descanso.js';
-import { TOTAL_DE_INIMIGOS, inimigosDoBioma } from './data/inimigos.js';
+import { MP_ATAQUE_BASICO, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from './data/descanso.js';
+import { inimigosDoBioma } from './data/inimigos.js';
+import { LUGARES, pontoDaPlanta } from './data/lugares.js';
+import { criarNinhos } from './world/ninhos.js';
 import { EQUIPAMENTOS } from './data/equipamentos.js';
 import { GRUPO_INICIAL, LUGARES_DAS_PESSOAS, MAX_NO_GRUPO, PESSOAS, RAIO_DE_CONVERSA } from './data/pessoas.js';
 import { comprar, criarMembro, equipar, limparNome, recalcular, recrutar, trocarDeLugar } from './core/personagem.js';
@@ -41,7 +43,6 @@ import { VERSAO } from './versao.js';
 import { ITENS } from './data/itens.js';
 import { descartarUm, guardarAchados, passarUm, usarItem } from './combat/mochila.js';
 import { mapaReduzido } from './world/mapa.js';
-import { criarSorteio } from './core/sorteio.js';
 import { ESPACOS, MUNDO, criarArmazem, empacotar } from './core/salvamento.js';
 import { TITULOS } from './data/letras.js';
 import { desenharLetreiro } from './render/letreiro.js';
@@ -59,6 +60,7 @@ import { criarMiraDeAtaque } from './render/mira.js';
 import { CONJURAR, ESPADA, INVESTIDA_DO_GRUPO, JEITOS, MOVIMENTO } from './data/movimento.js';
 import { acelerar, escolherAlvo, girar } from './world/movimento.js';
 import { animarAndar } from './render/animAndar.js';
+import { criarConstrucoes } from './render/construcoes.js';
 import { criarDecoracao } from './render/decoracao.js';
 import { apareceNaTela, detalheSoPerto, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
 import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarDesvio, posarEsquiva, posarParry } from './render/animDefesa.js';
@@ -103,7 +105,7 @@ window.addEventListener('DOMContentLoaded', () => {
       zoomLevel: 2.15, // Padrão: zoom out máximo
       curveStrength: CURVATURA_PADRAO,
       ouro: 0,
-      reserva: [], // recrutados que esperam no acampamento
+      reserva: [], // recrutados que esperam em Pedra Clara
       descobertas: {}, // afinidades que o jogador já viu: { inimigo: [elementos] }
       painel: null, // painel aberto: { tipo: 'pessoa' | 'loja' | 'recrutar' | 'professor', ... }
       ultimoDescanso: PONTOS_DE_DESCANSO[0],
@@ -227,6 +229,10 @@ window.addEventListener('DOMContentLoaded', () => {
     const decoracao = criarDecoracao();
     overworldGroup.add(decoracao.grupo);
 
+    // Casas, torres, poços e bancas
+    const construcoes = criarConstrucoes();
+    overworldGroup.add(construcoes.grupo);
+
     // ============================================================
     // 5. PERSONAGEM PRINCIPAL (Herói <= 256 tri) + MAGA (Party)
     // ============================================================
@@ -261,33 +267,13 @@ window.addEventListener('DOMContentLoaded', () => {
       overworldGroup.add(mesh);
       return { ponto, mesh, chama: mesh.getObjectByName('Chama') };
     });
-    const longeDasFogueiras = (x, z) =>
-      PONTOS_DE_DESCANSO.every((p) => distanciaNoMundo(x, z, p.x, p.z) > DISTANCIA_SEGURA);
 
     // ============================================================
     // 7. INIMIGOS (cada bioma tem os seus)
     // ============================================================
-    const sortearLugar = criarSorteio(MUNDO); // o mesmo mundo em toda partida: o salvamento depende disso
     const enemies = [];
-    const nascidos = {}; // por bioma, para revezar os tipos
-    for (let i = 0; i < TOTAL_DE_INIMIGOS; i++) {
-      let ex = 12;
-      let ez = 0;
-      for (let tries = 0; tries < 40; tries++) {
-        const tx = (sortearLugar() - 0.5) * WORLD_SIZE * 0.86;
-        const tz = (sortearLugar() - 0.5) * WORLD_SIZE * 0.86;
-        if (Math.hypot(tx, tz) > 10 && longeDasFogueiras(tx, tz) && acessivel(tx, tz)) {
-          ex = tx;
-          ez = tz;
-          break;
-        }
-      }
-      const { biome } = getTerrainInfoAt(ex, ez);
-      const tipos = inimigosDoBioma(biome);
-      nascidos[biome] = (nascidos[biome] ?? 0) + 1;
-      const tpl = tipos[nascidos[biome] % tipos.length];
-      porInimigo(tpl, ex, ez);
-    }
+    // O mesmo mundo em toda partida: o salvamento depende disso
+    for (const { tipo, x, z } of criarNinhos(MUNDO)) porInimigo(tipo, x, z);
 
     function porInimigo(tpl, x, z, daSala = false) {
       const mesh = semCorteAutomatico(criarMob(tpl, true));
@@ -630,7 +616,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const { xp, ouro } = recompensa(this.activeEnemies);
         const antes = party.map((m) => ({ ...m }));
         party.forEach((m) => ganharXp(m, xp));
-        if (!state.teste) state.reserva.forEach((m) => ganharXp(m, xp)); // quem espera no acampamento não fica para trás
+        if (!state.teste) state.reserva.forEach((m) => ganharXp(m, xp)); // quem espera em Pedra Clara não fica para trás
         const ganhos = party.map((m, i) => ganhosDeNivel(antes[i], m));
         const subidas = ganhos.filter(Boolean);
         state.ouro += ouro;
@@ -1427,7 +1413,7 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     // ------------------------------------------------------------
-    // Pessoas: conversar no acampamento e painéis de personagem, loja e recrutamento
+    // Pessoas: conversar e painéis de personagem, loja e recrutamento
     // ------------------------------------------------------------
     const btnConversar = document.getElementById('btn-conversar');
     const painelPessoas = document.getElementById('painel-pessoas');
@@ -1467,8 +1453,8 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     function ondeEstamos() {
-      const { icone, nome } = BIOMAS[getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome];
-      return `💰 ${state.ouro} • ${icone} ${nome}`;
+      const { biome, lugar } = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
+      return `💰 ${state.ouro} • ${BIOMAS[biome].icone} ${lugar?.nome ?? BIOMAS[biome].nome}`;
     }
     const pessoaDoPainel = () => party.find((m) => m.id === state.painel.id);
     function guardarNome() {
@@ -2147,6 +2133,24 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    // No mapa grande, o nome de cada cidade e vila, logo abaixo dela
+    function drawNomesOnMap(ctx, size, vista) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = size * 0.012;
+      ctx.strokeStyle = '#0f172a';
+      ctx.fillStyle = '#ffffff';
+      for (const l of LUGARES) {
+        if (!l.nome) continue;
+        const [x, z] = pontoDaPlanta(l, (l.planta[0].length - 1) / 2, l.planta.length);
+        const [px, py] = [((x - vista.x) / vista.lado) * size, ((z - vista.z) / vista.lado) * size];
+        ctx.font = `bold ${Math.round(size * (l.tipo === 'cidade' ? 0.04 : 0.034))}px sans-serif`;
+        ctx.strokeText(l.nome, px, py);
+        ctx.fillText(l.nome, px, py);
+      }
+    }
+
     function drawPlayerArrowOnMap(ctx, size, vista) {
       const px = ((state.playerPos.x - vista.x) / vista.lado) * size;
       const py = ((state.playerPos.z - vista.z) / vista.lado) * size;
@@ -2170,6 +2174,7 @@ window.addEventListener('DOMContentLoaded', () => {
     function drawMap(ctx, size, vista, mapa) {
       drawTerrainOnMap(ctx, size, vista, mapa);
       drawFogueirasOnMap(ctx, size, vista);
+      if (vista === ILHA_TODA) drawNomesOnMap(ctx, size, vista);
       drawPlayerArrowOnMap(ctx, size, vista);
     }
 
@@ -2335,6 +2340,7 @@ window.addEventListener('DOMContentLoaded', () => {
           }
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
+          rollingLogUniforms.uAlturaDoGrupo.value = passoJogador.y;
           mudarAtmosfera(getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome, dt, hemiLight);
 
           // Na tela inicial a câmera fica perto e balança devagar; ao começar, recua até o zoom do jogador
@@ -2357,7 +2363,7 @@ window.addEventListener('DOMContentLoaded', () => {
           camOlhar.set(state.playerPos.x, alturaCamera + 1.0, state.playerPos.z);
           // Painel aberto: a câmera chega perto e deixa a pessoa na parte livre da tela
           const foco = focoDoPainel();
-          // Falando com alguém do acampamento, o grupo sai da frente
+          // Falando com alguém, o grupo sai da frente
           const naFrente = !foco || provando;
           player.visible = naFrente;
           for (const g of seguidores) g.visible = naFrente;
@@ -2383,6 +2389,7 @@ window.addEventListener('DOMContentLoaded', () => {
           if (recorte.atualizar(camera, state.playerPos, state.curveStrength)) {
             terreno.recortar(recorte);
             decoracao.recortar(recorte, state.playerPos.x, state.playerPos.z);
+            construcoes.recortar(recorte, state.playerPos.x, state.playerPos.z);
           }
 
           for (const f of fogueiras) {
@@ -2426,7 +2433,8 @@ window.addEventListener('DOMContentLoaded', () => {
                 const nz = dz / dist;
                 const tx = en.baseX + nx * 2.35 * dt;
                 const tz = en.baseZ + nz * 2.35 * dt;
-                if (podePassar(en.baseX, en.baseZ, tx, tz)) {
+                // Nenhum entra nas cidades, nas vilas nem nos sítios
+                if (podePassar(en.baseX, en.baseZ, tx, tz) && !getTerrainInfoAt(tx, tz).lugar) {
                   en.baseX = tx;
                   en.baseZ = tz;
                 }
@@ -2520,8 +2528,8 @@ window.addEventListener('DOMContentLoaded', () => {
       for (const e of enemies) Object.assign(e, { baseX: e.origemX, baseZ: e.origemZ, cooldownUntil: 0 });
       state.ultimoDescanso = PONTOS_DE_DESCANSO.find((p) => p.id === dados?.descanso) ?? PONTOS_DE_DESCANSO[0];
       state.alvo = null;
-      const [x, z, angulo] = dados?.posicao ?? [0, 0, 0];
-      if (acessivel(x, z)) levarGrupo(x, z, angulo);
+      const [x, z, angulo] = dados ? dados.posicao ?? [] : [0, 0, 0];
+      if (x !== undefined && acessivel(x, z)) levarGrupo(x, z, angulo);
       else acordarNoDescanso();
       ultimoMapa = '';
     }
