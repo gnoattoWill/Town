@@ -355,9 +355,9 @@ Sem Vite por enquanto: o jogo roda direto no GitHub Pages, sem compilar nada. At
 | Item | Meta |
 |---|---|
 | Quadros por segundo | 60, com opção de 30 (falta medir no seu celular) |
-| Chamadas de desenho | até 100 (hoje: até 57 em pé e 93 deitado, no navegador de teste) |
+| Chamadas de desenho | até 100 (hoje: até 28 em pé e 47 deitado, no navegador de teste) |
 | Triângulos em cena | até 100 mil (hoje: até 14 mil em pé e 37 mil deitado) |
-| Resolução (`pixelRatio`) | limitada a 1,5; 2 no modo alto (hoje: 2) |
+| Resolução (`pixelRatio`) | limitada a 1,5; 2 no modo alto (hoje: automática, de 0,8 a 1,5) |
 | Texturas | até 1024 px (hoje: a do mapa tem 1408 × 1280) |
 | Primeira carga | até 5 s |
 | Download total | até 150 MB |
