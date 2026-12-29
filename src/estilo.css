@@ -389,7 +389,8 @@ input[type='range']::-moz-range-thumb {
 #subida span { color: #a7f3d0; }
 
 /* Habilidades na batalha */
-#battle-skills { display: none; grid-template-columns: 1fr 1fr; gap: 8px; pointer-events: auto; }
+#battle-skills { display: none; grid-template-columns: 1fr 1fr; gap: 8px; pointer-events: auto; max-height: 240px; overflow-y: auto; touch-action: pan-y; }
+#battle-skills [data-voltar] { position: sticky; bottom: 0; }
 #battle-skills button { min-height: 50px; padding: 5px 10px; border: 3px solid #0f172a; background: #0f172a; color: #ffffff; font: inherit; font-size: 14px; text-align: left; }
 #battle-skills b, #battle-skills small { display: block; }
 #battle-skills small { font-size: 12px; font-weight: 600; color: #cbd5e1; }
@@ -515,7 +516,7 @@ input[type='range']::-moz-range-thumb {
   /* Batalha deitada: botões em uma linha só, para não cobrir a luta */
   #battle-hud > div:last-child { max-width: 860px; }
   #battle-actions { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
-  #battle-skills { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  #battle-skills { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); max-height: 156px; }
   #battle-skills button { grid-column: auto !important; min-height: 44px; padding: 4px 8px; font-size: 13px; }
   #battle-actions button { grid-column: auto !important; padding: 10px 4px; font-size: 13px; }
   .com-painel #painel-pessoas { left: 48%; top: 0; height: auto; border-top: none; border-left: 3px solid #0f172a; }

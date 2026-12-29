@@ -96,7 +96,7 @@ test('salvamento da versão antiga abre com aparência e equipamento padrão', (
   Object.assign(antigo, { versao: 1, cristais: ouro, mochila: { erva: 2 } });
   antigo.grupo = antigo.grupo.map(({ name, aparencia, equipamento, mochila, ...m }) => ({ ...m, level: 4 }));
   const d = abrir(JSON.stringify(antigo));
-  assert.deepEqual([d.versao, d.ouro], [4, 7]);
+  assert.deepEqual([d.versao, d.ouro], [5, 7]);
   assert.deepEqual([d.reserva, d.descobertas, d.grupo.map((m) => m.mochila)], [[], {}, [{ erva: 2 }, {}]]);
   assert.deepEqual(d.grupo.map((m) => [m.name, m.level, m.equipamento.arma]), [['Herói', 4, 'espada'], ['Maga', 4, 'cajado']]);
 });
@@ -134,4 +134,12 @@ test('salvamento com cristais abre com a mesma quantia em ouro', () => {
   const d = abrir(JSON.stringify({ ...resto, versao: 3, mundo: 1, cristais: 37, coletados: [0, 4] }));
   assert.equal(d.ouro, 37);
   assert.deepEqual([d.cristais, d.coletados, d.vencidos], [undefined, undefined, []]);
+});
+
+test('do formato 4 para o 5, ninguém perde as magias que já tinha', () => {
+  const v4 = { ...jogo(), versao: 4 };
+  for (const m of [...v4.grupo, ...v4.reserva]) delete m.magias;
+  const d = abrir(JSON.stringify(v4));
+  assert.deepEqual([...d.grupo, ...d.reserva].map((m) => m.magias), [[], ['fagulha', 'geada', 'raio', 'curar'], ['rajada', 'sombra']]);
+  assert.equal(abrir(JSON.stringify({ ...v4, reserva: [null] })), null);
 });

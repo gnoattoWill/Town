@@ -1,5 +1,5 @@
 // O que acontece no modo de testes não vale no jogo: guarda tudo ao entrar e devolve ao sair.
-const DA_PESSOA = ['name', 'hp', 'maxHp', 'mp', 'maxMp', 'xp', 'nextXp', 'level', 'atk', 'aparencia', 'equipamento', 'mochila'];
+const DA_PESSOA = ['name', 'hp', 'maxHp', 'mp', 'maxMp', 'xp', 'nextXp', 'level', 'atk', 'aparencia', 'equipamento', 'mochila', 'magias'];
 
 export function guardarProgresso(grupo, inimigos, ouro) {
   return {

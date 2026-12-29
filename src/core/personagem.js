@@ -23,7 +23,7 @@ export function criarMembro(id, nivel = 1) {
   const p = PESSOAS[id];
   const m = {
     id, name: p.nome, vocacao: p.vocacao, level: 1, xp: 0, nextXp: 35, hp: Infinity, mp: Infinity,
-    aparencia: { ...p.aparencia }, equipamento: { ...p.equipamento }, mochila: { ...p.mochila }
+    aparencia: { ...p.aparencia }, equipamento: { ...p.equipamento }, mochila: { ...p.mochila }, magias: [...(p.magias ?? [])]
   };
   recalcular(m);
   while (m.level < nivel) ganharXp(m, m.nextXp);

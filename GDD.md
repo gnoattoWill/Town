@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.23.1 (animações de golpe e ouro) |
+| Versão | 0.24 (professores de magia) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -59,7 +59,7 @@ Cidade → preparar grupo → explorar área → batalha → recompensa → melh
 
 `[JÁ EXISTE]` O grupo age primeiro, um personagem por vez; depois cada inimigo vivo ataca. Se um slime encostar no jogador no mapa, é emboscada e os inimigos começam. Se o jogador acertar primeiro, o grupo começa.
 
-- **Turno do jogador:** Atacar, Habilidade (custa MP), Defender ou Fugir. As habilidades abrem em lista e mudam com a vocação.
+- **Turno do jogador:** Atacar, Habilidade (custa MP), Defender ou Fugir. As habilidades abrem em lista: as técnicas da vocação e as magias que a pessoa aprendeu.
 - **Golpes:** o grupo dá **1 golpe** por ataque. Inimigo fraco dá 1; inimigo forte tem 60% de chance de emendar um segundo, cada um com 65% do ATQ. Se o alvo cai, a sequência acaba. `[JÁ EXISTE]` Meta: sequências de 1 a 5 golpes.
 - **Meta:** ordem definida pela Velocidade e visível na tela `[PROPOSTA]`.
 - Vitória quando todos os inimigos caem; derrota quando o grupo inteiro cai.
@@ -149,7 +149,7 @@ Todo golpe tem três fases: **preparação** (pose clara), **ameaça** (brilho e
 - Variações permitidas: golpe atrasado, finta, ritmo quebrado, sequência que acelera.
 - Uma finta só aparece depois que o jogador já viu a versão simples do golpe.
 - Nenhum golpe normal mata um personagem com vida cheia.
-- A câmera não corta entre a ameaça e o impacto.
+- A câmera fica parada atrás do grupo durante a luta toda. `[JÁ EXISTE]`
 
 ### 4.5 Sensação do parry
 
@@ -202,8 +202,8 @@ Multiplicadores: crítico 1,5; fraqueza 1,3; resistência 0,7; postura quebrada 
 
 | Personagem | Vida | MP | ATQ | Habilidades |
 |---|---|---|---|---|
-| Herói | 100 | 30 | 22 | Golpe Feroz |
-| Maga | 80 | 45 | 14 | Raio (igual a um golpe físico, por enquanto), Cura de 34 no grupo |
+| Herói | 100 | 30 | 22 | Golpe Feroz, Lâmina Ardente |
+| Maga | 80 | 45 | 14 | Fagulha |
 
 Cada nível dá +15 de vida, +5 de MP e +4 de ataque.
 
@@ -261,7 +261,7 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 - `[PROPOSTA]` 2 amuletos, além do equipamento. Amuletos mudam o estilo de jogo (ex.: "parry cura 5% da vida").
 - Uma única moeda, ganha jogando.
 - Ouro: vem só dos inimigos vencidos (seção 6), de 2 a 10 por inimigo. Fugir não dá ouro. No mapa não há nada para coletar. `[JÁ EXISTE]`
-- O ouro serve para comprar equipamento e recrutar. `[JÁ EXISTE]`
+- O ouro serve para comprar equipamento, recrutar e aprender magia. `[JÁ EXISTE]`
 - **Mochila** `[JÁ EXISTE]`: **cada pessoa tem a sua**, com itens e equipamentos juntos, e ela se usa fora da batalha. O Herói começa com 2 Ervas Verdes (40 de vida) e 1 Pena Dourada (levanta quem caiu, com metade da vida); a Maga, com 1 Erva e 2 Gotas Azuis (20 de MP). Quem é recrutado chega sem nada.
 - Cada inimigo vencido pode deixar um item: 20% Erva, 12% Gota, 3% Pena. Item que não faria efeito não é gasto, e perder uma batalha não tira itens. O item vai para a mochila do primeiro do grupo. Os números ficam em `src/data/itens.js`.
 - **Inventário no estilo de Morrowind** `[JÁ EXISTE]`: a pessoa aparece em 3D, com o que veste ao lado, e a grade da mochila embaixo.
@@ -289,12 +289,29 @@ Grupo, recrutas e NPCs usam **o mesmo formato de dados** (`src/data/pessoas.js`)
 | Ouro | Trevas e luz | Gelo |
 
 - **Arma na bainha:** fica nas costas (a adaga, na cintura) e só vai para a mão no ataque, no parry e no contra-ataque. Ao equipar uma arma, ela aparece na mão por um instante.
-- **Vocações:** Combate (Golpe Feroz), Magia (Raio e Cura de 34), Astúcia (Punhalada, ATQ × 2,1) e Cura (Luz e Cura de 55). Todas podem Defender e Fugir.
+- **Vocações:** Combate (Golpe Feroz e Lâmina Ardente), Astúcia (Punhalada, ATQ × 2,1), Magia e Cura (sem técnica própria). Todas podem Defender e Fugir.
 - **Atributos** saem sempre da mesma conta: base da pessoa + nível + equipamento.
 - **Rosa** recruta e troca quem vai no grupo. **Tião** vende equipamento. Os dois ficam no acampamento.
 - Recrutas: Bento (8 💰), Téo (14), Iara (18) e Nina (24). Chegam no nível do Herói.
 - O grupo tem até **3** pessoas; o Herói nunca sai. Os outros esperam no acampamento, ganham a mesma experiência e são curados no descanso.
 - No modo de testes não dá para comprar, recrutar nem mudar ninguém.
+
+### Professores de magia `[JÁ EXISTE]`
+
+Como em Morrowind, magia se aprende pagando a um professor, e **qualquer pessoa aprende qualquer magia**. O limite é o MP de cada um. A magia fica só com quem aprendeu, para sempre.
+
+| Professor | Onde | Ensina (ouro) |
+|---|---|---|
+| Anselmo | Acampamento | Fagulha (12), Cura (12) |
+| Samira | Fogueira do Deserto | Rajada (20), Clarão (25) |
+| Dalva | Fogueira da Floresta | Brisa (25), Cura Maior (50) |
+| Olavo | Fogueira do Gelo | Geada (30) |
+| Ravena | Fogueira do Vulcão | Raio (40), Sombra (30) |
+
+- Já chegam sabendo uma: Maga (Fagulha), Nina (Raio) e Iara (Cura Maior). Os outros não sabem nenhuma.
+- Lâmina Ardente, Golpe Feroz e Punhalada são técnicas da vocação, não magia: não se ensinam.
+- Jogo salvo antes desta regra mantém as magias que cada um já tinha.
+- Dados em `src/data/pessoas.js` e `habilidades.js`; regra em `src/core/magias.js`.
 
 ### Descanso e derrota `[JÁ EXISTE]`
 

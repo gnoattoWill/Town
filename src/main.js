@@ -6,10 +6,10 @@ import { criarRelogio } from './core/relogio.js';
 import { DISTANCIA_SEGURA, MP_ATAQUE_BASICO, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from './data/descanso.js';
 import { TOTAL_DE_INIMIGOS, inimigosDoBioma } from './data/inimigos.js';
 import { EQUIPAMENTOS } from './data/equipamentos.js';
-import { GRUPO_INICIAL, LUGARES_NO_ACAMPAMENTO, MAX_NO_GRUPO, PESSOAS, RAIO_DE_CONVERSA, VOCACOES } from './data/pessoas.js';
+import { GRUPO_INICIAL, LUGARES_DAS_PESSOAS, MAX_NO_GRUPO, PESSOAS, RAIO_DE_CONVERSA } from './data/pessoas.js';
 import { comprar, criarMembro, equipar, limparNome, recalcular, recrutar, trocarDeLugar } from './core/personagem.js';
 import { empunhar, vestir } from './render/pessoas.js';
-import { aoSoltarNaPessoa, nomesDoGrupo, painelDaLoja, painelDeAparencia, painelDeInventario, painelDeRecrutamento, vestindo } from './render/paineis.js';
+import { aoSoltarNaPessoa, nomesDoGrupo, painelDaLoja, painelDoProfessor, painelDeAparencia, painelDeInventario, painelDeRecrutamento, vestindo } from './render/paineis.js';
 import { criarTerreno } from './render/terreno3d.js';
 import {
   ALTURA_NIVEL,
@@ -49,8 +49,9 @@ import { criarCortina } from './render/cortina.js';
 import { criarCarga, criarEfeito, criarMoedas } from './render/efeitos.js';
 import { armarGolpe, endireitar, erguerArma, jeitoDaArma, pontaDaArma, posarGolpe, posarMagia, posarTranco, sumirRastro } from './render/animAtaque.js';
 import { criarBrilho } from './render/brilho.js';
-import { CONTRA_ATAQUE, DESVIO_MS, GOLPE_DUPLO, IMPACTO_MS, JANELA_DE_ATAQUE, MP_POR_PARRY, PREPARO_DO_ATAQUE_MS, TRANCO_MS } from './data/golpes.js';
+import { ANUNCIO_DO_INIMIGO_MS, CONTRA_ATAQUE, DESVIO_MS, GOLPE_DUPLO, IMPACTO_MS, JANELA_DE_ATAQUE, MP_POR_PARRY, PREPARO_DO_ATAQUE_MS, TRANCO_MS } from './data/golpes.js';
 import { AFINIDADES, ELEMENTOS } from './data/elementos.js';
+import { aprender, habilidadesDe } from './core/magias.js';
 import { HABILIDADES } from './data/habilidades.js';
 import { afinidadeDaPessoa, afinidadeDoInimigo, anotarDescoberta, danoNaPessoa, elementoDaArma, ganhaTurno, resolverGolpe } from './combat/elementos.js';
 import { avaliarAtaque } from './combat/ataque.js';
@@ -89,7 +90,6 @@ window.addEventListener('DOMContentLoaded', () => {
     const janela = JANELA;
     const som = criarSom();
     som.musica('mapa');
-    const CAMERA_MS = 380;
 
     const state = {
       mode: 'TITULO', // TITULO | EXPLORE | BATTLE
@@ -105,7 +105,7 @@ window.addEventListener('DOMContentLoaded', () => {
       ouro: 0,
       reserva: [], // recrutados que esperam no acampamento
       descobertas: {}, // afinidades que o jogador já viu: { inimigo: [elementos] }
-      painel: null, // painel aberto: { tipo: 'pessoa' | 'loja' | 'recrutar', ... }
+      painel: null, // painel aberto: { tipo: 'pessoa' | 'loja' | 'recrutar' | 'professor', ... }
       ultimoDescanso: PONTOS_DE_DESCANSO[0],
       teste: null, // modo de testes: { guardado, posicao, descanso, quantos, imortal }
       moveInput: new THREE.Vector2(0, 0),
@@ -239,11 +239,12 @@ window.addEventListener('DOMContentLoaded', () => {
       seguidores.forEach((s, i) => s.position.set(x - 1.2 - i * 0.9, 0, z + 0.8 - i * 1.4));
     }
 
-    // Quem fica no acampamento: NPCs, quem dá para recrutar e quem ficou de fora do grupo
-    const moradores = Object.entries(LUGARES_NO_ACAMPAMENTO).map(([id, [x, z]]) => {
+    // NPCs, quem dá para recrutar e quem ficou de fora do grupo
+    const moradores = Object.entries(LUGARES_DAS_PESSOAS).map(([id, [x, z]]) => {
       const mesh = semCorteAutomatico(new THREE.Group());
       mesh.position.set(x, alturaDoChao(x, z), z);
-      mesh.rotation.y = Math.atan2(PONTOS_DE_DESCANSO[0].x - x, 1.5 - z); // de frente para quem chega
+      const [fogo] = [...PONTOS_DE_DESCANSO].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+      mesh.rotation.y = Math.atan2(fogo.x - x, fogo.z + 6 - z); // de frente para quem chega
       overworldGroup.add(mesh);
       return { id, mesh, x, z, aqui: true };
     });
@@ -527,7 +528,6 @@ window.addEventListener('DOMContentLoaded', () => {
       activeEnemies: [],
       activePartyIdx: 0,
       selectedTargetIdx: 0,
-      cameraOverride: null,
       poseAtual: 0,
       ataque: null, // golpe do grupo esperando o toque
       golpe: null, // golpe em andamento: { impacto, inicio, defensor, tentativa, dedo, gestoFeito }
@@ -756,7 +756,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (!sim) return;
         const m = party[this.activePartyIdx];
         const alvo = this.activeEnemies[this.selectedTargetIdx];
-        const botoes = VOCACOES[m.vocacao].habilidades.map((id) => {
+        const botoes = habilidadesDe(m).map((id) => {
           const h = HABILIDADES[id];
           const sabe = h.elemento && conheceAfinidade(alvo.name, h.elemento);
           const afinidade = sabe && afinidadeDoInimigo(alvo.template, h.elemento);
@@ -866,7 +866,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
         this.selectedTargetIdx = 0;
         this.activePartyIdx = party.findIndex((m) => m.hp > 0);
-        this.cameraOverride = null;
 
         this.phase = 'INTRO';
         this.setUiVisible(false);
@@ -897,7 +896,6 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         this.phase = 'PLAYER_TURN';
         party[this.activePartyIdx].defending = false;
-        this.cameraOverride = null;
         this.updateActionLabels();
         this.renderPartyPanel();
         this.renderTargetPills();
@@ -905,8 +903,6 @@ window.addEventListener('DOMContentLoaded', () => {
         battleLog.textContent = `Turno de ${party[this.activePartyIdx].name}!`;
       },
 
-      // Investida com câmera em 2 fases. Todos os tempos saem de um único início,
-      // para o impacto acontecer exatamente quando a defesa espera.
       // Ataque do grupo: um golpe, que pede um toque quando o quadrado fecha no alvo. O golpe sai na hora do toque.
       // Fora do tempo, ou sem toque, o alvo desvia. habilidade: null no ataque comum; sem jeito, é magia e sai de longe.
       // aoAcertar devolve true se o alvo sentiu o golpe.
@@ -915,13 +911,6 @@ window.addEventListener('DOMContentLoaded', () => {
         const frente = Math.PI / 2;
         const magia = !!habilidade && !habilidade.jeito;
         const jeito = JEITOS[habilidade?.jeito] ?? jeitoDaArma(mesh);
-        this.cameraOverride = {
-          pos: new THREE.Vector3(-1.2, 2.1, 202.2 + casa.z * 0.5),
-          lookAt: new THREE.Vector3(casa.x, 1.0, 200 + casa.z)
-        };
-        await relogio.esperar(CAMERA_MS);
-        this.cameraOverride = { pos: cameraBatalha().pos, lookAt: cameraBatalha().lookAt };
-
         const chegada = casa.clone().lerp(alvo.homePos, 0.86);
         const posto = magia ? casa.clone() : chegada.clone().setX(chegada.x - 1.4);
         if (magia) chegada.copy(casa);
@@ -936,8 +925,6 @@ window.addEventListener('DOMContentLoaded', () => {
           preparar(0);
           carregar(0);
           battleRoom.add(carga);
-          // O mesmo tempo da corrida: a câmera se afasta antes de o quadrado aparecer
-          await relogio.esperar(INVESTIDA_DO_GRUPO.avancoMs);
         } else {
           som.tocar('salto');
           await animar(INVESTIDA_DO_GRUPO.avancoMs, (p) => {
@@ -1035,7 +1022,6 @@ window.addEventListener('DOMContentLoaded', () => {
         empunhar(mesh, false);
         endireitar(mesh, frente);
         await desvio;
-        this.cameraOverride = null;
       },
 
       // Uma tentativa por golpe, contada pelo instante em que o dedo encostou
@@ -1048,26 +1034,16 @@ window.addEventListener('DOMContentLoaded', () => {
         a.avisar();
       },
 
-      // Ataque do inimigo. ritmo: ms até o segundo impacto; vazio é um golpe só.
+      // Ataque do inimigo. Todos os tempos saem de um único início, para o impacto acontecer exatamente quando a
+      // defesa espera. ritmo: ms até o segundo impacto; vazio é um golpe só.
       // aoImpacto(tentativa) devolve (ou promete) true para encerrar antes do fim.
       async investir({ mesh, casa, alvo, defensor, preparoMs, avancoMs, ritmo, aoImpacto }) {
         const inicio = relogio.agora();
-        const inicioAvanco = inicio + CAMERA_MS + preparoMs;
+        const inicioAvanco = inicio + ANUNCIO_DO_INIMIGO_MS + preparoMs;
         let impacto = inicioAvanco + avancoMs;
         this.openReactionWindow(inicio, impacto, defensor);
 
-        // Fase 1: frente do atacante
-        this.cameraOverride = {
-          pos: new THREE.Vector3(1.2, 2.0, 202.2 + casa.z * 0.5),
-          lookAt: new THREE.Vector3(casa.x, 1.0, 200 + casa.z)
-        };
-        await relogio.esperarAte(inicio + CAMERA_MS);
-
-        // Fase 2: sempre atrás do grupo, para o golpe vir de frente
-        this.cameraOverride = {
-          pos: cameraBatalha().pos,
-          lookAt: cameraBatalha().lookAt
-        };
+        await relogio.esperarAte(inicio + ANUNCIO_DO_INIMIGO_MS);
         som.tocar('aviso');
         // Aviso visual: o inimigo se encolhe e recua antes de saltar
         await animar(
@@ -1077,7 +1053,7 @@ window.addEventListener('DOMContentLoaded', () => {
             mesh.scale.set(1 + 0.22 * f, 1 - 0.35 * f, 1 + 0.22 * f);
             mesh.position.x = casa.x + 0.5 * f;
           },
-          inicio + CAMERA_MS
+          inicio + ANUNCIO_DO_INIMIGO_MS
         );
         mesh.scale.set(1, 1, 1);
 
@@ -1111,7 +1087,6 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         await relogio.esperar(260);
         await animar(480, (p) => mesh.position.lerpVectors(chegada, casa, p));
-        this.cameraOverride = null;
       },
 
       // Contra-ataque: revida ali mesmo, com o inimigo ainda perto. Sempre acerta e é sempre físico.
@@ -1389,7 +1364,6 @@ window.addEventListener('DOMContentLoaded', () => {
           if (e.hpEl) e.hpEl.remove();
         }
         this.activeEnemies = [];
-        this.cameraOverride = null;
         this.phase = 'IDLE';
 
         battleRoom.visible = false;
@@ -1509,7 +1483,7 @@ window.addEventListener('DOMContentLoaded', () => {
     function desenharPainel() {
       const { tipo, aba, novo } = state.painel;
       const naPessoa = tipo === 'pessoa';
-      porId('painel-titulo').textContent = naPessoa ? (novo ? 'Crie seu Herói' : pessoaDoPainel().name) : tipo === 'loja' ? 'Ferreiro Tião' : 'Rosa, recrutadora';
+      porId('painel-titulo').textContent = naPessoa ? (novo ? 'Crie seu Herói' : pessoaDoPainel().name) : tipo === 'loja' ? 'Ferreiro Tião' : tipo === 'professor' ? PESSOAS[state.painel.morador].titulo : 'Rosa, recrutadora';
       porId('painel-ouro').textContent = naPessoa ? '' : `💰 ${state.ouro}`;
       porId('painel-fechar').textContent = novo ? 'Começar' : 'Fechar';
       porId('painel-abas').hidden = !naPessoa || !!novo;
@@ -1519,6 +1493,7 @@ window.addEventListener('DOMContentLoaded', () => {
       porId('painel-nomes').innerHTML = comNomes ? nomesDoGrupo(party, state.painel.id) : '';
       porId('vestindo').innerHTML = aba === 'inventario' ? vestindo(pessoaDoPainel(), inventario.escolhido) : '';
       corpoDoPainel.innerHTML = tipo === 'loja' ? painelDaLoja(state.ouro, party, todos(), state.painel.para)
+        : tipo === 'professor' ? painelDoProfessor(state.ouro, party, state.painel.morador, state.painel.para)
         : tipo === 'recrutar' ? painelDeRecrutamento(state.ouro, party, state.reserva)
         : aba === 'inventario' ? painelDeInventario(pessoaDoPainel(), party, inventario, ondeEstamos())
         : painelDeAparencia(pessoaDoPainel());
@@ -1526,7 +1501,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
     btnConversar.addEventListener('click', () => {
       const n = moradorPerto();
-      if (n) abrirPainel({ tipo: PESSOAS[n.id].funcao === 'loja' ? 'loja' : 'recrutar', para: party[0].id, morador: PESSOAS[n.id].funcao ? n.id : 'rosa' });
+      if (!n) return;
+      const { funcao } = PESSOAS[n.id]; // quem é do grupo e ficou aqui abre o painel da Rosa
+      abrirPainel({ tipo: funcao ?? 'recrutar', para: party[0].id, morador: funcao ? n.id : 'rosa' });
     });
     porId('painel-fechar').addEventListener('click', fecharPainel);
     porId('painel-abas').addEventListener('click', (e) => {
@@ -1542,7 +1519,7 @@ window.addEventListener('DOMContentLoaded', () => {
     corpoDoPainel.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b || !state.painel || state.painel.aba === 'inventario') return;
-      const { aparencia, valor, para, comprar: compra, recrutar: novato, trocar } = b.dataset;
+      const { aparencia, valor, para, comprar: compra, recrutar: novato, trocar, aprender: magia } = b.dataset;
       let mudou = true;
       if (aparencia) {
         guardarNome();
@@ -1553,6 +1530,10 @@ window.addEventListener('DOMContentLoaded', () => {
         const sobra = comprar(party.find((m) => m.id === state.painel.para).mochila, state.ouro, compra);
         mudou = sobra !== null;
         if (mudou) state.ouro = sobra;
+      } else if (magia) {
+        const sobra = aprender(party.find((m) => m.id === state.painel.para), state.ouro, state.painel.morador, magia);
+        mudou = sobra !== null;
+        if (mudou) state.ouro = sobra;
       } else if (novato) {
         const sobra = recrutar(party, state.reserva, state.ouro, novato);
         mudou = sobra !== null;
@@ -1561,8 +1542,8 @@ window.addEventListener('DOMContentLoaded', () => {
         mudou = trocarDeLugar(party, state.reserva, trocar);
       }
       if (!mudou) return;
-      if (compra || novato) som.tocar('moeda');
-      if (!compra && !para) montarGrupo();
+      if (compra || novato || magia) som.tocar('moeda');
+      if (!compra && !para && !magia) montarGrupo();
       if (novato || trocar) juntarSeguidores(state.playerPos.x, state.playerPos.z);
       desenharPainel();
       salvar();
@@ -2469,13 +2450,9 @@ window.addEventListener('DOMContentLoaded', () => {
           if (state.teste) atualizarFichaDeTeste();
           renderMaps();
         } else {
-          if (battleSystem.cameraOverride) {
-            camera.position.lerp(battleSystem.cameraOverride.pos, 1 - Math.exp(-19.7 * dt));
-            camera.lookAt(battleSystem.cameraOverride.lookAt);
-          } else {
-            camera.position.lerp(cameraBatalha().pos, 1 - Math.exp(-10.5 * dt));
-            camera.lookAt(cameraBatalha().lookAt);
-          }
+          // Parada atrás do grupo. Só se mexe na entrada da batalha e ao virar o celular
+          camera.position.lerp(cameraBatalha().pos, 1 - Math.exp(-10.5 * dt));
+          camera.lookAt(cameraBatalha().lookAt);
 
           for (const en of battleSystem.activeEnemies) {
             if (en.hp <= 0) {

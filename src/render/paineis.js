@@ -6,6 +6,7 @@ import { HABILIDADES } from '../data/habilidades.js';
 import { compararResistencias, resistencia } from '../combat/elementos.js';
 import { ITENS } from '../data/itens.js';
 import { podeUsar } from '../combat/mochila.js';
+import { habilidadesDe } from '../core/magias.js';
 import { compararPeca } from '../core/personagem.js';
 import { MAX_NO_GRUPO, PESSOAS, RECRUTAVEIS, VOCACOES } from '../data/pessoas.js';
 
@@ -25,8 +26,8 @@ const tabelaDeResistencias = (m) =>
     const tipo = r >= RESISTENCIA.marca ? 'boa' : r <= -RESISTENCIA.marca ? 'ruim' : '';
     return `<span class="${tipo}" aria-label="${nome}: ${r}">${icone}<b>${r ? comSinal(r) : 0}</b></span>`;
   }).join('');
-const nomesDasHabilidades = (vocacao) =>
-  VOCACOES[vocacao].habilidades.map((id) => `${ELEMENTOS[HABILIDADES[id].elemento]?.icone ?? '💚'} ${HABILIDADES[id].nome}`).join(' • ');
+const iconeDaHabilidade = (h) => ELEMENTOS[h.elemento]?.icone ?? '💚';
+const nomesDasHabilidades = (m) => habilidadesDe(m).map((id) => `${iconeDaHabilidade(HABILIDADES[id])} ${HABILIDADES[id].nome}`).join(' • ');
 
 export function painelDeAparencia(m) {
   const linhas = Object.entries(APARENCIA).map(([chave, { nome, cores, formas }]) => {
@@ -39,11 +40,25 @@ export function painelDeAparencia(m) {
   return `<label class="escolha"><b>Nome</b><input id="campo-nome" maxlength="${MAX_DO_NOME}" value="${m.name}" autocomplete="off" enterkeyhint="done" /></label>${linhas.join('')}`;
 }
 
+const escolherPessoa = (titulo, grupo, para) =>
+  `<div class="escolha"><b>${titulo}</b><div>${grupo.map((m) => `<button data-para="${m.id}" aria-pressed="${m.id === para}">${m.name}</button>`).join('')}</div></div>`;
+
+// professor: id em PESSOAS. para: id de quem vai aprender
+export function painelDoProfessor(ouro, grupo, professor, para) {
+  const m = grupo.find((g) => g.id === para);
+  const linhas = PESSOAS[professor].ensina.map((id) => {
+    const h = HABILIDADES[id];
+    const sabe = m.magias.includes(id);
+    const efeito = h.cura ? `Cura ${h.cura} de vida do grupo` : `${ELEMENTOS[h.elemento].nome}, ATQ × ${String(h.poder).replace('.', ',')}`;
+    return `<button class="linha" data-aprender="${id}" ${sabe || ouro < h.preco ? 'disabled' : ''}><i>${iconeDaHabilidade(h)}</i><span>${h.nome}<small>${efeito} • gasta ${h.custo} MP</small></span><em>${sabe ? 'Já sabe' : `${h.preco} 💰`}</em></button>`;
+  });
+  return `${escolherPessoa('Ensinar para', grupo, para)}<p class="resumo">MP máximo de ${m.name}: ${m.maxMp}</p><h3>Magias</h3>${linhas.join('')}`;
+}
+
 // para: id de quem recebe a compra
 export function painelDaLoja(ouro, grupo, todos, para) {
   const usados = todos.flatMap((m) => Object.values(m.equipamento));
-  const quem = grupo.map((m) => `<button data-para="${m.id}" aria-pressed="${m.id === para}">${m.name}</button>`).join('');
-  return `<div class="escolha"><b>Comprar para</b><div>${quem}</div></div>` + Object.entries(LUGARES).map(([lugar, nome]) => {
+  return escolherPessoa('Comprar para', grupo, para) + Object.entries(LUGARES).map(([lugar, nome]) => {
     const itens = Object.entries(EQUIPAMENTOS).filter(([, e]) => e.lugar === lugar && e.preco > 0);
     return `<h3>${nome}</h3>${itens.map(([id, e]) => {
       const tem = todos.reduce((s, m) => s + (m.mochila[id] ?? 0), 0) + usados.filter((u) => u === id).length;
@@ -62,7 +77,7 @@ export function painelDeRecrutamento(ouro, grupo, reserva) {
   const novos = RECRUTAVEIS.filter((id) => ![...grupo, ...reserva].some((m) => m.id === id)).map((id) => {
     const p = PESSOAS[id];
     const v = VOCACOES[p.vocacao];
-    return `<button class="linha" data-recrutar="${id}" ${ouro < p.custo ? 'disabled' : ''}><i>👤</i><span>${p.nome} • ${v.nome}<small>${p.texto}<br>${nomesDasHabilidades(p.vocacao)}</small></span><em>${p.custo} 💰</em></button>`;
+    return `<button class="linha" data-recrutar="${id}" ${ouro < p.custo ? 'disabled' : ''}><i>👤</i><span>${p.nome} • ${v.nome}<small>${p.texto}<br>${nomesDasHabilidades(p)}</small></span><em>${p.custo} 💰</em></button>`;
   });
   return `<h3>Seu grupo (${grupo.length} de ${MAX_NO_GRUPO})</h3>${meus.join('')}${cheio ? '<p>Grupo cheio: para levar outra pessoa, deixe alguém aqui antes. Quem for recrutado agora espera no acampamento.</p>' : ''}<h3>Para recrutar</h3>${novos.join('') || '<p>Todos já estão com você!</p>'}`;
 }
@@ -135,5 +150,5 @@ export function painelDeInventario(m, grupo, { escolhido, confirmando, recado },
     <div id="inventario"><div id="grade">${grade(m, escolhido)}</div>
     <div id="detalhe"><p id="recado" role="status">${recado}</p>${detalhe(m, grupo, escolhido, confirmando)}</div></div>
     <h3>Resistências (%)</h3><div id="resistencias">${tabelaDeResistencias(m)}</div>
-    <p class="resumo sobre">${nomesDasHabilidades(m.vocacao)}</p>`;
+    <p class="resumo sobre">${nomesDasHabilidades(m)}</p>`;
 }

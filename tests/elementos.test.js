@@ -68,11 +68,11 @@ test('todos os elementos e afinidades usados nos dados existem', () => {
   for (const e of Object.values(EQUIPAMENTOS)) for (const x of [e.elemento, ...Object.keys(e.res ?? {})]) assert.ok(x === undefined || ELEMENTOS[x]);
 });
 
-test('físico sempre machuca, e o Herói com a Maga alcançam a fraqueza de quase todos', () => {
-  const temos = ['hero', 'mage'].flatMap((id) => VOCACOES[PESSOAS[id].vocacao].habilidades).map((h) => HABILIDADES[h].elemento);
+test('físico sempre machuca, e as magias dos professores alcançam a fraqueza de todos', () => {
+  const temos = Object.values(PESSOAS).flatMap((p) => p.ensina ?? []).map((h) => HABILIDADES[h].elemento);
   for (const i of INIMIGOS) {
     assert.ok(['normal', 'fraco', 'resiste'].includes(afinidadeDoInimigo(i, 'fisico')), i.name);
-    if (i.name !== 'Slime Cobalto') assert.ok(temos.some((e) => i.afinidades[e] === 'fraco'), i.name);
+    assert.ok(temos.some((e) => i.afinidades[e] === 'fraco'), i.name);
   }
   const fraquezas = INIMIGOS.flatMap((i) => Object.keys(i.afinidades).filter((e) => i.afinidades[e] === 'fraco'));
   for (const e of Object.keys(ELEMENTOS)) if (e !== 'fisico') assert.ok(fraquezas.includes(e), e);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { APARENCIA } from '../src/data/aparencia.js';
 import { EQUIPAMENTOS, LUGARES } from '../src/data/equipamentos.js';
-import { GRUPO_INICIAL, LUGARES_NO_ACAMPAMENTO, MAX_NO_GRUPO, PESSOAS, RAIO_DE_CONVERSA, RECRUTAVEIS, VOCACOES } from '../src/data/pessoas.js';
+import { GRUPO_INICIAL, LUGARES_DAS_PESSOAS, MAX_NO_GRUPO, PESSOAS, RAIO_DE_CONVERSA, RECRUTAVEIS, VOCACOES } from '../src/data/pessoas.js';
 import { PONTOS_DE_DESCANSO, RAIO_DESCANSO } from '../src/data/descanso.js';
 import { ganharXp } from '../src/combat/regras.js';
 import { comprar, criarMembro, equipar, limparAparencia, limparEquipamento, limparNome, recalcular, recrutar, trocarDeLugar } from '../src/core/personagem.js';
@@ -82,14 +82,13 @@ test('nome não leva código para a página e nunca fica vazio', () => {
   assert.deepEqual(limparEquipamento(undefined, PESSOAS.hero.equipamento), PESSOAS.hero.equipamento);
 });
 
-test('todos têm lugar no acampamento, a pé, sem disputar o botão com a fogueira', () => {
-  const [fogo] = PONTOS_DE_DESCANSO;
-  const ids = [...RECRUTAVEIS, 'mage', 'rosa', 'tiao'];
-  assert.deepEqual(Object.keys(LUGARES_NO_ACAMPAMENTO).sort(), ids.sort());
-  const lugares = Object.values(LUGARES_NO_ACAMPAMENTO);
+test('todos têm seu lugar, onde se chega a pé, sem disputar o botão com a fogueira', () => {
+  const ids = Object.keys(PESSOAS).filter((id) => id !== 'hero');
+  assert.deepEqual(Object.keys(LUGARES_DAS_PESSOAS).sort(), ids.sort());
+  const lugares = Object.values(LUGARES_DAS_PESSOAS);
   for (const [x, z] of lugares) {
     assert.ok(acessivel(x, z));
-    assert.ok(distanciaNoMundo(x, z, fogo.x, fogo.z) > RAIO_DESCANSO + RAIO_DE_CONVERSA);
+    assert.ok(PONTOS_DE_DESCANSO.every((f) => distanciaNoMundo(x, z, f.x, f.z) > RAIO_DESCANSO + RAIO_DE_CONVERSA));
     assert.equal(lugares.filter(([a, b]) => distanciaNoMundo(x, z, a, b) < 2).length, 1);
   }
 });

@@ -1,12 +1,13 @@
 // Todas as pessoas do jogo, no mesmo formato: grupo inicial, quem dá para recrutar e NPCs.
-// vocacao, base, resistencias (em %) e equipamento só importam para quem luta. mochila: o que a pessoa já traz.
+// vocacao, base, resistencias (em %) e equipamento só importam para quem luta. mochila e magias: o que a pessoa já traz.
+// ensina: magias que o professor vende.
 
-// habilidades: de src/data/habilidades.js
+// habilidades: técnicas que a vocação já traz. Magia se aprende com professores.
 export const VOCACOES = {
   guerreiro: { nome: 'Combate', habilidades: ['feroz', 'lamina'] },
-  mago: { nome: 'Magia', habilidades: ['fagulha', 'geada', 'raio', 'curar'] },
-  ladino: { nome: 'Astúcia', habilidades: ['punhalada', 'rajada', 'sombra'] },
-  curandeiro: { nome: 'Cura', habilidades: ['clarao', 'brisa', 'curarMais'] }
+  mago: { nome: 'Magia', habilidades: [] },
+  ladino: { nome: 'Astúcia', habilidades: ['punhalada'] },
+  curandeiro: { nome: 'Cura', habilidades: [] }
 };
 
 const olhar = (pele, cabelo, corDoCabelo, rosto, corpo, corDaRoupa, costas, corDoDetalhe) =>
@@ -19,7 +20,7 @@ export const PESSOAS = {
     aparencia: olhar('#fde68a', 'curto', '#78350f', 'nada', 'calca', '#3b82f6', 'capa', '#dc2626')
   },
   mage: {
-    nome: 'Maga', vocacao: 'mago', base: { hp: 80, mp: 45, atk: 14 }, resistencias: { trevas: -30, gelo: 30 }, equipamento: veste('cajado', 'chapeu'), mochila: { erva: 1, gota: 2 },
+    nome: 'Maga', vocacao: 'mago', base: { hp: 80, mp: 45, atk: 14 }, resistencias: { trevas: -30, gelo: 30 }, equipamento: veste('cajado', 'chapeu'), mochila: { erva: 1, gota: 2 }, magias: ['fagulha'],
     aparencia: olhar('#fde68a', 'longo', '#a21caf', 'nada', 'tunica', '#7e22ce', 'nada', '#7e22ce')
   },
 
@@ -36,12 +37,12 @@ export const PESSOAS = {
   },
   iara: {
     nome: 'Iara', vocacao: 'curandeiro', custo: 18, texto: 'A cura mais forte do grupo.',
-    base: { hp: 85, mp: 50, atk: 13 }, resistencias: { fogo: -30, trevas: 30 }, equipamento: veste('cajado'),
+    base: { hp: 85, mp: 50, atk: 13 }, resistencias: { fogo: -30, trevas: 30 }, equipamento: veste('cajado'), magias: ['curarMais'],
     aparencia: olhar('#b97a4b', 'longo', '#1f2937', 'nada', 'tunica', '#e2e8f0', 'nada', '#0f766e')
   },
   nina: {
     nome: 'Nina', vocacao: 'mago', custo: 24, texto: 'Raio forte e bastante MP.',
-    base: { hp: 70, mp: 55, atk: 17 }, resistencias: { gelo: -30, raio: 30 }, equipamento: veste('cajado'),
+    base: { hp: 70, mp: 55, atk: 17 }, resistencias: { gelo: -30, raio: 30 }, equipamento: veste('cajado'), magias: ['raio'],
     aparencia: olhar('#5b3420', 'coque', '#fbbf24', 'oculos', 'tunica', '#db2777', 'nada', '#f59e0b')
   },
 
@@ -53,6 +54,28 @@ export const PESSOAS = {
   tiao: {
     nome: 'Tião', funcao: 'loja', equipamento: veste('martelo', null, 'couro', 'luvasDeCouro', 'botasDeCouro'),
     aparencia: olhar('#b97a4b', 'curto', '#e2e8f0', 'barba', 'calca', '#334155', 'nada', '#78350f')
+  },
+
+  // Professores de magia: um perto de cada fogueira
+  anselmo: {
+    nome: 'Anselmo', titulo: 'Professor Anselmo', funcao: 'professor', ensina: ['fagulha', 'curar'], equipamento: veste('cajado', 'chapeu'),
+    aparencia: olhar('#fcd9b6', 'curto', '#e2e8f0', 'barba', 'tunica', '#3b82f6', 'nada', '#3b82f6')
+  },
+  samira: {
+    nome: 'Samira', titulo: 'Professora Samira', funcao: 'professor', ensina: ['rajada', 'clarao'], equipamento: veste('cajado', 'bandana'),
+    aparencia: olhar('#8a5230', 'longo', '#1f2937', 'nada', 'tunica', '#f59e0b', 'nada', '#f59e0b')
+  },
+  dalva: {
+    nome: 'Dalva', titulo: 'Professora Dalva', funcao: 'professor', ensina: ['brisa', 'curarMais'], equipamento: veste('cajado', 'capuz'),
+    aparencia: olhar('#b97a4b', 'coque', '#e2e8f0', 'oculos', 'tunica', '#15803d', 'nada', '#15803d')
+  },
+  olavo: {
+    nome: 'Olavo', titulo: 'Professor Olavo', funcao: 'professor', ensina: ['geada'], equipamento: veste('cajado', 'capuz'),
+    aparencia: olhar('#fde68a', 'curto', '#b45309', 'barba', 'tunica', '#e2e8f0', 'capa', '#0f766e')
+  },
+  ravena: {
+    nome: 'Ravena', titulo: 'Professora Ravena', funcao: 'professor', ensina: ['raio', 'sombra'], equipamento: veste('cajado', 'chapeu'),
+    aparencia: olhar('#5b3420', 'longo', '#dc2626', 'nada', 'tunica', '#334155', 'capa', '#dc2626')
   }
 };
 
@@ -60,15 +83,20 @@ export const GRUPO_INICIAL = ['hero', 'mage'];
 export const RECRUTAVEIS = Object.keys(PESSOAS).filter((id) => PESSOAS[id].custo);
 export const MAX_NO_GRUPO = 3;
 
-// Onde cada um fica no acampamento, em volta da fogueira. Quem está no grupo não aparece aqui.
-export const LUGARES_NO_ACAMPAMENTO = {
+// Onde cada um fica: o acampamento e os professores das outras fogueiras. Quem está no grupo não aparece aqui.
+export const LUGARES_DAS_PESSOAS = {
   rosa: [-2.6, -5.2],
   tiao: [8.6, -5],
   bento: [-0.4, -9.2],
   teo: [2, -10.4],
   iara: [4.6, -10.4],
   nina: [7, -9.2],
-  mage: [-2.6, -7.8]
+  mage: [-2.6, -7.8],
+  anselmo: [9, -0.5],
+  samira: [-144.8, 11.4],
+  dalva: [106, 32.5],
+  olavo: [-44, -112.8],
+  ravena: [28.7, -66]
 };
 // Distância em que o botão de conversar aparece
 export const RAIO_DE_CONVERSA = 2.2;

@@ -1,10 +1,14 @@
 // Salvamento em 3 espaços, com versão e cópia de segurança. Não sabe nada de tela: recebe o armazém pronto.
 import { MAX_NO_GRUPO, PESSOAS } from '../data/pessoas.js';
+import { limparMagias } from './magias.js';
 import { limparAparencia, limparEquipamento, limparMochila, limparNome } from './personagem.js';
 
 // 1: só atributos do grupo. 2: nome, aparência e equipamento de cada um, reserva e baú.
 // 3: cada pessoa tem a sua mochila, com itens e equipamentos. 4: ouro no lugar dos cristais.
-export const VERSAO_DO_ARQUIVO = 4;
+// 5: magias que cada pessoa aprendeu.
+export const VERSAO_DO_ARQUIVO = 5;
+// Antes do formato 5 as magias vinham da vocação: quem já tinha não perde
+const MAGIAS_DE_ANTES = { mago: ['fagulha', 'geada', 'raio', 'curar'], ladino: ['rajada', 'sombra'], curandeiro: ['clarao', 'brisa', 'curarMais'] };
 export const ESPACOS = [1, 2, 3];
 // Trocar quando os lugares dos inimigos mudarem: o progresso do grupo fica, e o mundo recomeça.
 export const MUNDO = 2;
@@ -15,7 +19,8 @@ const guardarMembro = (m) => ({
   ...Object.fromEntries(['id', 'name', ...ATRIBUTOS].map((k) => [k, m[k]])),
   aparencia: { ...m.aparencia },
   equipamento: { ...m.equipamento },
-  mochila: { ...m.mochila }
+  mochila: { ...m.mochila },
+  magias: [...m.magias]
 });
 // Serve também para o formato 1: o que falta vem do padrão da pessoa
 const abrirMembro = (m) => {
@@ -26,7 +31,8 @@ const abrirMembro = (m) => {
     vocacao: p.vocacao,
     aparencia: limparAparencia(m.aparencia, p.aparencia),
     equipamento: limparEquipamento(m.equipamento, p.equipamento),
-    mochila: limparMochila(m.mochila)
+    mochila: limparMochila(m.mochila),
+    magias: limparMagias(m.magias, p.magias)
   };
 };
 const indices = (lista) => lista.flatMap((sim, i) => (sim ? [i] : []));
@@ -67,6 +73,10 @@ export function abrir(texto) {
     // Cada cristal guardado vale 1 de ouro
     const { cristais, coletados, ...resto } = d;
     d = { ...resto, versao: 4, ouro: cristais };
+  }
+  if (d?.versao === 4) {
+    const comMagias = (lista) => (Array.isArray(lista) ? lista.map((m) => ({ ...m, magias: MAGIAS_DE_ANTES[PESSOAS[m?.id]?.vocacao] ?? [] })) : null);
+    d = { ...d, versao: 5, grupo: comMagias(d.grupo), reserva: comMagias(d.reserva) };
   }
   if (!d || d.versao !== VERSAO_DO_ARQUIVO) return null;
   const membrosBons = (lista) => Array.isArray(lista) &&

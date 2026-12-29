@@ -2,6 +2,9 @@
 // Inimigo com ritmo é forte: às vezes emenda um segundo golpe. chance em %, poder é a parte do ATQ em cada golpe.
 export const GOLPE_DUPLO = { chance: 60, poder: 0.65 };
 
+// Do anúncio do ataque do inimigo até ele começar a se encolher
+export const ANUNCIO_DO_INIMIGO_MS = 380;
+
 // Menor tempo entre dois impactos do inimigo: cabe a janela inteira da esquiva e a tolerância do golpe anterior.
 export const RITMO_MINIMO_MS = 520;
 
