@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.12 (desempenho e barra de configurações) |
+| Versão | 0.13 (mochila e mapa simplificado) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -223,6 +223,9 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 - Uma única moeda, ganha jogando.
 - Cristais: 80 espalhados pelo mapa, que não voltam, e mais os de cada inimigo vencido (seção 6). Fugir não dá cristais. `[JÁ EXISTE]`
 - `[DECIDIR]` Em que gastar os cristais: hoje só se acumulam e se perdem na derrota.
+- **Mochila** `[JÁ EXISTE]`: fica na barra de baixo e se usa fora da batalha. Começa com 3 Ervas Verdes (40 de vida), 2 Gotas Azuis (20 de MP) e 1 Pena Dourada (levanta quem caiu, com metade da vida).
+- Cada inimigo vencido pode deixar um item: 20% Erva, 12% Gota, 3% Pena. Item que não faria efeito não é gasto, e perder uma batalha não tira itens. Os números ficam em `src/data/itens.js`.
+- `[DECIDIR]` Usar itens também na batalha, gastando o turno.
 - Evolução ajuda, mas não substitui habilidade: evitar exigir repetição de batalhas.
 
 ### Descanso e derrota `[JÁ EXISTE]`

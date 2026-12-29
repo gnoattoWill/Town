@@ -58,6 +58,7 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Primeiros inimigos próprios de cada bioma (12 no total) e ilha com o dobro da área
 - [x] Reduzir os triângulos em cena (de 107 mil para até 37 mil; meta: 100 mil)
 - [x] Versão no canto da tela e barra retrátil de configurações
+- [x] Mochila com 3 itens na barra retrátil e mapa em baixa resolução
 - [x] Reduzir os desenhos por quadro com o celular deitado (meta: 100)
 - [x] Janelas de parry e esquiva mais largas e sem indicador de tempo na tela
 - [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi

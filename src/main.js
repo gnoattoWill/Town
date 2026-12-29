@@ -34,6 +34,9 @@ import { BIOMAS } from './data/biomas.js';
 import { criarRecorte } from './render/recorte.js';
 import { criarAjusteDeResolucao, criarMedidor } from './core/medidor.js';
 import { VERSAO } from './versao.js';
+import { ITENS } from './data/itens.js';
+import { criarMochila, guardarAchados, podeUsar, usarItem } from './combat/mochila.js';
+import { mapaReduzido } from './world/mapa.js';
 import { criarDecoracao } from './render/decoracao.js';
 import { apareceNaTela, detalheSoPerto, applyRollingLogShader, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
 import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarEsquiva, posarParry } from './render/animDefesa.js';
@@ -75,6 +78,7 @@ window.addEventListener('DOMContentLoaded', () => {
       zoomLevel: 2.15, // Padrão: zoom out máximo
       curveStrength: CURVATURA_PADRAO,
       crystals: 0,
+      mochila: criarMochila(),
       ultimoDescanso: PONTOS_DE_DESCANSO[0],
       teste: null, // modo de testes: { guardado, posicao, descanso, quantos, imortal }
       moveInput: new THREE.Vector2(0, 0),
@@ -486,7 +490,8 @@ window.addEventListener('DOMContentLoaded', () => {
         state.crystals += cristais;
         som.musica(null);
         som.tocar('vitoria');
-        battleLog.textContent = `${texto} +${xp} XP e +${cristais} 💎`;
+        const achados = guardarAchados(state.mochila, this.activeEnemies).map((id) => ITENS[id].icone).join('');
+        battleLog.textContent = `${texto} +${xp} XP, +${cristais} 💎${achados && ` e ${achados}`}`;
       },
 
       setUiVisible(visible) {
@@ -1083,9 +1088,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
     porId('btn-sala-testes').addEventListener('click', () => {
       if (state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
-      controlsPanel.classList.remove('open');
+      abrirBarra(false);
       state.teste ??= {
-        guardado: guardarProgresso(party, enemies, coletaveis, state.crystals),
+        guardado: guardarProgresso(party, enemies, coletaveis, state.crystals, state.mochila),
         posicao: [state.playerPos.x, state.playerPos.z, state.playerAngle],
         descanso: state.ultimoDescanso,
         quantos: 1,
@@ -1133,7 +1138,7 @@ window.addEventListener('DOMContentLoaded', () => {
     porId('teste-sair').addEventListener('click', () => {
       if (state.isTransitioningToBattle) return;
       const { guardado, posicao, descanso } = state.teste;
-      state.crystals = devolverProgresso(guardado, party, enemies, coletaveis);
+      state.crystals = devolverProgresso(guardado, party, enemies, coletaveis, state.mochila);
       for (const en of enemies) en.mesh.visible = !en.defeated;
       state.ultimoDescanso = descanso;
       state.teste = null;
@@ -1348,25 +1353,66 @@ window.addEventListener('DOMContentLoaded', () => {
     // 11. PAINEL DE CONTROLES, EXPORTAÇÃO (.HTML / .OBJ) E MAPA
     // ============================================================
     const controlsPanel = document.getElementById('controls-panel');
-    let arrastou = false; // o arraste termina com um clique, que não deve valer de novo
-    document.getElementById('btn-toggle-controls').addEventListener('click', () => {
-      if (!arrastou) controlsPanel.classList.toggle('open');
-      arrastou = false;
-    });
+    const ABAS = [
+      { botao: porId('btn-mochila'), folha: porId('folha-mochila') },
+      { botao: porId('btn-toggle-controls'), folha: porId('folha-config') }
+    ];
+    let abaAtual = ABAS[0];
+    function abrirBarra(sim, aba = abaAtual) {
+      abaAtual = aba;
+      controlsPanel.classList.toggle('open', sim);
+      for (const a of ABAS) {
+        a.folha.hidden = a !== aba;
+        a.botao.setAttribute('aria-expanded', String(sim && a === aba));
+      }
+    }
     // Tocar no jogo recolhe a barra
-    document.getElementById('joystick-zone').addEventListener('pointerdown', () => controlsPanel.classList.remove('open'));
-    // Puxar a alça para cima abre; para baixo, fecha
-    {
-      const alca = document.getElementById('btn-toggle-controls');
+    porId('joystick-zone').addEventListener('pointerdown', () => abrirBarra(false));
+    // Tocar em uma aba abre; tocar de novo fecha. Puxar para cima abre; para baixo, fecha
+    for (const aba of ABAS) {
       let inicioY = null;
-      alca.addEventListener('pointerdown', (e) => { inicioY = e.clientY; alca.setPointerCapture(e.pointerId); });
-      alca.addEventListener('pointermove', (e) => {
+      let arrastou = false; // o arraste termina com um clique, que não deve valer de novo
+      aba.botao.addEventListener('pointerdown', (e) => {
+        inicioY = e.clientY;
+        arrastou = false;
+        aba.botao.setPointerCapture(e.pointerId);
+      });
+      aba.botao.addEventListener('pointermove', (e) => {
         if (inicioY === null || Math.abs(e.clientY - inicioY) < 14) return;
-        controlsPanel.classList.toggle('open', e.clientY < inicioY);
+        abrirBarra(e.clientY < inicioY, aba);
         arrastou = true;
         inicioY = null;
       });
+      aba.botao.addEventListener('click', () => {
+        if (!arrastou) abrirBarra(!(controlsPanel.classList.contains('open') && abaAtual === aba), aba);
+        arrastou = false;
+      });
     }
+
+    // Mochila: refeita só quando está aberta e algo mudou
+    const listaMochila = porId('lista-mochila');
+    let mochilaMostrada = '';
+    function atualizarMochila() {
+      if (abaAtual !== ABAS[0] || !controlsPanel.classList.contains('open')) return;
+      const agora = JSON.stringify([state.mochila, party.map((m) => [m.hp, m.maxHp, m.mp, m.maxMp])]);
+      if (agora === mochilaMostrada) return;
+      mochilaMostrada = agora;
+      const donos = Object.keys(ITENS).filter((id) => state.mochila[id] > 0);
+      listaMochila.innerHTML = donos.map((id) => {
+        const { nome, icone, texto, mp } = ITENS[id];
+        const botoes = party.map((m, i) => `
+          <button data-item="${id}" data-membro="${i}" ${podeUsar(state.mochila, id, m) ? '' : 'disabled'}>
+            ${m.name}<small>${mp ? `MP ${m.mp}/${m.maxMp}` : `HP ${m.hp}/${m.maxHp}`}</small>
+          </button>`).join('');
+        return `<div class="item"><b class="icone">${icone}</b><div class="dados"><b>${nome} × ${state.mochila[id]}</b><span>${texto}</span></div><div class="usar">${botoes}</div></div>`;
+      }).join('') || '<p>A mochila está vazia. Inimigos vencidos às vezes deixam itens.</p>';
+    }
+    listaMochila.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
+      if (usarItem(state.mochila, b.dataset.item, party[b.dataset.membro])) som.tocar('cristal');
+      atualizarMochila();
+    });
 
     document.getElementById('zoom-slider').addEventListener('input', (e) => {
       setZoom(parseFloat(e.target.value));
@@ -1416,43 +1462,50 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // vista: pedaço quadrado do mundo mostrado no mapa, com o canto e o lado em unidades do mundo
     const ILHA_TODA = { x: -HALF_WORLD, z: -HALF_WORLD, lado: WORLD_SIZE };
-    const LADO_MINIMAPA = 105;
+    const PX_MINIMAPA = 2; // cada bloco vira um quadrado de 2 × 2 no minimapa
+    const LADO_MINIMAPA = (minimapCanvas.width / PX_MINIMAPA) * CELULA;
 
-    function drawTerrainOnMap(ctx, size, vista) {
+    // Mapa em baixa resolução, com um pixel para cada quadrado de blocos
+    function desenharReduzido(blocos) {
+      const { lado, cores } = mapaReduzido(blocos);
+      const tela = document.createElement('canvas');
+      tela.width = tela.height = lado;
+      const ctx = tela.getContext('2d');
+      cores.forEach((cor, i) => {
+        ctx.fillStyle = `rgb(${cor.map(Math.round).join()})`;
+        ctx.fillRect(i % lado, Math.floor(i / lado), 1, 1);
+      });
+      return tela;
+    }
+    const mapaPerto = desenharReduzido(1);
+    const mapaLonge = desenharReduzido(2);
+
+    function drawTerrainOnMap(ctx, size, vista, mapa) {
       const escala = size / vista.lado;
       ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = '#0a3a9c'; // mar aberto, fora da ilha
       ctx.fillRect(0, 0, size, size);
-      // Só o trecho à vista, dentro dos limites do mapa
-      const pxPorUnidade = CELL_PX / CELULA;
-      const x0 = Math.max(-HALF_WORLD, vista.x);
-      const z0 = Math.max(-HALF_WORLD, vista.z);
-      const larg = Math.min(HALF_WORLD, vista.x + vista.lado) - x0;
-      const alt = Math.min(HALF_WORLD, vista.z + vista.lado) - z0;
-      if (larg > 0 && alt > 0) {
-        ctx.drawImage(
-          mapCanvas, (x0 + HALF_WORLD) * pxPorUnidade, (z0 + HALF_WORLD) * pxPorUnidade, larg * pxPorUnidade, alt * pxPorUnidade,
-          (x0 - vista.x) * escala, (z0 - vista.z) * escala, larg * escala, alt * escala
-        );
-      }
+      const inicioX = Math.round((-HALF_WORLD - vista.x) * escala);
+      const inicioZ = Math.round((-HALF_WORLD - vista.z) * escala);
+      ctx.drawImage(mapa, inicioX, inicioZ, Math.round(WORLD_SIZE * escala), Math.round(WORLD_SIZE * escala));
       if (state.teste) return;
       // Fora do modo de testes, cobre a sala com um trecho igual de mar, do canto sudoeste
+      const px = mapa.width / GRADE;
       const lado = SALA.planta.length;
-      const px = CELL_PX;
-      const [x, z] = naSala(0, 0);
-      ctx.drawImage(mapCanvas, 2 * px, SALA.cz * px, lado * px, lado * px,
-        (x - vista.x) * escala, (z - vista.z) * escala, lado * CELULA * escala, lado * CELULA * escala);
+      const naTela = CELULA * escala;
+      ctx.drawImage(mapa, 2 * px, SALA.cz * px, lado * px, lado * px,
+        inicioX + SALA.cx * naTela, inicioZ + SALA.cz * naTela, lado * naTela, lado * naTela);
     }
 
     function drawFogueirasOnMap(ctx, size, vista) {
-      ctx.fillStyle = '#f97316';
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.5;
+      const lado = Math.round(size * 0.05);
       for (const p of PONTOS_DE_DESCANSO) {
-        ctx.beginPath();
-        ctx.arc(((p.x - vista.x) / vista.lado) * size, ((p.z - vista.z) / vista.lado) * size, size * 0.026, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        const x = Math.round(((p.x - vista.x) / vista.lado) * size - lado / 2);
+        const y = Math.round(((p.z - vista.z) / vista.lado) * size - lado / 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - 1, y - 1, lado + 2, lado + 2);
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(x, y, lado, lado);
       }
     }
 
@@ -1476,8 +1529,8 @@ window.addEventListener('DOMContentLoaded', () => {
       ctx.restore();
     }
 
-    function drawMap(ctx, size, vista) {
-      drawTerrainOnMap(ctx, size, vista);
+    function drawMap(ctx, size, vista, mapa) {
+      drawTerrainOnMap(ctx, size, vista, mapa);
       drawFogueirasOnMap(ctx, size, vista);
       drawPlayerArrowOnMap(ctx, size, vista);
     }
@@ -1490,9 +1543,11 @@ window.addEventListener('DOMContentLoaded', () => {
       if (pose === ultimoMapa || (elapsedTotal - quandoMapa < 0.125 && elapsedTotal > quandoMapa)) return;
       ultimoMapa = pose;
       quandoMapa = elapsedTotal;
-      const meio = LADO_MINIMAPA / 2;
-      drawMap(minimapCtx, 92, { x: state.playerPos.x - meio, z: state.playerPos.z - meio, lado: LADO_MINIMAPA });
-      if (state.worldMapOpen) drawMap(worldmapCtx, 320, ILHA_TODA);
+      // Anda de bloco em bloco, para os quadrados ficarem sempre inteiros
+      const canto = (v) => Math.round((v - LADO_MINIMAPA / 2 + HALF_WORLD) / CELULA) * CELULA - HALF_WORLD;
+      const vista = { x: canto(state.playerPos.x), z: canto(state.playerPos.z), lado: LADO_MINIMAPA };
+      drawMap(minimapCtx, minimapCanvas.width, vista, mapaPerto);
+      if (state.worldMapOpen) drawMap(worldmapCtx, worldmapCanvas.width, ILHA_TODA, mapaLonge);
     }
 
     function openWorldMap() {
@@ -1530,6 +1585,7 @@ window.addEventListener('DOMContentLoaded', () => {
       for (const m of party) {
         escrever(`hud-${m.id}`, `${m.name} NV ${m.level} • HP ${m.hp}/${m.maxHp} • MP ${m.mp}/${m.maxMp}`);
       }
+      atualizarMochila();
       btnDescansar.classList.toggle('active', fogueiraPerto() !== null);
       const info = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
       const bioma = BIOMAS[info.biome];

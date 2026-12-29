@@ -78,7 +78,6 @@ canvas {
   z-index: 20;
   width: 92px;
   height: 92px;
-  border-radius: 16px;
   overflow: hidden;
   border: 3px solid rgba(30, 41, 59, 0.72);
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
@@ -130,75 +129,122 @@ canvas {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
 }
 
-/* Barra de configurações: só a alça aparece; aberta, a folha sobe */
+/* Barra retrátil, de ponta a ponta: só as abas aparecem; aberta, a folha sobe */
 #barra-config {
+  --altura-abas: 42px;
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 40;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: rgba(255, 255, 255, 0.95);
+  border-top: 2px solid rgba(30, 41, 59, 0.72);
+}
+
+#alca {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: var(--altura-abas);
+}
+
+/* Risquinho que indica que dá para puxar */
+#alca::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  width: 34px;
+  height: 4px;
+  margin-left: -17px;
+  background: #94a3b8;
   pointer-events: none;
 }
 
-#btn-toggle-controls {
-  pointer-events: auto;
+#alca button {
   touch-action: none;
-  border-radius: 14px 14px 0 0;
-  border-bottom: none;
-  padding: 4px 18px calc(6px + env(safe-area-inset-bottom));
-  font-size: 11px;
+  border: none;
+  background: transparent;
+  padding: 6px 0 0;
+  font: inherit;
+  font-size: 13px;
   font-weight: 700;
   color: #334155;
 }
 
-#btn-toggle-controls i {
-  display: block;
-  width: 34px;
-  height: 4px;
-  margin: 0 auto 3px;
-  border-radius: 4px;
-  background: #94a3b8;
+#alca button[aria-expanded='true'] {
+  background: #334155;
+  color: #ffffff;
 }
 
+#versao {
+  position: absolute;
+  right: 5px;
+  bottom: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #64748b;
+  pointer-events: none;
+}
+#alca button[aria-expanded='true'] ~ #versao { color: #94a3b8; }
+
 #controls-panel {
-  pointer-events: auto;
-  width: 100%;
-  max-width: 640px;
   max-height: 0;
   overflow-y: auto;
   visibility: hidden;
-  border-radius: 18px 18px 0 0;
-  border-bottom: none;
   padding: 0 14px;
   transition: max-height 0.22s ease, padding 0.22s ease, visibility 0.22s;
 }
 
 #controls-panel.open {
-  max-height: 62vh;
+  max-height: 58vh;
   visibility: visible;
-  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  padding: 14px;
 }
 
 .colunas {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+#controls-panel [hidden] { display: none; }
+
+#lista-mochila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 10px;
 }
 
-#versao {
-  position: fixed;
-  right: 6px;
-  bottom: calc(4px + env(safe-area-inset-bottom));
-  z-index: 39;
-  font-size: 10px;
-  font-weight: 700;
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.9);
-  pointer-events: none;
+.item {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
 }
+.item .icone { font-size: 24px; }
+.item .dados b, .item .dados span { display: block; }
+.item .dados b { font-size: 13px; }
+.item .dados span { color: #475569; }
+.item .usar {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.item button {
+  min-height: 44px;
+  border: none;
+  background: #047857;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+}
+.item button small { display: block; font-weight: 600; }
+.item button:disabled { background: #e2e8f0; color: #64748b; }
 
 #world-map-modal {
   position: fixed;
@@ -418,8 +464,8 @@ canvas {
 #aviso-mapa.active { display: block; }
 
 @media (orientation: landscape) {
-  #btn-descansar { bottom: calc(44px + env(safe-area-inset-bottom)); }
-  #aviso-mapa { bottom: calc(104px + env(safe-area-inset-bottom)); }
+  #btn-descansar { bottom: calc(56px + env(safe-area-inset-bottom)); }
+  #aviso-mapa { bottom: calc(116px + env(safe-area-inset-bottom)); }
 }
 
 /* Modo de testes */
@@ -441,7 +487,7 @@ canvas {
 #teste-info {
   position: fixed;
   left: 50%;
-  bottom: calc(44px + env(safe-area-inset-bottom));
+  bottom: calc(54px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 20;
   width: max-content;
@@ -477,7 +523,6 @@ canvas {
 @media (orientation: landscape) {
   #teste-info {
     left: 10px;
-    bottom: 10px;
     transform: none;
   }
 }
@@ -487,4 +532,22 @@ canvas {
     top: 192px;
     right: 10px;
   }
+}
+
+/* Deitado, o mapa grande ocupa a altura toda e a legenda fica ao lado */
+@media (orientation: landscape) {
+  #world-map-modal > div {
+    display: grid;
+    grid-template-columns: auto 190px;
+    grid-template-rows: auto 1fr;
+    width: auto;
+    max-width: none;
+  }
+  #world-map-modal > div > :nth-child(1) { grid-column: 2; }
+  #world-map-modal > div > :nth-child(2) {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    width: min(calc(100vh - 66px), 60vw);
+  }
+  #world-map-modal > div > :nth-child(3) { grid-column: 2; align-content: start; }
 }

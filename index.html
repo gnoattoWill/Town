@@ -52,11 +52,16 @@
   <div id="aviso-mapa" class="glass-pill"></div>
   <button id="btn-descansar">🔥 Descansar</button>
 
-  <!-- Barra retrátil de configurações -->
+  <!-- Barra retrátil: mochila e configurações -->
   <div id="barra-config">
-    <button id="btn-toggle-controls" class="glass-pill" aria-label="Abrir ou fechar as configurações"><i></i>⚙️ Configurações</button>
-    <div id="controls-panel" class="glass-pill text-slate-800">
-      <div class="colunas text-xs">
+    <div id="alca">
+      <button id="btn-mochila" aria-expanded="false" aria-controls="controls-panel">🎒 Mochila</button>
+      <button id="btn-toggle-controls" aria-expanded="false" aria-controls="controls-panel">⚙️ Configurações</button>
+      <span id="versao"></span>
+    </div>
+    <div id="controls-panel" class="text-slate-800">
+      <div id="folha-mochila" class="text-xs"><div id="lista-mochila"></div></div>
+      <div id="folha-config" class="colunas text-xs" hidden>
         <label>
           <span class="flex justify-between font-semibold"><span>Zoom da câmera</span><span id="zoom-label">2.15x</span></span>
           <input id="zoom-slider" type="range" min="0.55" max="2.15" step="0.05" value="2.15" class="w-full accent-sky-600" />
@@ -74,7 +79,6 @@
       </div>
     </div>
   </div>
-  <div id="versao"></div>
 
   <!-- Modo de testes: só aparece dentro dele -->
   <div id="teste-ui">
@@ -95,27 +99,27 @@
 
   <!-- Modal de Mapa-Múndi Interativo (sem marcadores de mobs) -->
   <div id="world-map-modal">
-    <div class="glass-pill rounded-2xl p-4 w-full max-w-md flex flex-col gap-3">
+    <div class="glass-pill p-4 w-full max-w-md flex flex-col gap-3">
       <div class="flex items-center justify-between">
-        <h2 class="text-sm font-extrabold text-slate-800">🗺️ Mapa-Múndi Procedural</h2>
-        <button id="btn-close-map" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs px-3 py-1.5 rounded-full">
+        <h2 class="text-sm font-extrabold text-slate-800">🗺️ Mapa da ilha</h2>
+        <button id="btn-close-map" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs px-3 py-1.5">
           Fechar
         </button>
       </div>
-      <div class="rounded-xl overflow-hidden border-2 border-slate-700/60 bg-slate-900 aspect-square w-full">
+      <div class="border-2 border-slate-700/60 bg-slate-900 aspect-square w-full">
         <canvas id="worldmap-canvas" width="320" height="320" class="w-full h-full block"></canvas>
       </div>
       <div class="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700 justify-center">
-        <span class="flex items-center gap-1"><i class="w-3 h-3 rounded-sm inline-block bg-blue-600"></i> Oceano</span>
-        <span class="flex items-center gap-1"><i class="w-3 h-3 rounded-sm inline-block bg-sky-400"></i> Rio</span>
-        <span class="flex items-center gap-1"><i class="w-3 h-3 rounded-sm inline-block bg-slate-500"></i> Montanha</span>
-        <span class="flex items-center gap-1"><i class="w-3 h-3 rounded-sm inline-block bg-amber-300"></i> Deserto</span>
-        <span class="flex items-center gap-1"><i class="w-3 h-3 rounded-sm inline-block bg-emerald-400"></i> Campo</span>
-        <span class="flex items-center gap-1"><i class="w-3 h-3 rounded-sm inline-block bg-emerald-800"></i> Floresta</span>
-        <span class="flex items-center gap-1"><i class="w-3 h-3 rounded-sm inline-block" style="background: #b4cbdc"></i> Gelo</span>
-        <span class="flex items-center gap-1"><i class="w-3 h-3 rounded-sm inline-block" style="background: #463a3e"></i> Vulcão</span>
-        <span class="flex items-center gap-1"><i class="w-3 h-3 rounded-sm inline-block" style="background: #ea6a10"></i> Lava</span>
-        <span class="flex items-center gap-1"><i class="w-3 h-3 rounded-full inline-block bg-orange-500"></i> Descanso</span>
+        <span class="flex items-center gap-1"><i class="w-3 h-3 inline-block bg-blue-600"></i> Oceano</span>
+        <span class="flex items-center gap-1"><i class="w-3 h-3 inline-block bg-sky-400"></i> Rio</span>
+        <span class="flex items-center gap-1"><i class="w-3 h-3 inline-block bg-slate-500"></i> Montanha</span>
+        <span class="flex items-center gap-1"><i class="w-3 h-3 inline-block bg-amber-300"></i> Deserto</span>
+        <span class="flex items-center gap-1"><i class="w-3 h-3 inline-block bg-emerald-400"></i> Campo</span>
+        <span class="flex items-center gap-1"><i class="w-3 h-3 inline-block bg-emerald-800"></i> Floresta</span>
+        <span class="flex items-center gap-1"><i class="w-3 h-3 inline-block" style="background: #b4cbdc"></i> Gelo</span>
+        <span class="flex items-center gap-1"><i class="w-3 h-3 inline-block" style="background: #463a3e"></i> Vulcão</span>
+        <span class="flex items-center gap-1"><i class="w-3 h-3 inline-block" style="background: #ea6a10"></i> Lava</span>
+        <span class="flex items-center gap-1"><i class="w-3 h-3 inline-block bg-orange-500"></i> Descanso</span>
       </div>
     </div>
   </div>
