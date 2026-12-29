@@ -18,6 +18,13 @@ export function avaliarDefesa(acao, toque, janela) {
   return naEsquiva ? 'esquiva' : 'falhou';
 }
 
+// Espera a hora de resolver o golpe: nunca antes do impacto. Se o gesto já aconteceu, resolve
+// na hora do contato; sem gesto, espera a tolerância inteira para dar chance ao toque tardio.
+export async function esperarDecisao(relogio, impactoMs, janela, gestoFeito) {
+  await relogio.esperarAte(impactoMs);
+  await Promise.race([gestoFeito, relogio.esperarAte(impactoMs + toleranciaFinal(janela))]);
+}
+
 // O dano só pode ser decidido depois desta tolerância, senão o toque tardio nunca conta.
 export function toleranciaFinal(janela) {
   return Math.max(janela.parryDepois, janela.esquivaDepois);

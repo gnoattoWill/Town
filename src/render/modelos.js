@@ -135,12 +135,18 @@ export function buildMageMesh() {
   mage.add(hat);
 
   const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.45, 6), staffMat);
-  staff.position.set(0.45, 0.72, 0.15);
-  mage.add(staff);
+  staff.position.y = 0.72;
+
+  // Cajado e esfera no mesmo grupo, para o parry girar os dois juntos
+  const cajado = new THREE.Group();
+  cajado.name = 'Cajado';
+  cajado.position.set(0.45, 0, 0.15);
+  cajado.add(staff);
+  mage.add(cajado);
 
   const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), orbMat);
-  orb.position.set(0.45, 1.52, 0.15);
-  mage.add(orb);
+  orb.position.y = 1.52;
+  cajado.add(orb);
 
   return mage;
 }

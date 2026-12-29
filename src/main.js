@@ -1,4 +1,5 @@
-import { JANELA, avaliarDefesa, calcularToque, toleranciaFinal } from './combat/defesa.js';
+import { criarSom } from './audio/som.js';
+import { JANELA, avaliarDefesa, calcularToque, esperarDecisao } from './combat/defesa.js';
 import { descansar, perderBatalha, recompensa, recuperarMpDoAtaque } from './combat/descanso.js';
 import { danoRecebido, ganharXp } from './combat/regras.js';
 import { criarRelogio } from './core/relogio.js';
@@ -15,6 +16,7 @@ import {
   createBiomeColor
 } from './world/terreno.js';
 import { rollingLogUniforms, applyRollingLogShader } from './render/rollingLog.js';
+import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarEsquiva, posarParry } from './render/animDefesa.js';
 import { buildHeroMesh, buildMageMesh, buildSlimeMesh, buildFogueiraMesh, descartar } from './render/modelos.js';
 
 const THREE = globalThis.THREE;
@@ -40,6 +42,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const relogio = criarRelogio();
     const janela = JANELA;
+    const som = criarSom();
+    som.musica('mapa');
     const CAMERA_MS = 380;
 
     const state = {
@@ -456,10 +460,12 @@ window.addEventListener('DOMContentLoaded', () => {
       activePartyIdx: 0,
       selectedTargetIdx: 0,
       cameraOverride: null,
-      golpe: null, // golpe em andamento: { impacto, inicio, tentativa, dedo }
+      golpe: null, // golpe em andamento: { impacto, inicio, defensor, tentativa, dedo, gestoFeito }
 
-      openReactionWindow(inicio, impacto) {
-        this.golpe = { inicio, impacto, tentativa: null, dedo: null };
+      openReactionWindow(inicio, impacto, defensor) {
+        const g = { inicio, impacto, defensor, tentativa: null, dedo: null, pose: null };
+        g.gestoFeito = new Promise((resolver) => { g.avisarGesto = resolver; });
+        this.golpe = g;
         reactionUi.classList.add('active');
         this.atualizarBarra();
       },
@@ -473,6 +479,30 @@ window.addEventListener('DOMContentLoaded', () => {
         reactionUi.classList.toggle('na-janela', !g.tentativa && falta <= janela.parryAntes);
       },
 
+      // A pose acontece no instante do gesto, acerte ou não. O resultado só sai no impacto.
+      // Todo toque começa levantando a guarda; se o dedo deslizar, a guarda vira esquiva.
+      posarDefesa(acao) {
+        const g = this.golpe;
+        if (!g || g.pose === acao) return;
+        g.pose = acao;
+        const { mesh, homePos } = g.defensor;
+        const posar = acao === 'parry' ? posarParry : posarEsquiva;
+        som.tocar(acao === 'parry' ? 'guarda' : 'esquiva');
+        animar(acao === 'parry' ? PARRY_MS : ESQUIVA_MS, (p) => {
+          if (g.pose === acao) posar(mesh, homePos, p);
+        });
+      },
+
+      soltarFaisca(x, z) {
+        const faisca = criarFaisca();
+        faisca.position.set(x, 1, z);
+        battleRoom.add(faisca);
+        animar(320, faisca.userData.mover).then(() => {
+          battleRoom.remove(faisca);
+          descartar(faisca);
+        });
+      },
+
       // Uma tentativa por golpe. O que vale é o instante em que o dedo encostou na tela.
       triggerReactionInput(acao, toqueMs) {
         const g = this.golpe;
@@ -480,6 +510,8 @@ window.addEventListener('DOMContentLoaded', () => {
         const toque = calcularToque(g.impacto, toqueMs, state.calibracaoMs);
         g.tentativa = { toque, resultado: avaliarDefesa(acao, toque, janela) };
         state.ultimoToque = Math.round(toque);
+        this.posarDefesa(acao);
+        g.avisarGesto();
       },
 
       // Fecha o golpe e devolve a tentativa, ou null se o jogador não reagiu.
@@ -495,6 +527,8 @@ window.addEventListener('DOMContentLoaded', () => {
         const { xp, cristais } = recompensa(this.activeEnemies);
         party.forEach((m) => ganharXp(m, xp));
         state.crystals += cristais;
+        som.musica(null);
+        som.tocar('vitoria');
         battleLog.textContent = `${texto} +${xp} XP e +${cristais} 💎`;
       },
 
@@ -575,6 +609,8 @@ window.addEventListener('DOMContentLoaded', () => {
         state.isTransitioningToBattle = true;
         state.moveInput.set(0, 0);
         triggerHitStop(130);
+        som.musica(null);
+        som.tocar('encontro');
 
         battleFlash.classList.add('active');
         battleTransition.classList.add('active');
@@ -592,6 +628,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
       startBattle(enemyObj, initiator) {
         state.mode = 'BATTLE';
+        som.musica('batalha');
         this.sourceEnemy = enemyObj;
 
         overworldGroup.visible = false;
@@ -700,11 +737,11 @@ window.addEventListener('DOMContentLoaded', () => {
 
       // Investida com câmera em 2 fases. Todos os tempos saem de um único início,
       // para o impacto acontecer exatamente quando a defesa espera.
-      async investir({ mesh, casa, alvo, doJogador, preparoMs = 0, avancoMs = 260, aoAvancar, aoImpacto }) {
+      async investir({ mesh, casa, alvo, defensor, doJogador, preparoMs = 0, avancoMs = 260, aoAvancar, aoImpacto }) {
         const inicio = relogio.agora();
         const inicioAvanco = inicio + CAMERA_MS + preparoMs;
         const impacto = inicioAvanco + avancoMs;
-        if (!doJogador) this.openReactionWindow(inicio, impacto);
+        if (!doJogador) this.openReactionWindow(inicio, impacto, defensor);
 
         // Fase 1: frente do atacante
         this.cameraOverride = {
@@ -719,6 +756,7 @@ window.addEventListener('DOMContentLoaded', () => {
           lookAt: cameraBatalha().lookAt
         };
         if (preparoMs > 0) {
+          som.tocar('aviso');
           // Aviso visual: o inimigo se encolhe e recua antes de saltar
           await animar(
             preparoMs,
@@ -735,9 +773,10 @@ window.addEventListener('DOMContentLoaded', () => {
         const partida = mesh.position.clone();
         const chegada = casa.clone().lerp(alvo, 0.86);
         if (aoAvancar) aoAvancar();
+        som.tocar(doJogador ? 'corte' : 'salto');
         await animar(avancoMs, (p) => mesh.position.lerpVectors(partida, chegada, p), inicioAvanco);
 
-        if (!doJogador) await relogio.esperarAte(impacto + toleranciaFinal(janela));
+        if (!doJogador) await esperarDecisao(relogio, impacto, janela, this.golpe.gestoFeito);
         aoImpacto(doJogador ? null : this.closeReactionWindow());
         triggerHitStop(130);
         await relogio.esperar(260);
@@ -790,6 +829,7 @@ window.addEventListener('DOMContentLoaded', () => {
             return;
           }
           member.mp -= 10;
+          som.tocar('cura');
           battleLog.textContent = `${member.name} lançou Cura no grupo!`;
           party.forEach((m) => {
             if (m.hp > 0) {
@@ -827,6 +867,7 @@ window.addEventListener('DOMContentLoaded', () => {
           },
           aoImpacto: () => {
             target.hp = Math.max(0, target.hp - dmg);
+            som.tocar(!isSkill ? 'acerto' : member.id === 'hero' ? 'feroz' : 'raio');
             spawnDamagePopup(
               new THREE.Vector3(target.homePos.x, 1.7, 200 + target.homePos.z),
               `-${dmg}`,
@@ -872,6 +913,7 @@ window.addEventListener('DOMContentLoaded', () => {
             mesh: en.mesh,
             casa: en.homePos,
             alvo: victim.homePos,
+            defensor: victim,
             doJogador: false,
             ...en.golpe,
             aoImpacto: (tentativa) => {
@@ -881,6 +923,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
               if (resultado === 'parry') {
                 triggeredParry = true;
+                som.tocar('parry');
+                this.soltarFaisca(victim.homePos.x + 1, victim.homePos.z);
                 victim.mp = Math.min(victim.maxMp, victim.mp + 5);
                 battleFlash.classList.add('parry');
                 setTimeout(() => battleFlash.classList.remove('parry'), 160);
@@ -894,12 +938,10 @@ window.addEventListener('DOMContentLoaded', () => {
                 battleLog.textContent = perfeita
                   ? 'Esquiva perfeita! Nesse tempo, o parry também acerta.'
                   : `${victim.name} esquivou!`;
-                const lado = victim.homePos.z >= 0 ? 0.55 : -0.55;
-                animar(280, (p) => {
-                  victim.mesh.position.z = victim.homePos.z + (p < 1 ? lado : 0);
-                });
+                if (perfeita) som.tocar('esquivaPerfeita');
               } else {
                 victim.hp = Math.max(0, victim.hp - dmg);
+                som.tocar('dano');
                 aviso(`-${dmg}`, '#f43f5e');
                 if (tentativa) {
                   const ms = Math.abs(Math.round(tentativa.toque));
@@ -924,6 +966,7 @@ window.addEventListener('DOMContentLoaded', () => {
               },
               aoImpacto: () => {
                 en.hp = Math.max(0, en.hp - counterDmg);
+                som.tocar('feroz');
                 spawnDamagePopup(
                   new THREE.Vector3(en.homePos.x, 1.85, 200 + en.homePos.z),
                   `-${counterDmg}`,
@@ -945,6 +988,8 @@ window.addEventListener('DOMContentLoaded', () => {
           }
 
           if (party.every((m) => m.hp <= 0)) {
+            som.musica(null);
+            som.tocar('derrota');
             battleLog.textContent = 'O grupo caiu! Voltando ao último descanso...';
             await relogio.esperar(1400);
             const perdidos = perderBatalha(party, enemies, state.crystals);
@@ -988,6 +1033,7 @@ window.addEventListener('DOMContentLoaded', () => {
         document.getElementById('top-hud').style.display = 'flex';
         document.getElementById('minimap-wrapper').style.display = 'block';
         state.mode = 'EXPLORE';
+        som.musica('mapa');
       }
     };
 
@@ -1024,6 +1070,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const ponto = fogueiraPerto();
       if (!ponto) return;
       state.ultimoDescanso = ponto;
+      som.tocar('descanso');
       const voltaram = descansar(party, enemies);
       for (const en of enemies) en.mesh.visible = true;
       const slimes = voltaram === 1 ? '1 slime reapareceu' : `${voltaram} slimes reapareceram`;
@@ -1041,7 +1088,9 @@ window.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('pointerdown', (e) => {
       const g = battleSystem.golpe;
       if (!g || g.dedo || !e.isPrimary || relogio.estaPausado()) return;
+      if (g.tentativa) return;
       g.dedo = { id: e.pointerId, y: e.clientY, inicio: relogio.converter(e.timeStamp) };
+      if (g.dedo.inicio >= g.inicio) battleSystem.posarDefesa('parry');
     });
     window.addEventListener('pointermove', (e) => {
       const g = battleSystem.golpe;
@@ -1078,6 +1127,7 @@ window.addEventListener('DOMContentLoaded', () => {
         return;
       state.isOverworldAttacking = true;
 
+      som.tocar('corte');
       playSlash180Animation(player, () => {
         const forward = new THREE.Vector3(Math.sin(state.playerAngle), 0, Math.cos(state.playerAngle));
         for (const en of enemies) {
@@ -1347,6 +1397,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const dt = relogio.avancar(now) / 1000;
         atualizarAnimacoes();
         battleSystem.atualizarBarra();
+        som.atualizar();
         atualizarDebug(now);
         if (dt === 0) {
           renderer.render(scene, camera);
@@ -1450,6 +1501,7 @@ window.addEventListener('DOMContentLoaded', () => {
               c.userData.collected = true;
               c.visible = false;
               state.crystals++;
+              som.tocar('cristal');
             }
           }
 
@@ -1543,6 +1595,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const pausa = document.getElementById('pausa');
     const pausaTexto = document.getElementById('pausa-texto');
     document.addEventListener('visibilitychange', () => {
+      if (document.hidden) som.suspender();
+      else if (!relogio.estaPausado()) som.retomar();
       if (!document.hidden || state.mode !== 'BATTLE') return;
       relogio.pausar();
       pausaTexto.textContent = 'Pausado. Toque para continuar';
@@ -1560,7 +1614,39 @@ window.addEventListener('DOMContentLoaded', () => {
       if (document.hidden) return;
       pausa.classList.remove('active');
       relogio.continuar();
+      som.retomar();
     });
+
+    // Som: o navegador só libera depois de um toque
+    for (const tipo of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
+      window.addEventListener(tipo, () => som.liberar(), { passive: true });
+    }
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('button') && e.target.id !== 'btn-descansar') som.tocar('botao');
+    });
+
+    // Escolhas de som, lembradas neste aparelho
+    function botaoDeSom(id, chave, ligado, desligado, aplicar) {
+      const botao = document.getElementById(id);
+      let valor = true;
+      try {
+        valor = localStorage.getItem(chave) !== 'nao';
+      } catch (e) { /* sem armazenamento: começa ligado */ }
+      const mostrar = () => {
+        aplicar(valor);
+        botao.textContent = valor ? ligado : desligado;
+      };
+      botao.addEventListener('click', () => {
+        valor = !valor;
+        try {
+          localStorage.setItem(chave, valor ? 'sim' : 'nao');
+        } catch (e) { /* sem armazenamento: vale só agora */ }
+        mostrar();
+      });
+      mostrar();
+    }
+    botaoDeSom('btn-musica', 'town-musica', 'Música: ligada', 'Música: desligada', som.ligarMusica);
+    botaoDeSom('btn-sons', 'town-sons', 'Sons: ligados', 'Sons: desligados', som.ligarSons);
 
     // Medidor de desempenho, ligado no painel de Controles
     const debugEl = document.getElementById('debug');

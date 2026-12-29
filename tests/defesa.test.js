@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JANELA, avaliarDefesa, calcularToque, toleranciaFinal } from '../src/combat/defesa.js';
+import { JANELA, avaliarDefesa, calcularToque, esperarDecisao, toleranciaFinal } from '../src/combat/defesa.js';
 import { ganharXp, danoRecebido } from '../src/combat/regras.js';
 import { criarRelogio } from '../src/core/relogio.js';
 
@@ -41,6 +41,26 @@ test('mesmo toque dá o mesmo resultado a 30, 60 e 120 fps', () => {
     const toque = calcularToque(1000, r.converter(toqueReal));
     assert.ok(Math.abs(toque - 95) < 0.001, `${fps} fps: ${toque}`);
   }
+});
+
+test('o golpe resolve no contato se já houve gesto, ou no fim da tolerância se não houve', async () => {
+  const resolveEm = async (gestoEm) => {
+    const r = criarRelogio();
+    r.avancar(0);
+    let gesto;
+    let fim = null;
+    const gestoFeito = new Promise((ok) => { gesto = ok; });
+    esperarDecisao(r, 1000, n, gestoFeito).then(() => { fim = r.agora(); });
+    for (let t = 10; t <= 1100 && fim === null; t += 10) {
+      r.avancar(t);
+      if (t === gestoEm) gesto();
+      await new Promise(setImmediate);
+    }
+    return fim;
+  };
+  assert.equal(await resolveEm(900), 1000);
+  assert.equal(await resolveEm(1030), 1030);
+  assert.equal(await resolveEm(null), 1050);
 });
 
 test('pausa e hit stop param o relógio', () => {

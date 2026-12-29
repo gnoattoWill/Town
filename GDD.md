@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.3 (regras de descanso) |
+| Versão | 0.4 (som e animações de defesa) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -91,13 +91,15 @@ O jogo tem **uma dificuldade só**, igual para todos.
 
 **Regras técnicas obrigatórias**
 
-- O dano só é resolvido no fim da tolerância (`T + 50 ms`). Sem isso, a tolerância não funciona.
+- Sem gesto, o dano só é resolvido no fim da tolerância (`T + 50 ms`). Se o gesto já aconteceu, o golpe resolve no contato (`T`), para som e faísca baterem com a imagem. As janelas não mudam.
 - O acerto é calculado por **tempo em milissegundos**, nunca por contagem de quadros. Um celular a 30 fps e outro a 120 fps devem ter a mesma janela.
 - Usar `pointerdown` e o `timeStamp` do evento. `click` só dispara quando o dedo sai da tela.
 - Se o dedo ainda está na tela quando a tolerância acaba, conta como toque (parry).
 - **Anti-spam:** uma única tentativa por golpe. Errou, leva o golpe.
 - Intervalo mínimo entre golpes de uma sequência: 450 ms.
 - O ajuste de calibração do jogador (seção 9) é somado ao cálculo.
+
+**Animação no momento do gesto** `[JÁ EXISTE]`: a pose começa quando o dedo encosta, acerte ou não. Todo toque levanta a guarda; se o dedo deslizar, a guarda vira esquiva. Só o resultado espera o impacto.
 
 O código está em `src/combat/defesa.js`, com testes em `tests/defesa.test.js`. `[JÁ EXISTE]`
 
@@ -123,6 +125,8 @@ Todo golpe tem três fases: **preparação** (pose clara), **ameaça** (brilho e
 | Câmera lenta no contra-ataque | 40% por 400 ms |
 
 A pausa e a câmera lenta devem congelar também o relógio do combate, para não estragar o tempo do golpe seguinte.
+
+`[JÁ EXISTE]` Pose de parry (espada ou cajado à frente), pose de esquiva (passo para o centro), faísca, clarão, vibração e som metálico com variação. A pausa atual é de 160 ms. Falta a câmera lenta.
 
 ### 4.6 Mana (MP)
 
@@ -273,7 +277,8 @@ O som pode sair atrasado no Android, principalmente com fone Bluetooth. O jogo p
 - Modelos feitos em código, com meta de até 256 triângulos por personagem. Dispensa programa 3D e computador, o que resolve a maior dificuldade do projeto.
 - `.glb` só se um chefe pedir algo que o código não consiga fazer bem.
 - Falta: animação de andar, de levar dano e de cair. Hoje os personagens deslizam.
-- Falta: todo o som.
+- Som provisório `[JÁ EXISTE]`: 18 efeitos, 1 música de exploração e 1 de batalha, gerados por código, sem nenhum arquivo. Música e sons desligam separadamente em Controles.
+- Falta: trilha e efeitos definitivos.
 - Animações mínimas por inimigo: parado, cada ataque, dano, postura quebrada, morte.
 - Som: 1 música da cidade, 1 de exploração, 2 de combate, 1 de chefe. O som do parry merece mais capricho que todos os outros.
 - Todo arquivo externo entra em `CREDITS.md` com autor, link e licença, **no dia em que for adicionado**.
@@ -287,9 +292,10 @@ index.html
 src/
   main.js      cena, batalha, controles e loop (ainda grande: dividir aos poucos)
   combat/      regras puras: defesa, dano, XP, descanso
-  core/        relógio do jogo
-  data/        inimigos, grupo e descanso
-  render/      modelos e curvatura do mundo
+  core/        relógio do jogo e leitura das músicas
+  data/        inimigos, grupo, descanso e músicas
+  audio/       efeitos e música gerados por código
+  render/      modelos, poses de defesa e curvatura do mundo
   world/       terreno
 vendor/        Three.js r128 guardado no projeto
 tests/
