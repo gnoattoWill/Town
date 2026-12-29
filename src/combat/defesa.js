@@ -29,3 +29,8 @@ export async function esperarDecisao(relogio, impactoMs, janela, gestoFeito) {
 export function toleranciaFinal(janela) {
   return Math.max(janela.parryDepois, janela.esquivaDepois);
 }
+
+// O contra-ataque exige parry em todos os golpes da sequência. Esquiva, mesmo perfeita, não conta.
+export function mereceContraAtaque(resultados, golpes) {
+  return resultados.length === golpes && resultados.every((r) => r === 'parry');
+}

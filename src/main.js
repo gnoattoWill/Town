@@ -1,7 +1,7 @@
 import { criarSom } from './audio/som.js';
-import { JANELA, avaliarDefesa, calcularToque, esperarDecisao } from './combat/defesa.js';
+import { JANELA, avaliarDefesa, calcularToque, esperarDecisao, mereceContraAtaque } from './combat/defesa.js';
 import { descansar, perderBatalha, recompensa, recuperarMpDoAtaque } from './combat/descanso.js';
-import { danoRecebido, ganharXp, ganhosDeNivel } from './combat/regras.js';
+import { danoRecebido, ganharXp, ganhosDeNivel, dividirDano } from './combat/regras.js';
 import { criarRelogio } from './core/relogio.js';
 import { DISTANCIA_SEGURA, MP_ATAQUE_BASICO, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from './data/descanso.js';
 import { TOTAL_DE_INIMIGOS, inimigosDoBioma } from './data/inimigos.js';
@@ -43,6 +43,7 @@ import { TITULOS } from './data/letras.js';
 import { desenharLetreiro } from './render/letreiro.js';
 import { criarCortina } from './render/cortina.js';
 import { criarBrilho } from './render/brilho.js';
+import { GOLPES_POR_ATAQUE, MP_POR_PARRY, SEQUENCIA_DO_GRUPO } from './data/golpes.js';
 import { ESPADA, INVESTIDA_DO_GRUPO, MOVIMENTO } from './data/movimento.js';
 import { acelerar, escolherAlvo, girar } from './world/movimento.js';
 import { animarAndar } from './render/animAndar.js';
@@ -470,28 +471,34 @@ window.addEventListener('DOMContentLoaded', () => {
       el.className = 'damage-popup';
       el.textContent = text;
       el.style.color = color;
-      el.style.left = `${x}px`;
       el.style.top = `${y}px`;
       damageLayer.appendChild(el);
+      // Texto comprido perto da borda: puxa para dentro da tela (1,2 é o quanto a animação cresce)
+      const meio = (el.offsetWidth * 1.2) / 2 + 8;
+      el.style.left = `${Math.min(window.innerWidth - meio, Math.max(meio, x))}px`;
       setTimeout(() => el.remove(), 920);
     }
 
-    function playSlash180Animation(heroMesh, onSweepMid) {
+    // inverso: corta da esquerda para a direita. Um corte novo toma o lugar do anterior.
+    function playSlash180Animation(heroMesh, onSweepMid, inverso = false) {
       const pivot = heroMesh.getObjectByName('SlashPivot');
       const arc = heroMesh.getObjectByName('SlashArc');
       if (!pivot) return Promise.resolve();
 
       return (async () => {
+        const este = (heroMesh.userData.corte = (heroMesh.userData.corte ?? 0) + 1);
+        const lado = inverso ? -1 : 1;
         if (arc) arc.visible = true;
         let midFired = false;
         await animar(ESPADA.giroMs, (t) => {
-          pivot.rotation.y = -Math.PI / 2 + Math.PI * t;
+          if (este === heroMesh.userData.corte) pivot.rotation.y = lado * (-Math.PI / 2 + Math.PI * t);
           if (!midFired && t >= ESPADA.acertoEm) {
             midFired = true;
             if (onSweepMid) onSweepMid();
           }
         });
         await relogio.esperar(ESPADA.seguraMs);
+        if (este !== heroMesh.userData.corte) return;
         pivot.rotation.y = 0;
         if (arc) arc.visible = false;
       })();
@@ -509,6 +516,7 @@ window.addEventListener('DOMContentLoaded', () => {
       activePartyIdx: 0,
       selectedTargetIdx: 0,
       cameraOverride: null,
+      poseAtual: 0,
       golpe: null, // golpe em andamento: { impacto, inicio, defensor, tentativa, dedo, gestoFeito }
 
       openReactionWindow(inicio, impacto, defensor) {
@@ -526,8 +534,9 @@ window.addEventListener('DOMContentLoaded', () => {
         const { mesh, homePos } = g.defensor;
         const posar = acao === 'parry' ? posarParry : posarEsquiva;
         som.tocar(acao === 'parry' ? 'guarda' : 'esquiva');
+        const esta = ++this.poseAtual; // a pose de um golpe não atrapalha a do seguinte
         animar(acao === 'parry' ? PARRY_MS : ESQUIVA_MS, (p) => {
-          if (g.pose === acao) posar(mesh, homePos, p);
+          if (esta === this.poseAtual) posar(mesh, homePos, p);
         });
       },
 
@@ -844,10 +853,15 @@ window.addEventListener('DOMContentLoaded', () => {
 
       // Investida com câmera em 2 fases. Todos os tempos saem de um único início,
       // para o impacto acontecer exatamente quando a defesa espera.
-      async investir({ mesh, casa, alvo, defensor, doJogador, preparoMs = 0, avancoMs = INVESTIDA_DO_GRUPO.avancoMs, aoAvancar, aoImpacto }) {
+      // golpes: quantos o grupo dá. ritmo: ms entre os impactos do inimigo, um a menos que o total de golpes.
+      // aoImpacto(tentativa, i) devolve true para encerrar a sequência antes do fim.
+      async investir({
+        mesh, casa, alvo, defensor, doJogador, preparoMs = 0, avancoMs = INVESTIDA_DO_GRUPO.avancoMs,
+        golpes = 1, ritmo = [], aoAvancar = () => {}, aoImpacto
+      }) {
         const inicio = relogio.agora();
         const inicioAvanco = inicio + CAMERA_MS + preparoMs;
-        const impacto = inicioAvanco + avancoMs;
+        let impacto = inicioAvanco + avancoMs;
         if (!doJogador) this.openReactionWindow(inicio, impacto, defensor);
 
         // Fase 1: frente do atacante
@@ -879,13 +893,41 @@ window.addEventListener('DOMContentLoaded', () => {
 
         const partida = mesh.position.clone();
         const chegada = casa.clone().lerp(alvo, 0.86);
-        if (aoAvancar) aoAvancar();
+        aoAvancar(0);
         som.tocar(doJogador ? 'corte' : 'salto');
         await animar(avancoMs, (p) => mesh.position.lerpVectors(partida, chegada, p), inicioAvanco);
 
-        if (!doJogador) await esperarDecisao(relogio, impacto, janela, this.golpe.gestoFeito);
-        aoImpacto(doJogador ? null : this.closeReactionWindow());
-        triggerHitStop(130);
+        const total = doJogador ? golpes : ritmo.length + 1;
+        const recuado = chegada.clone();
+        recuado.x += doJogador ? -0.6 : 1.5;
+        for (let i = 0; ; i++) {
+          if (!doJogador) await esperarDecisao(relogio, impacto, janela, this.golpe.gestoFeito);
+          const acabou = aoImpacto(doJogador ? null : this.closeReactionWindow(), i) || i === total - 1;
+          triggerHitStop(acabou ? 130 : 60);
+          if (acabou) break;
+
+          if (doJogador) {
+            await animar(SEQUENCIA_DO_GRUPO.recuoMs, (p) => mesh.position.lerpVectors(chegada, recuado, p));
+            aoAvancar(i + 1);
+            som.tocar('corte');
+            await animar(SEQUENCIA_DO_GRUPO.corteMs, (p) => mesh.position.lerpVectors(recuado, chegada, p));
+            continue;
+          }
+          // O próximo impacto conta a partir do anterior, e a janela abre já: nenhum toque se perde no meio
+          impacto += ritmo[i];
+          this.openReactionWindow(relogio.agora(), impacto, defensor);
+          const salto = Math.min(avancoMs, ritmo[i] * 0.4);
+          const comeco = relogio.agora();
+          som.tocar('aviso');
+          await animar(impacto - salto - comeco, (p) => {
+            const f = Math.sin((p * Math.PI) / 2);
+            mesh.position.lerpVectors(chegada, recuado, f);
+            mesh.scale.set(1 + 0.18 * f, 1 - 0.3 * f, 1 + 0.18 * f);
+          }, comeco);
+          mesh.scale.set(1, 1, 1);
+          som.tocar('salto');
+          await animar(salto, (p) => mesh.position.lerpVectors(recuado, chegada, p), impacto - salto);
+        }
         await relogio.esperar(doJogador ? INVESTIDA_DO_GRUPO.pausaMs : 260);
         await animar(doJogador ? INVESTIDA_DO_GRUPO.voltaMs : 480, (p) => mesh.position.lerpVectors(chegada, casa, p));
         this.cameraOverride = null;
@@ -967,7 +1009,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (isSkill) member.mp -= 10;
 
         const baseDmg = isSkill ? Math.round(member.atk * 1.65) : member.atk;
-        const dmg = baseDmg + Math.floor(Math.random() * 6);
+        const danos = dividirDano(baseDmg + Math.floor(Math.random() * 6), GOLPES_POR_ATAQUE);
 
         battleLog.textContent = `${member.name} usou ${isSkill ? (member.id === 'hero' ? 'Golpe Feroz' : 'Raio') : 'Ataque'}!`;
 
@@ -976,23 +1018,26 @@ window.addEventListener('DOMContentLoaded', () => {
           casa: member.homePos,
           alvo: target.homePos,
           doJogador: true,
-          aoAvancar: () => {
-            if (member.id === 'hero') playSlash180Animation(member.mesh);
+          golpes: GOLPES_POR_ATAQUE,
+          aoAvancar: (i) => {
+            if (member.id === 'hero') playSlash180Animation(member.mesh, null, i % 2 === 1);
           },
-          aoImpacto: () => {
-            target.hp = Math.max(0, target.hp - dmg);
+          aoImpacto: (_, i) => {
+            target.hp = Math.max(0, target.hp - danos[i]);
             som.tocar(!isSkill ? 'acerto' : member.id === 'hero' ? 'feroz' : 'raio');
             spawnDamagePopup(
-              new THREE.Vector3(target.homePos.x, 1.7, 200 + target.homePos.z),
-              `-${dmg}`,
+              new THREE.Vector3(target.homePos.x, 1.4 + i * 0.45, 200 + target.homePos.z + (i - 1) * 0.5),
+              `-${danos[i]}`,
               isSkill ? '#fb923c' : '#fef08a'
             );
-            const mpGanho = isSkill ? 0 : recuperarMpDoAtaque(member);
+            // O MP do ataque básico vem uma vez só
+            const mpGanho = isSkill || i > 0 ? 0 : recuperarMpDoAtaque(member);
             if (mpGanho > 0) battleLog.textContent = `${member.name} usou Ataque! +${mpGanho} MP`;
             if (target.hp <= 0) {
               this.sumir(target);
-              target.hpEl.style.display = 'none';
+              return true;
             }
+            return false;
           }
         });
 
@@ -1016,10 +1061,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
           const victim = livingAllies[Math.floor(Math.random() * livingAllies.length)];
           const raw = en.atk + Math.floor(Math.random() * 4);
-          const dmg = danoRecebido(raw, victim.defending);
+          const danos = dividirDano(danoRecebido(raw, victim.defending), GOLPES_POR_ATAQUE);
 
           battleLog.textContent = `${en.name} atacou ${victim.name}!`;
-          let triggeredParry = false;
+          const resultados = [];
 
           await this.investir({
             mesh: en.mesh,
@@ -1028,22 +1073,23 @@ window.addEventListener('DOMContentLoaded', () => {
             defensor: victim,
             doJogador: false,
             ...en.golpe,
-            aoImpacto: (tentativa) => {
+            aoImpacto: (tentativa, i) => {
               const resultado = tentativa ? tentativa.resultado : 'falhou';
+              resultados.push(resultado);
+              const semErro = resultados.every((x) => x === 'parry'); // ainda vale o contra-ataque
               const aviso = (texto, cor) =>
                 spawnDamagePopup(new THREE.Vector3(victim.homePos.x, 1.95, 200 + victim.homePos.z), texto, cor);
 
               if (resultado === 'parry') {
-                triggeredParry = true;
                 som.tocar('parry');
                 this.soltarFaisca(victim.homePos.x + 1, victim.homePos.z);
-                victim.mp = Math.min(victim.maxMp, victim.mp + 5);
+                victim.mp = Math.min(victim.maxMp, victim.mp + MP_POR_PARRY);
                 battleFlash.classList.add('parry');
                 setTimeout(() => battleFlash.classList.remove('parry'), 160);
                 triggerHitStop(160);
                 if (navigator.vibrate) navigator.vibrate(20);
-                aviso('PARRY!', '#fde047');
-                battleLog.textContent = `${victim.name} deu PARRY! +5 MP`;
+                aviso(semErro ? `PARRY ${i + 1}/${GOLPES_POR_ATAQUE}` : 'PARRY!', '#fde047');
+                battleLog.textContent = `${victim.name} deu PARRY! +${MP_POR_PARRY} MP`;
               } else if (resultado === 'esquiva' || resultado === 'esquivaPerfeita') {
                 const perfeita = resultado === 'esquivaPerfeita';
                 aviso(perfeita ? 'PERFEITA!' : 'ESQUIVA!', '#38bdf8');
@@ -1052,9 +1098,9 @@ window.addEventListener('DOMContentLoaded', () => {
                   : `${victim.name} esquivou!`;
                 if (perfeita) som.tocar('esquivaPerfeita');
               } else {
-                victim.hp = Math.max(state.teste?.imortal ? 1 : 0, victim.hp - dmg);
+                victim.hp = Math.max(state.teste?.imortal ? 1 : 0, victim.hp - danos[i]);
                 som.tocar('dano');
-                aviso(`-${dmg}`, '#f43f5e');
+                aviso(`-${danos[i]}`, '#f43f5e');
                 if (tentativa) {
                   const ms = Math.abs(Math.round(tentativa.toque));
                   battleLog.textContent =
@@ -1062,10 +1108,11 @@ window.addEventListener('DOMContentLoaded', () => {
                 }
                 if (victim.hp <= 0) victim.mesh.visible = false;
               }
+              return victim.hp <= 0;
             }
           });
 
-          if (triggeredParry && en.hp > 0 && victim.hp > 0) {
+          if (mereceContraAtaque(resultados, GOLPES_POR_ATAQUE) && en.hp > 0 && victim.hp > 0) {
             const counterDmg = Math.round(victim.atk * 1.45) + Math.floor(Math.random() * 5);
             battleLog.textContent = `CONTRA-ATAQUE de ${victim.name}!`;
             await this.investir({
@@ -1310,8 +1357,8 @@ window.addEventListener('DOMContentLoaded', () => {
       const chao = c.congelado ? 'gelo' : c.praia ? 'praia' : c.rampa ? 'rampa' : TIPOS_DE_CHAO[c.type];
       const linhas = [`${BIOMAS[c.biome].nome}, ${chao}, nível ${c.nivel} • x ${x.toFixed(0)}, z ${z.toFixed(0)}`];
       if (perto) {
-        const { preparoMs, avancoMs } = perto.golpe;
-        linhas.unshift(`${perto.name} • Vida ${perto.hp} • ATQ ${perto.atk}\nPreparo ${preparoMs} ms • Avanço ${avancoMs} ms`);
+        const { preparoMs, avancoMs, ritmo } = perto.golpe;
+        linhas.unshift(`${perto.name} • Vida ${perto.hp} • ATQ ${perto.atk}\nPreparo ${preparoMs} ms • Avanço ${avancoMs} ms\nRitmo ${ritmo.join(' e ')} ms`);
       }
       const texto = linhas.join('\n');
       const ficha = porId('teste-info');

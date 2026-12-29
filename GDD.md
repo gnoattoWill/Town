@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.15 (tela inicial e salvamento) |
+| Versão | 0.16 (sequências de 3 golpes) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -60,7 +60,7 @@ Cidade → preparar grupo → explorar área → batalha → recompensa → melh
 `[JÁ EXISTE]` O grupo age primeiro, um personagem por vez; depois cada inimigo vivo ataca. Se um slime encostar no jogador no mapa, é emboscada e os inimigos começam. Se o jogador acertar primeiro, o grupo começa.
 
 - **Turno do jogador:** Atacar, Habilidade (custa MP), Defender ou Fugir. A Maga troca Defender por Cura.
-- **Turno do inimigo:** hoje, 1 golpe por ataque. Meta: sequências de 1 a 5 golpes.
+- **Sequência:** todo ataque, do grupo ou do inimigo, tem **3 golpes** no mesmo alvo. O dano do ataque é repartido entre eles. Se o alvo cai, a sequência acaba. `[JÁ EXISTE]` Meta: sequências de 1 a 5 golpes.
 - **Meta:** ordem definida pela Velocidade e visível na tela `[PROPOSTA]`.
 - Vitória quando todos os inimigos caem; derrota quando o grupo inteiro cai.
 
@@ -72,8 +72,8 @@ Controle por gestos em qualquer parte da tela, jogável com um dedo. `[JÁ EXIST
 |---|---|---|---|
 | **Esquiva** | Deslizar para baixo | Fácil | Evita o dano |
 | **Esquiva perfeita** | Deslizar dentro da janela do parry | Difícil | Evita o dano e avisa que naquele tempo o parry também acerta |
-| **Parry** | Toque | Difícil | Evita o dano, dá +5 MP e contra-ataca |
-| **Contra-ataque** | Automático | Exige parry em **todos** os golpes da sequência | 145% do ataque |
+| **Parry** | Toque | Difícil | Evita o dano daquele golpe e dá +2 MP |
+| **Contra-ataque** | Automático | Exige parry nos **3** golpes da sequência; esquiva não conta | 145% do ataque, em um golpe só |
 | **Pulo** (fase posterior) | Deslizar para cima | Médio | Única defesa contra golpes de área marcados |
 
 O que vale é o instante em que o dedo **encosta** na tela. O movimento depois só decide se foi toque ou deslize.
@@ -97,7 +97,7 @@ O jogo tem **uma dificuldade só**, igual para todos.
 - Se o dedo ainda está na tela quando a tolerância acaba, conta como toque (parry).
 - **Anti-spam:** uma única tentativa por golpe. Errou, leva o golpe.
 - Não há barra nem indicador de tempo na tela: a leitura vem do inimigo, que se encolhe e salta, e do som.
-- Intervalo mínimo entre golpes de uma sequência: 450 ms.
+- Intervalo mínimo entre golpes de uma sequência: 520 ms, para caber a janela da esquiva (360) e a tolerância do golpe anterior (80). Cada golpe tem a sua janela e a sua única tentativa.
 - O ajuste de calibração do jogador (seção 9) é somado ao cálculo.
 
 **Animação no momento do gesto** `[JÁ EXISTE]`: a pose começa quando o dedo encosta, acerte ou não. Todo toque levanta a guarda; se o dedo deslizar, a guarda vira esquiva. Só o resultado espera o impacto.
@@ -136,11 +136,11 @@ A pausa e a câmera lenta devem congelar também o relógio do combate, para nã
 | Como | Quanto |
 |---|---|
 | Ataque básico (Atacar ou Cajado) | +3 para quem atacou |
-| Parry | +5 para quem aparou |
+| Parry | +2 por golpe aparado (6 na sequência toda) |
 | Descansar na fogueira | enche o do grupo todo |
 | Subir de nível | enche o de quem subiu |
 
-- O contra-ataque não conta como ataque básico: o parry já deu os 5 MP.
+- O contra-ataque não conta como ataque básico: os parries já deram MP.
 - O jogo deve ser vencível só com esquiva. O parry é recompensa, não obrigação.
 
 ### 4.7 Postura
@@ -195,13 +195,14 @@ Cada nível dá +15 de vida, +5 de MP e +4 de ataque.
 
 - Preparo é o tempo em que o inimigo se encolhe; avanço, do salto ao impacto. Preparo longo castiga quem toca cedo; preparo curto pede reflexo.
 - Campo é o bioma mais fácil; gelo e vulcão são os mais fortes.
-- Todos dão um golpe só por turno. `[PROPOSTA]` Slime Cobalto com golpe atrasado, Slime Rubi com golpe duplo e um golpe especial para cada bioma.
+- Todos dão 3 golpes, cada um no seu ritmo (`ritmo`, em `src/data/inimigos.js`): o Lobo é rápido, o Golem é lento, o Slime Cobalto atrasa o último e o Slime Rubi acelera. `[JÁ EXISTE]`
+- `[PROPOSTA]` Um golpe especial para cada bioma.
 
 Depois: mais inimigos por bioma e um chefe com 2 fases que junta tudo.
 
 ### Golpes definidos em dados
 
-O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem mexer na lógica. Hoje cada inimigo tem `preparoMs` e `avancoMs` em `src/data/inimigos.js`. Formato previsto para sequências:
+O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem mexer na lógica. Hoje cada inimigo tem `preparoMs`, `avancoMs` e `ritmo` em `src/data/inimigos.js`. Formato previsto para sequências:
 
 ```json
 {

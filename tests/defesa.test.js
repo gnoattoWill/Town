@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JANELA, avaliarDefesa, calcularToque, esperarDecisao, toleranciaFinal } from '../src/combat/defesa.js';
-import { ganharXp, danoRecebido } from '../src/combat/regras.js';
+import { JANELA, avaliarDefesa, calcularToque, esperarDecisao, mereceContraAtaque, toleranciaFinal } from '../src/combat/defesa.js';
+import { ganharXp, danoRecebido, dividirDano } from '../src/combat/regras.js';
+import { GOLPES_POR_ATAQUE, RITMO_MINIMO_MS } from '../src/data/golpes.js';
+import { INIMIGOS } from '../src/data/inimigos.js';
 import { criarRelogio } from '../src/core/relogio.js';
 
 const n = JANELA;
@@ -101,4 +103,30 @@ test('XP sobrando sobe mais de um nível', () => {
 test('defender reduz o dano', () => {
   assert.equal(danoRecebido(20, false), 20);
   assert.equal(danoRecebido(20, true), 9);
+});
+
+test('o contra-ataque só sai com parry nos 3 golpes', () => {
+  const p = 'parry';
+  assert.equal(GOLPES_POR_ATAQUE, 3);
+  assert.equal(mereceContraAtaque([p, p, p], 3), true);
+  for (const ruim of [[p, p], [], [p, 'falhou', p], ['esquiva', p, p], [p, p, 'esquivaPerfeita']]) {
+    assert.equal(mereceContraAtaque(ruim, 3), false);
+  }
+});
+
+test('dividir o dano em 3 golpes não muda o total', () => {
+  for (let total = 0; total <= 200; total++) {
+    const d = dividirDano(total, 3);
+    assert.equal(d.reduce((a, b) => a + b), total);
+    assert.ok(Math.max(...d) - Math.min(...d) <= 1);
+  }
+  assert.deepEqual(dividirDano(23, 3), [7, 8, 8]);
+});
+
+test('todo inimigo dá 3 golpes, com tempo para se defender de cada um', () => {
+  assert.ok(RITMO_MINIMO_MS >= n.esquivaAntes + toleranciaFinal(n));
+  for (const i of INIMIGOS) {
+    assert.equal(i.golpe.ritmo.length, GOLPES_POR_ATAQUE - 1, i.name);
+    assert.ok(i.golpe.ritmo.every((ms) => ms >= RITMO_MINIMO_MS), i.name);
+  }
 });
