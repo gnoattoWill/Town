@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.5 (tela limpa na exploração) |
+| Versão | 0.6 (sem cristais) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -198,7 +198,7 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 - Na debug room, o slime volta ao lugar dele depois de toda batalha. `[DECIDIR]` o reaparecimento no jogo final.
 - `[DECIDIR]` Derrota: hoje o Herói volta à sala com vida e MP cheios. Isso faz perder ser melhor do que vencer ferido.
 - `[DECIDIR]` Cura fora da batalha: hoje não existe, e a vida só volta subindo de nível ou perdendo.
-- `[DECIDIR]` Uso dos cristais: já são coletados (3 na sala), mas não servem para nada. Podem ser a moeda do jogo.
+- `[DECIDIR]` Qual será a moeda. Os cristais do protótipo foram retirados.
 - Evolução ajuda, mas não substitui habilidade: evitar exigir repetição de batalhas.
 
 ## 8. Mundo e história
@@ -213,7 +213,7 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 
 **Tamanho da versão 1.0** `[PROPOSTA]`: 1 cidade, 3 áreas, 3 personagens, 10 a 12 inimigos, 3 chefes, 3 a 5 horas.
 
-**Exploração** `[JÁ EXISTE]`: por enquanto, só uma **debug room** de 15 × 15 blocos sem paredes, com um limite invisível na beirada e a curvatura no horizonte ("rolling log"), que é uma boa marca visual do jogo. Tem um slime de cada tipo, 3 cristais e nada escrito na tela. O chão é um xadrez cinza, igual na batalha; não há biomas. A planta fica em `src/data/sala.js`.
+**Exploração** `[JÁ EXISTE]`: por enquanto, só uma **debug room** de 15 × 15 blocos sem paredes, com um limite invisível na beirada e a curvatura no horizonte ("rolling log"), que é uma boa marca visual do jogo. Tem um slime de cada tipo e nada escrito na tela. O chão é um xadrez cinza, igual na batalha; não há biomas. A planta fica em `src/data/sala.js`.
 
 Para a 1.0, haverá um **único** mapa grande, com a cidade e as três áreas dentro dele, uma por bioma `[PROPOSTA]`.
 
@@ -325,7 +325,7 @@ Mais urgentes, porque travam o equilíbrio do jogo:
 
 - [ ] Como curar e recuperar MP fora da batalha (seções 4.6 e 7)
 - [ ] O que acontece ao perder (seção 7)
-- [ ] Para que servem os cristais (seção 7)
+- [ ] Qual será a moeda do jogo (seção 7)
 - [ ] Quando os inimigos reaparecem (seção 7)
 
 Depois:

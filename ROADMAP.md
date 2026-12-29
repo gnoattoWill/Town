@@ -48,10 +48,11 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Debug room no lugar do mapa, só o Herói no grupo e interface sem cantos arredondados
 - [x] Chão quadriculado sem biomas e câmera parada na batalha
 - [x] Exploração sem mostradores, botões, minimapa e paredes
+- [x] Retirar os cristais
 - [ ] Som do parry, do golpe e do aviso
 - [ ] Faísca no ponto de contato
 - [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi
-- [ ] Decidir cura, MP, derrota, cristais e reaparecimento (GDD, seção 14)
+- [ ] Decidir cura, MP, derrota, moeda e reaparecimento (GDD, seção 14)
 - [ ] Tela de calibração
 - [ ] Animação de andar, de levar dano e de cair
 - [ ] Tirar a batalha de dentro do `main.js`

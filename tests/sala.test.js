@@ -14,7 +14,7 @@ test('a debug room é quadrada, com um lugar para o jogador e um para cada slime
 test('a beirada segura, e todo o chão da planta é livre', () => {
   assert.equal(podeAndar(0, MEIA_SALA + 3), false);
   assert.equal(podeAndar(-MEIA_SALA, 0), false);
-  for (const letra of '.@123*') for (const { x, z } of acharNaPlanta(letra)) assert.equal(podeAndar(x, z), true);
+  for (const letra of '.@123') for (const { x, z } of acharNaPlanta(letra)) assert.equal(podeAndar(x, z), true);
 });
 
 test('o jogador começa longe dos slimes', () => {

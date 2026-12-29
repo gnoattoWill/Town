@@ -41,7 +41,6 @@ window.addEventListener('DOMContentLoaded', () => {
       moveSpeed: 7.4,
       zoomLevel: 2.15, // Padrão: zoom out máximo
       curveStrength: 0.012,
-      crystals: 0,
       moveInput: new THREE.Vector2(0, 0),
       isOverworldAttacking: false,
       isTransitioningToBattle: false,
@@ -134,22 +133,7 @@ window.addEventListener('DOMContentLoaded', () => {
     overworldGroup.add(player);
 
     // ============================================================
-    // 6. CRISTAIS COLETÁVEIS (com shader Rolling Log)
-    // ============================================================
-    const crystals = [];
-    const crystalGeo = new THREE.OctahedronGeometry(0.42, 0);
-    const crystalMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
-
-    for (const { x, z } of acharNaPlanta('*')) {
-      const c = new THREE.Mesh(crystalGeo, crystalMat);
-      c.position.set(x, 0.65, z);
-      c.userData = { collected: false, phase: Math.random() * Math.PI * 2 };
-      overworldGroup.add(c);
-      crystals.push(c);
-    }
-
-    // ============================================================
-    // 7. SLIMES COLORIDOS (corpo + olhos + indicador com Rolling Log)
+    // 6. SLIMES COLORIDOS (corpo + olhos + indicador com Rolling Log)
     // ============================================================
     const enemies = [];
     SLIMES.forEach((tpl, i) => {
@@ -161,7 +145,7 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     // ============================================================
-    // 8. SALA DE BATALHA (z = 200)
+    // 7. SALA DE BATALHA (z = 200)
     // ============================================================
     const battleGroundTex = texturaDeXadrez(criarXadrez(2));
     battleGroundTex.wrapS = THREE.RepeatWrapping;
@@ -179,7 +163,7 @@ window.addEventListener('DOMContentLoaded', () => {
     battleRoom.add(battleHero);
 
     // ============================================================
-    // 9. PARTY E SISTEMA DE BATALHA JRPG (Multi-inimigo + Câmera 2 Fases)
+    // 8. PARTY E SISTEMA DE BATALHA JRPG (Multi-inimigo + Câmera 2 Fases)
     // ============================================================
     const party = PARTY_INICIAL.map((dados) => ({
       ...dados,
@@ -751,7 +735,7 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     // ============================================================
-    // 10. CONTROLES: JOYSTICK FLUTUANTE, PINCH-TO-ZOOM, TECLADO
+    // 9. CONTROLES: JOYSTICK FLUTUANTE, PINCH-TO-ZOOM, TECLADO
     // ============================================================
     const joystickZone = document.getElementById('joystick-zone');
     const joystickBase = document.getElementById('joystick-base');
@@ -902,7 +886,7 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     // ============================================================
-    // 11. LOOP PRINCIPAL
+    // 10. LOOP PRINCIPAL
     // ============================================================
     let elapsedTotal = 0;
 
@@ -958,17 +942,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
           sunLight.position.set(state.playerPos.x + 16, 26, state.playerPos.z + 14);
           sunLight.target.position.copy(state.playerPos);
-
-          for (const c of crystals) {
-            if (c.userData.collected) continue;
-            c.rotation.y += dt * 1.8;
-            c.position.y = 0.65 + Math.sin(elapsedTotal * 2.5 + c.userData.phase) * 0.15;
-            if (state.playerPos.distanceTo(c.position) < 1.35) {
-              c.userData.collected = true;
-              c.visible = false;
-              state.crystals++;
-            }
-          }
 
           for (const en of enemies) {
             const body = en.mesh.getObjectByName('SlimeBody');
