@@ -8,6 +8,10 @@ import { ITENS } from '../data/itens.js';
 import { podeUsar } from '../combat/mochila.js';
 import { habilidadesDe } from '../core/magias.js';
 import { compararPeca } from '../core/personagem.js';
+import { GUILDAS, POSTO_DA_VANTAGEM } from '../data/guildas.js';
+import { LUGARES as LUGARES_DO_MAPA } from '../data/lugares.js';
+import { andamento, missao, missaoDaVez, missoesDe, nomeDoPosto, postoNaGuilda, situacao } from '../core/missoes.js';
+import { comDesconto } from '../core/precos.js';
 import { MAX_NO_GRUPO, PESSOAS, RECRUTAVEIS, VOCACOES } from '../data/pessoas.js';
 
 const ATRIBUTOS = [['atk', 'ATQ'], ['vida', 'vida'], ['mp', 'MP']];
@@ -43,26 +47,30 @@ export function painelDeAparencia(m) {
 const escolherPessoa = (titulo, grupo, para) =>
   `<div class="escolha"><b>${titulo}</b><div>${grupo.map((m) => `<button data-para="${m.id}" aria-pressed="${m.id === para}">${m.name}</button>`).join('')}</div></div>`;
 
+const avisoDeDesconto = (desconto, guilda) => (desconto ? `<p>${GUILDAS[guilda].icone} Desconto de ${desconto}% da ${GUILDAS[guilda].nome}</p>` : '');
+
 // professor: id em PESSOAS. para: id de quem vai aprender
-export function painelDoProfessor(ouro, grupo, professor, para) {
+export function painelDoProfessor(ouro, grupo, professor, para, desconto = 0) {
   const m = grupo.find((g) => g.id === para);
   const linhas = PESSOAS[professor].ensina.map((id) => {
     const h = HABILIDADES[id];
+    const preco = comDesconto(h.preco, desconto);
     const sabe = m.magias.includes(id);
     const efeito = h.cura ? `Cura ${h.cura} de vida do grupo` : `${ELEMENTOS[h.elemento].nome}, ATQ × ${String(h.poder).replace('.', ',')}`;
-    return `<button class="linha" data-aprender="${id}" ${sabe || ouro < h.preco ? 'disabled' : ''}><i>${iconeDaHabilidade(h)}</i><span>${h.nome}<small>${efeito} • gasta ${h.custo} MP</small></span><em>${sabe ? 'Já sabe' : `${h.preco} 💰`}</em></button>`;
+    return `<button class="linha" data-aprender="${id}" ${sabe || ouro < preco ? 'disabled' : ''}><i>${iconeDaHabilidade(h)}</i><span>${h.nome}<small>${efeito} • gasta ${h.custo} MP</small></span><em>${sabe ? 'Já sabe' : `${preco} 💰`}</em></button>`;
   });
-  return `${escolherPessoa('Ensinar para', grupo, para)}<p class="resumo">MP máximo de ${m.name}: ${m.maxMp}</p><h3>Magias</h3>${linhas.join('')}`;
+  return `${escolherPessoa('Ensinar para', grupo, para)}<p class="resumo">MP máximo de ${m.name}: ${m.maxMp}</p><h3>Magias</h3>${avisoDeDesconto(desconto, 'magos')}${linhas.join('')}`;
 }
 
 // para: id de quem recebe a compra
-export function painelDaLoja(ouro, grupo, todos, para) {
+export function painelDaLoja(ouro, grupo, todos, para, desconto = 0) {
   const usados = todos.flatMap((m) => Object.values(m.equipamento));
-  return escolherPessoa('Comprar para', grupo, para) + Object.entries(LUGARES).map(([lugar, nome]) => {
+  return escolherPessoa('Comprar para', grupo, para) + avisoDeDesconto(desconto, 'guerreiros') + Object.entries(LUGARES).map(([lugar, nome]) => {
     const itens = Object.entries(EQUIPAMENTOS).filter(([, e]) => e.lugar === lugar && e.preco > 0);
     return `<h3>${nome}</h3>${itens.map(([id, e]) => {
+      const preco = comDesconto(e.preco, desconto);
       const tem = todos.reduce((s, m) => s + (m.mochila[id] ?? 0), 0) + usados.filter((u) => u === id).length;
-      return `<button class="linha" data-comprar="${id}" ${ouro < e.preco ? 'disabled' : ''}><i>${e.icone}</i><span>${e.nome}${tem ? ` (tem ${tem})` : ''}<small>${bonus(e)}</small></span><em>${e.preco} 💰</em></button>`;
+      return `<button class="linha" data-comprar="${id}" ${ouro < preco ? 'disabled' : ''}><i>${e.icone}</i><span>${e.nome}${tem ? ` (tem ${tem})` : ''}<small>${bonus(e)}</small></span><em>${preco} 💰</em></button>`;
     }).join('')}`;
   }).join('');
 }
@@ -151,4 +159,51 @@ export function painelDeInventario(m, grupo, { escolhido, confirmando, recado },
     <div id="detalhe"><p id="recado" role="status">${recado}</p>${detalhe(m, grupo, escolhido, confirmando)}</div></div>
     <h3>Resistências (%)</h3><div id="resistencias">${tabelaDeResistencias(m)}</div>
     <p class="resumo sobre">${nomesDasHabilidades(m)}</p>`;
+}
+
+// ------------------------------------------------------------
+// Guildas e missões. estado e mundo: ver src/core/missoes.js
+// ------------------------------------------------------------
+const premioDe = ({ ouro, itens }) => [`${ouro} 💰`, ...itens.map((i) => `${coisa(i).icone} ${coisa(i).nome}`)].join(', ');
+const contagem = (estado, m, mundo) => {
+  const tem = andamento(estado, m, mundo);
+  return `<p class="objetivo">${m.objetivo.texto}: <b>${tem} de ${m.objetivo.total}</b></p>${medida('xp', tem, m.objetivo.total)}`;
+};
+
+function cartao(estado, m, mundo) {
+  const s = situacao(estado, m, mundo);
+  const botao =
+    s === 'nova' ? `<button data-aceitar="${m.id}">Aceitar missão</button>`
+    : s === 'pronta' ? `<button data-entregar="${m.id}" class="pronta">Receber prêmio</button>`
+    : '<p>Volte quando terminar.</p>';
+  return `<div class="missao"><h3>${m.nome}</h3><p>“${m.texto}”</p>${contagem(estado, m, mundo)}<p>Prêmio: ${premioDe(m.premio)}</p><div class="botoes">${botao}</div></div>`;
+}
+
+// O que a pessoa tem a dizer: a missão da vez, ou um obrigado
+export function painelDeMissoes(estado, mundo, pessoa) {
+  const guilda = Object.keys(GUILDAS).find((g) => GUILDAS[g].mestre === pessoa);
+  const dono = guilda ?? pessoa;
+  const m = missaoDaVez(estado, dono);
+  if (!guilda) return m ? cartao(estado, m, mundo) : '<p class="fala">“Você ajudou muito. Obrigado, de coração!”</p>';
+  const g = GUILDAS[guilda];
+  const posto = postoNaGuilda(estado, guilda);
+  const vantagem = `<p>${posto >= POSTO_DA_VANTAGEM ? '✅' : '🔒'} ${g.vantagem.texto}${posto >= POSTO_DA_VANTAGEM ? '' : ` (depois de ${POSTO_DA_VANTAGEM} missões)`}</p>`;
+  if (!estado.guildas.includes(guilda)) {
+    return `<p class="fala">“${g.texto}”</p><h3>Vantagem de quem é da guilda</h3>${vantagem}<div class="botoes"><button data-entrar="${guilda}">Entrar na guilda</button></div><p>Dá para fazer parte das três guildas.</p>`;
+  }
+  return `<p class="resumo">Seu posto: <b>${nomeDoPosto(posto)}</b> • ${posto} de ${missoesDe(guilda).length} missões</p>${vantagem}${m ? cartao(estado, m, mundo) : '<p class="fala">“Não tenho mais nada a te ensinar. Esta casa é sua.”</p>'}`;
+}
+
+// A aba Missões: o que está aceito, as guildas e quantas já foram feitas
+export function painelDoDiario(estado, mundo) {
+  const deQuem = (m) => (GUILDAS[m.dono] ? `${GUILDAS[m.dono].icone} ${PESSOAS[GUILDAS[m.dono].mestre].nome}, ${GUILDAS[m.dono].onde}` : `${PESSOAS[m.dono].nome}, ${PESSOAS[m.dono].onde}`);
+  const nomes = (m) => m.mapa.map((id) => LUGARES_DO_MAPA.find((l) => l.id === id).nome).join(' e ');
+  const ativas = Object.keys(estado.ativas).map(missao).map((m) => {
+    const pronta = situacao(estado, m, mundo) === 'pronta';
+    return `<div class="missao"><h3>${m.nome}</h3>${contagem(estado, m, mundo)}<p>${pronta ? `✅ Pronta! Receba o prêmio com ${deQuem(m)}` : `Pedido de ${deQuem(m)}${m.mapa.length ? ` • ⭐ no mapa: ${nomes(m)}` : ''}`}</p></div>`;
+  });
+  const guildas = Object.entries(GUILDAS).map(([id, g]) =>
+    `<p>${g.icone} <b>${g.nome}</b> (${g.onde}): ${estado.guildas.includes(id) ? nomeDoPosto(postoNaGuilda(estado, id)) : 'você ainda não entrou'}</p>`);
+  const vazio = '<p>Nenhuma missão aceita. Procure quem tem um <b>!</b> na cabeça: há alguém em cada vila e um mestre em cada guilda.</p>';
+  return `<h3>Em andamento</h3>${ativas.join('') || vazio}<h3>Guildas</h3>${guildas.join('')}<h3>Entregues: ${estado.feitas.length}</h3>`;
 }

@@ -1,6 +1,7 @@
 // Salvamento em 3 espaços, com versão e cópia de segurança. Não sabe nada de tela: recebe o armazém pronto.
 import { MAX_NO_GRUPO, PESSOAS } from '../data/pessoas.js';
 import { limparMagias } from './magias.js';
+import { criarMissoes, limparMissoes } from './missoes.js';
 import { limparAparencia, limparEquipamento, limparMochila, limparNome } from './personagem.js';
 
 // 1: só atributos do grupo. 2: nome, aparência e equipamento de cada um, reserva e baú.
@@ -37,7 +38,7 @@ const abrirMembro = (m) => {
 };
 const indices = (lista) => lista.flatMap((sim, i) => (sim ? [i] : []));
 
-export function empacotar({ grupo, reserva, descobertas, achados = [], ouro, vencidos, descanso, posicao, tempo, quando, bioma }) {
+export function empacotar({ grupo, reserva, descobertas, achados = [], missoes = criarMissoes(), ouro, vencidos, descanso, posicao, tempo, quando, bioma }) {
   return {
     versao: VERSAO_DO_ARQUIVO,
     mundo: MUNDO,
@@ -48,6 +49,7 @@ export function empacotar({ grupo, reserva, descobertas, achados = [], ouro, ven
     reserva: reserva.map(guardarMembro),
     descobertas,
     achados, // baús abertos e lugares visitados
+    missoes, // guildas, missões aceitas e entregues
     ouro,
     vencidos: indices(vencidos),
     descanso,
@@ -92,6 +94,7 @@ export function abrir(texto) {
   const anotado = d.descobertas && typeof d.descobertas === 'object' ? Object.entries(d.descobertas) : [];
   d.descobertas = Object.fromEntries(anotado.filter(([, lista]) => Array.isArray(lista)));
   d.achados = Array.isArray(d.achados) ? d.achados.filter((id) => typeof id === 'string') : [];
+  d.missoes = limparMissoes(d.missoes);
   // Mapa novo: o lugar antigo não vale mais, e o grupo acorda na última fogueira
   return d.mundo === MUNDO ? d : { ...d, vencidos: [], posicao: null };
 }

@@ -1,15 +1,17 @@
 // O lado de dentro das casas, cavernas e masmorras. Cada um ocupa um pedaço de uma grade à parte, longe da ilha:
 // assim andar, lutar e salvar funcionam lá dentro sem regra especial. Funções puras.
+import { GUILDAS } from '../data/guildas.js';
 import { inimigosDoBioma } from '../data/inimigos.js';
 import { GRUTAS, MASMORRAS, PLANTAS_DE_CASA } from '../data/interiores.js';
 import { LUGARES, lerPlanta, pontoDaPlanta } from '../data/lugares.js';
 
 export const INICIO_DE_DENTRO = 400; // primeiro bloco da grade à parte
 const FILEIRA = 200; // largura dela, em blocos
-const CHAO = '.te123';
+const CHAO = '.teg123';
 export const MOVEIS = {
   k: 'cama', m: 'mesa', c: 'cadeira', f: 'lareira', s: 'estante', b: 'barril', v: 'vaso', o: 'fogao',
-  r: 'rocha', x: 'cristal', w: 'agua', l: 'lava', p: 'coluna', T: 'tocha', U: 'bau'
+  r: 'rocha', x: 'cristal', w: 'agua', l: 'lava', p: 'coluna', T: 'tocha', U: 'bau',
+  h: 'armas', a: 'boneco', j: 'moedas'
 };
 
 function plantaDe(c, lugar, bioma) {
@@ -40,10 +42,12 @@ export function montarInteriores(biomaEm) {
       }
       const interior = { id: `${lugar.id}-${c.i}-${c.j}`, ...modelo, bioma: biome, tipo: c.tipo, lugar, variacao: c.variacao, cx, cz, porta: c.porta };
       const tipos = inimigosDoBioma(biome);
+      interior.guilda = Object.keys(GUILDAS).find((g) => GUILDAS[g].construcao === c.tipo) ?? null;
       interior.inimigos = [];
       planta.forEach((linha, j) => [...linha].forEach((letra, i) => {
         const [x, z] = pontoDaPlanta(interior, i, j);
         if (letra === 'e') interior.entrada = { x, z };
+        if (letra === 'g') interior.mestre = { x, z };
         if ('123'.includes(letra)) {
           interior.inimigos.push({ tipo: letra === '1' ? tipos[0] : tipos[tipos.length - 1], x, z, quantos: letra === '3' ? 3 : 0 });
         }

@@ -1,4 +1,5 @@
 // Regras puras de pessoas: criar, vestir, comprar e recrutar. Não usa Three.js nem DOM.
+import { comDesconto } from './precos.js';
 import { APARENCIA, MAX_DO_NOME } from '../data/aparencia.js';
 import { EQUIPAMENTOS, LUGARES } from '../data/equipamentos.js';
 import { ITENS, MAX_POR_ITEM } from '../data/itens.js';
@@ -51,9 +52,10 @@ export function compararPeca(m, id) {
 }
 
 // Vai para a mochila de quem compra. Devolve quanto ouro sobra, ou null se não dá.
-export function comprar(mochila, ouro, id) {
-  const preco = EQUIPAMENTOS[id]?.preco;
-  if (!preco || ouro < preco || (mochila[id] ?? 0) >= MAX_POR_ITEM) return null;
+export function comprar(mochila, ouro, id, desconto = 0) {
+  if (!EQUIPAMENTOS[id]?.preco) return null;
+  const preco = comDesconto(EQUIPAMENTOS[id].preco, desconto);
+  if ( ouro < preco || (mochila[id] ?? 0) >= MAX_POR_ITEM) return null;
   mochila[id] = (mochila[id] ?? 0) + 1;
   return ouro - preco;
 }

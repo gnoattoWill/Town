@@ -67,7 +67,20 @@ function moradia(c, andares) {
   return pecas;
 }
 
+// Sede de guilda: um sobrado com estandartes da cor dela e um brasão sobre a porta
+function sede(c, cor, brasao) {
+  const f = c.fundo / 2 - FOLGA;
+  const estandarte = (x) => [caixa(0x3f2a17, [0.9, 0.1, 0.12], [x, 4.1, f + 0.16]), caixa(cor, [0.76, 2.3, 0.06], [x, 2.95, f + 0.16]), caixa(0xfacc15, [0.76, 0.12, 0.08], [x, 1.9, f + 0.16])];
+  const pecas = [...estandarte(-c.largura * 0.2), ...estandarte(c.largura * 0.2), caixa(0xfacc15, [1.5, 1.5, 0.1], [0, 3.3, f + 0.12]), caixa(cor, [1.3, 1.3, 0.12], [0, 3.3, f + 0.14])];
+  for (const [medidas, x, y, giro, tinta] of brasao) pecas.push(caixa(tinta, medidas, [0, 0, 0], [0, 0, giro]));
+  brasao.forEach(([, x, y], i) => pecas[pecas.length - brasao.length + i].geo.translate(x, 3.3 + y, f + 0.24));
+  return [...moradia(c, 2), ...pecas];
+}
+
 const MODELOS = {
+  guildaGuerreiros: (c) => sede(c, 0xb91c1c, [[[0.14, 1.1, 0.06], 0, 0, 0.75, 0xe2e8f0], [[0.14, 1.1, 0.06], 0, 0, -0.75, 0xe2e8f0]]),
+  guildaMagos: (c) => sede(c, 0x6d28d9, [[[0.6, 0.6, 0.06], 0, 0, 0.785, 0x67e8f9], [[0.3, 0.3, 0.1], 0, 0, 0.785, 0xffffff]]),
+  guildaLadroes: (c) => sede(c, 0x374151, [[[0.42, 0.42, 0.06], 0, 0.28, 0, 0xfacc15], [[0.14, 0.75, 0.06], 0, -0.2, 0, 0xfacc15], [[0.34, 0.14, 0.06], 0.14, -0.45, 0, 0xfacc15]]),
   casa: (c) => moradia(c, 1),
   sobrado: (c) => moradia(c, 2),
   torre(c) {

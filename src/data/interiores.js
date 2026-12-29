@@ -1,6 +1,7 @@
 // Plantas do lado de dentro. Cada letra é um bloco; o norte é a primeira linha.
 //   #  parede   .  piso   t  tapete   e  saída (sempre na última linha)   U  baú
 //   Casas: k cama, m mesa, c cadeira, f lareira, s estante, b barril, v vaso, o fogão
+//   Guildas: h armas na parede, a boneco de treino, j moedas, g onde fica o mestre
 //   Cavernas e masmorras: r rocha, x cristal, w água, l lava, p coluna, T tocha
 //   1  o inimigo mais fraco do bioma   2  o mais forte   3  guardião: o mais forte, sempre em trio
 // Letras de móvel iguais e juntas formam um móvel só.
@@ -16,7 +17,12 @@ const SOBRADOS = [
 ];
 const TORRES = [['#######', '#ssfss#', '#..t..#', '#b.t.m#', '#b...c#', '###e###']];
 // Por tipo de construção
-export const PLANTAS_DE_CASA = { casa: CASAS, sobrado: SOBRADOS, torre: TORRES, farol: TORRES, moinho: TORRES };
+export const PLANTAS_DE_CASA = {
+  casa: CASAS, sobrado: SOBRADOS, torre: TORRES, farol: TORRES, moinho: TORRES,
+  guildaGuerreiros: [['#########', '#hhT.Thh#', '#...g...#', '#a.ttt.a#', '#..ttt..#', '#b.....b#', '####e####']],
+  guildaMagos: [['#########', '#ssx.xss#', '#...g...#', '#o.ttt.v#', '#..ttt..#', '#x.....x#', '####e####']],
+  guildaLadroes: [['#########', '#bbj.jbb#', '#...g...#', '#k.ttt.s#', '#k.ttt..#', '#b....cm#', '####e####']]
+};
 
 // tesouros: o que há em cada baú, na ordem da planta (de cima para baixo, da esquerda para a direita)
 export const GRUTAS = {

@@ -3,6 +3,7 @@
 // ensina: magias que o professor vende.
 
 import { PONTOS_DE_DESCANSO } from './descanso.js';
+import { LUGARES, pontoDaPlanta } from './lugares.js';
 
 // habilidades: técnicas que a vocação já traz. Magia se aprende com professores.
 export const VOCACOES = {
@@ -78,7 +79,28 @@ export const PESSOAS = {
   ravena: {
     nome: 'Ravena', titulo: 'Professora Ravena', funcao: 'professor', ensina: ['raio', 'sombra'], equipamento: veste('cajado', 'chapeu'),
     aparencia: olhar('#5b3420', 'longo', '#dc2626', 'nada', 'tunica', '#334155', 'capa', '#dc2626')
-  }
+  },
+
+  // Mestres das guildas: ficam dentro das sedes (ver src/data/guildas.js)
+  brunilda: {
+    nome: 'Brunilda', titulo: 'Mestra Brunilda', funcao: 'guilda', equipamento: veste('machado', null, 'malha', 'manoplasDeFerro', 'grevasDeFerro'),
+    aparencia: olhar('#fcd9b6', 'coque', '#dc2626', 'tapaOlho', 'calca', '#dc2626', 'capa', '#dc2626')
+  },
+  aldemar: {
+    nome: 'Aldemar', titulo: 'Mestre Aldemar', funcao: 'guilda', equipamento: veste('cajadoDeGelo', 'chapeu', 'manto'),
+    aparencia: olhar('#8a5230', 'longo', '#e2e8f0', 'barba', 'tunica', '#7e22ce', 'capa', '#7e22ce')
+  },
+  vesper: {
+    nome: 'Vésper', titulo: 'Mestre Vésper', funcao: 'guilda', equipamento: veste('adaga', 'capuz', 'couro', 'luvasDeCouro', 'botasDeCouro'),
+    aparencia: olhar('#b97a4b', 'curto', '#1f2937', 'tapaOlho', 'calca', '#334155', 'capa', '#334155')
+  },
+
+  // Quem pede ajuda nas vilas
+  cida: { nome: 'Cida', onde: 'Ribeira', funcao: 'missao', equipamento: veste(null, 'bandana'), aparencia: olhar('#b97a4b', 'longo', '#1f2937', 'nada', 'tunica', '#0f766e', 'bolsa', '#0f766e') },
+  jonas: { nome: 'Jonas', onde: 'Pinhal', funcao: 'missao', equipamento: veste('machado'), aparencia: olhar('#fcd9b6', 'curto', '#b45309', 'barba', 'calca', '#dc2626', 'nada', '#78350f') },
+  farid: { nome: 'Farid', onde: 'Areal', funcao: 'missao', equipamento: veste(null, 'capuz'), aparencia: olhar('#8a5230', 'curto', '#1f2937', 'barba', 'tunica', '#e2e8f0', 'bolsa', '#f59e0b') },
+  iris: { nome: 'Íris', onde: 'Vila Branca', funcao: 'missao', equipamento: veste(null), aparencia: olhar('#fde68a', 'coque', '#fbbf24', 'oculos', 'tunica', '#3b82f6', 'capa', '#e2e8f0') },
+  tobias: { nome: 'Tobias', onde: 'Vila da Brasa', funcao: 'missao', equipamento: veste(null), aparencia: olhar('#5b3420', 'moicano', '#1f2937', 'nada', 'calca', '#f59e0b', 'bolsa', '#78350f') }
 };
 
 export const GRUPO_INICIAL = ['hero', 'mage'];
@@ -90,6 +112,7 @@ const naPraca = (id) => {
   const fogo = PONTOS_DE_DESCANSO.find((p) => p.id === id);
   return [fogo.x - 5.3, fogo.z - 1.5];
 };
+const naVila = (id, i, j) => pontoDaPlanta(LUGARES.find((l) => l.id === id), i, j);
 export const LUGARES_DAS_PESSOAS = {
   rosa: [-2.6, -5.2],
   tiao: [8.6, -5],
@@ -102,7 +125,12 @@ export const LUGARES_DAS_PESSOAS = {
   samira: naPraca('deserto'),
   dalva: naPraca('floresta'),
   olavo: naPraca('gelo'),
-  ravena: naPraca('vulcao')
+  ravena: naPraca('vulcao'),
+  cida: naVila('ribeira', 8, 3),
+  jonas: naVila('pinhal', 8, 3),
+  farid: naVila('areal', 10.5, 4),
+  iris: naVila('vilabranca', 8, 3),
+  tobias: naVila('brasa', 8, 3)
 };
 // Distância em que o botão de conversar aparece
 export const RAIO_DE_CONVERSA = 2.2;

@@ -12,7 +12,7 @@ import { EQUIPAMENTOS } from './data/equipamentos.js';
 import { GRUPO_INICIAL, LUGARES_DAS_PESSOAS, MAX_NO_GRUPO, PESSOAS, RAIO_DE_CONVERSA } from './data/pessoas.js';
 import { comprar, criarMembro, equipar, limparNome, recalcular, recrutar, trocarDeLugar } from './core/personagem.js';
 import { empunhar, vestir } from './render/pessoas.js';
-import { aoSoltarNaPessoa, nomesDoGrupo, painelDaLoja, painelDoProfessor, painelDeAparencia, painelDeInventario, painelDeRecrutamento, vestindo } from './render/paineis.js';
+import { aoSoltarNaPessoa, nomesDoGrupo, painelDaLoja, painelDoProfessor, painelDeAparencia, painelDeInventario, painelDeMissoes, painelDeRecrutamento, painelDoDiario, vestindo } from './render/paineis.js';
 import { criarTerreno } from './render/terreno3d.js';
 import {
   ALTURA_NIVEL,
@@ -57,6 +57,9 @@ import { criarBrilho } from './render/brilho.js';
 import { ANUNCIO_DO_INIMIGO_MS, CONTRA_ATAQUE, DESVIO_MS, GOLPE_DUPLO, IMPACTO_MS, JANELA_DE_ATAQUE, MP_POR_PARRY, PREPARO_DO_ATAQUE_MS, TRANCO_MS } from './data/golpes.js';
 import { AFINIDADES, ELEMENTOS } from './data/elementos.js';
 import { aprender, habilidadesDe } from './core/magias.js';
+import { aceitar, criarMissoes, entrarNaGuilda, entregar, limparMissoes, missao, missaoDaVez, registrar, situacao, vantagem } from './core/missoes.js';
+import { GUILDAS } from './data/guildas.js';
+import { criarMarca } from './render/marca.js';
 import { HABILIDADES } from './data/habilidades.js';
 import { afinidadeDaPessoa, afinidadeDoInimigo, anotarDescoberta, danoNaPessoa, elementoDaArma, ganhaTurno, resolverGolpe } from './combat/elementos.js';
 import { avaliarAtaque } from './combat/ataque.js';
@@ -112,6 +115,7 @@ window.addEventListener('DOMContentLoaded', () => {
       ouro: 0,
       reserva: [], // recrutados que esperam em Pedra Clara
       achados: [], // baús abertos e lugares visitados
+      missoes: criarMissoes(), // ver src/core/missoes.js
       descobertas: {}, // afinidades que o jogador já viu: { inimigo: [elementos] }
       painel: null, // painel aberto: { tipo: 'pessoa' | 'loja' | 'recrutar' | 'professor', ... }
       ultimoDescanso: PONTOS_DE_DESCANSO[0],
@@ -254,13 +258,22 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     // NPCs, quem dá para recrutar e quem ficou de fora do grupo
-    const moradores = Object.entries(LUGARES_DAS_PESSOAS).map(([id, [x, z]]) => {
+    const emCasa = Object.entries(GUILDAS).map(([guilda, { mestre }]) => [mestre, INTERIORES.find((i) => i.guilda === guilda)]);
+    const lugaresDeTodos = [
+      ...Object.entries(LUGARES_DAS_PESSOAS).map(([id, [x, z]]) => ({ id, x, z, dentro: null })),
+      ...emCasa.map(([id, dentro]) => ({ id, ...dentro.mestre, dentro }))
+    ];
+    const moradores = lugaresDeTodos.map(({ id, x, z, dentro }) => {
       const mesh = semCorteAutomatico(new THREE.Group());
       mesh.position.set(x, alturaDoChao(x, z), z);
       const [fogo] = [...PONTOS_DE_DESCANSO].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
-      mesh.rotation.y = Math.atan2(fogo.x - x, fogo.z + 6 - z); // de frente para quem chega
+      mesh.rotation.y = dentro || PESSOAS[id].funcao === 'missao' ? 0 : Math.atan2(fogo.x - x, fogo.z + 6 - z); // de frente para quem chega
       overworldGroup.add(mesh);
-      return { id, mesh, x, z, aqui: true };
+      // Quem dá missão, e a marca que flutua sobre a cabeça
+      const { funcao } = PESSOAS[id];
+      const dono = funcao === 'guilda' ? Object.keys(GUILDAS).find((g) => GUILDAS[g].mestre === id) : funcao === 'missao' ? id : null;
+      const marca = dono && criarMarca();
+      return { id, mesh, x, z, dentro, dono, marca, aqui: true };
     });
 
     const mira = buildMiraMesh();
@@ -635,7 +648,7 @@ window.addEventListener('DOMContentLoaded', () => {
       },
 
       async vencer(texto) {
-        const { xp, ouro } = recompensa(this.activeEnemies);
+        const { xp, ouro } = recompensa(this.activeEnemies, state.teste ? 0 : vantagem(state.missoes, 'ouro'));
         const antes = party.map((m) => ({ ...m }));
         party.forEach((m) => ganharXp(m, xp));
         if (!state.teste) state.reserva.forEach((m) => ganharXp(m, xp)); // quem espera em Pedra Clara não fica para trás
@@ -677,7 +690,9 @@ window.addEventListener('DOMContentLoaded', () => {
             descartar(b);
           }
         }
-        await this.sair(true);
+        for (const e of this.activeEnemies) contarNaMissao('vencer', [e.name, e.template.bioma]);
+        if (this.sourceEnemy?.quantos) contarNaMissao('guardiao', [this.sourceEnemy.dentro.lugar.id]);
+        await this.sair(true, avisarProntas);
       },
 
       // Fecha a cortina, volta ao mapa e abre. noEscuro: o que muda enquanto ninguém vê
@@ -1137,6 +1152,7 @@ window.addEventListener('DOMContentLoaded', () => {
           som.tocar('dano');
         }
         if (!state.teste) anotarDescoberta(state.descobertas, inimigo.name, elemento);
+        if (afinidade === 'fraco') contarNaMissao('fraqueza');
         if (inimigo.hp <= 0) this.sumir(inimigo);
         return afinidade;
       },
@@ -1282,6 +1298,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
               if (resultado === 'parry') {
                 som.tocar('parry');
+                contarNaMissao('aparar');
                 this.soltarFaisca(victim.homePos.x + 1, victim.homePos.z);
                 victim.mp = Math.min(victim.maxMp, victim.mp + MP_POR_PARRY);
                 battleFlash.classList.add('parry');
@@ -1294,6 +1311,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 return en.hp <= 0;
               } else if (resultado === 'esquiva' || resultado === 'esquivaPerfeita') {
                 const perfeita = resultado === 'esquivaPerfeita';
+                contarNaMissao('esquivar');
                 aviso(perfeita ? 'PERFEITA!' : 'ESQUIVA!', '#38bdf8');
                 battleLog.textContent = perfeita
                   ? 'Esquiva perfeita! Nesse tempo, o parry também acerta.'
@@ -1447,7 +1465,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (state.mode !== 'EXPLORE' || state.isTransitioningToBattle || telaAberta() || state.teste) return null;
       const { x, z } = state.playerPos;
       const longe = (n) => distanciaNoMundo(x, z, n.x, n.z);
-      const [perto] = moradores.filter((n) => n.aqui && longe(n) < RAIO_DE_CONVERSA).sort((a, b) => longe(a) - longe(b));
+      const [perto] = moradores.filter((n) => n.aqui && n.dentro === interiorAtual && longe(n) < RAIO_DE_CONVERSA).sort((a, b) => longe(a) - longe(b));
       return perto ?? null;
     }
 
@@ -1471,6 +1489,7 @@ window.addEventListener('DOMContentLoaded', () => {
       guardarNome();
       state.painel = null;
       document.body.classList.remove('com-painel');
+      avisarProntas(); // aprender magia pode completar uma missão
       salvar();
     }
 
@@ -1491,7 +1510,7 @@ window.addEventListener('DOMContentLoaded', () => {
     function desenharPainel() {
       const { tipo, aba, novo } = state.painel;
       const naPessoa = tipo === 'pessoa';
-      porId('painel-titulo').textContent = naPessoa ? (novo ? 'Crie seu Herói' : pessoaDoPainel().name) : tipo === 'loja' ? 'Ferreiro Tião' : tipo === 'professor' ? PESSOAS[state.painel.morador].titulo : 'Rosa, recrutadora';
+      porId('painel-titulo').textContent = naPessoa ? (novo ? 'Crie seu Herói' : pessoaDoPainel().name) : tipo === 'loja' ? 'Ferreiro Tião' : tipo === 'recrutar' ? 'Rosa, recrutadora' : PESSOAS[state.painel.morador].titulo ?? PESSOAS[state.painel.morador].nome;
       porId('painel-ouro').textContent = naPessoa ? '' : `💰 ${state.ouro}`;
       porId('painel-fechar').textContent = novo ? 'Começar' : 'Fechar';
       porId('painel-abas').hidden = !naPessoa || !!novo;
@@ -1500,11 +1519,37 @@ window.addEventListener('DOMContentLoaded', () => {
       porId('painel-titulo').classList.toggle('so-leitor', comNomes);
       porId('painel-nomes').innerHTML = comNomes ? nomesDoGrupo(party, state.painel.id) : '';
       porId('vestindo').innerHTML = aba === 'inventario' ? vestindo(pessoaDoPainel(), inventario.escolhido) : '';
-      corpoDoPainel.innerHTML = tipo === 'loja' ? painelDaLoja(state.ouro, party, todos(), state.painel.para)
-        : tipo === 'professor' ? painelDoProfessor(state.ouro, party, state.painel.morador, state.painel.para)
+      corpoDoPainel.innerHTML = tipo === 'loja' ? painelDaLoja(state.ouro, party, todos(), state.painel.para, vantagem(state.missoes, 'loja'))
+        : tipo === 'professor' ? painelDoProfessor(state.ouro, party, state.painel.morador, state.painel.para, vantagem(state.missoes, 'magia'))
         : tipo === 'recrutar' ? painelDeRecrutamento(state.ouro, party, state.reserva)
+        : !naPessoa ? painelDeMissoes(state.missoes, mundoDasMissoes(), state.painel.morador)
+        : aba === 'missoes' ? painelDoDiario(state.missoes, mundoDasMissoes())
         : aba === 'inventario' ? painelDeInventario(pessoaDoPainel(), party, inventario, ondeEstamos())
         : painelDeAparencia(pessoaDoPainel());
+    }
+
+    // ------------------------------------------------------------
+    // Guildas e missões
+    // ------------------------------------------------------------
+    const mundoDasMissoes = () => ({ achados: state.achados, magias: new Set(todos().flatMap((m) => m.magias)).size });
+    const missoesProntas = () => Object.keys(state.missoes.ativas).filter((id) => situacao(state.missoes, missao(id), mundoDasMissoes()) === 'pronta');
+    let jaAvisadas = [];
+    function contarNaMissao(tipo, alvos) {
+      if (!state.teste) registrar(state.missoes, tipo, alvos);
+    }
+    // Avisa uma vez só quando uma missão fica pronta. antes: aviso que divide o espaço com este
+    function avisarProntas(antes = '') {
+      const novas = state.teste ? [] : missoesProntas().filter((id) => !jaAvisadas.includes(id));
+      jaAvisadas.push(...novas);
+      const textos = [antes, ...novas.map((id) => `📜 Missão pronta: ${missao(id).nome}`)].filter(Boolean);
+      if (novas.length) som.tocar('nivel');
+      if (textos.length) avisarNoMapa(textos.join('\n'));
+    }
+    // 'nova' (pode aceitar), 'pronta' (pode receber) ou null
+    function marcaDe(dono) {
+      const m = missaoDaVez(state.missoes, dono);
+      const s = m && situacao(state.missoes, m, mundoDasMissoes());
+      return s === 'fechada' ? 'nova' : s === 'andando' ? null : s;
     }
 
     // ------------------------------------------------------------
@@ -1522,7 +1567,7 @@ window.addEventListener('DOMContentLoaded', () => {
       state.ouro += ouro;
       som.tocar('moedas');
       const coisas = (bau.tesouro.itens ?? []).map((id) => ITENS[id] ?? EQUIPAMENTOS[id]).map((c) => `${c.icone} ${c.nome}`);
-      avisarNoMapa(`Baú: ${[`${ouro} 💰`, ...coisas].join(', ')}`);
+      avisarProntas(`Baú: ${[`${ouro} 💰`, ...coisas].join(', ')}`);
       animar(260, (p) => { bau.tampa.rotation.x = -1.9 * p; }).then(mostrarTampas);
       salvar();
     }
@@ -1575,7 +1620,7 @@ window.addEventListener('DOMContentLoaded', () => {
     function visitar(lugar) {
       if (!lugar || ehHabitado(lugar) || state.teste || state.mode !== 'EXPLORE' || state.achados.includes(lugar.id)) return;
       state.achados.push(lugar.id);
-      avisarNoMapa(`Lugar achado: ${lugar.icone} ${lugar.nome}`);
+      avisarProntas(`Lugar achado: ${lugar.icone} ${lugar.nome}`);
     }
 
     btnConversar.addEventListener('click', () => {
@@ -1600,7 +1645,7 @@ window.addEventListener('DOMContentLoaded', () => {
     corpoDoPainel.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b || !state.painel || state.painel.aba === 'inventario') return;
-      const { aparencia, valor, para, comprar: compra, recrutar: novato, trocar, aprender: magia } = b.dataset;
+      const { aparencia, valor, para, comprar: compra, recrutar: novato, trocar, aprender: magia, entrar, aceitar: aceita, entregar: entrega } = b.dataset;
       let mudou = true;
       if (aparencia) {
         guardarNome();
@@ -1608,11 +1653,11 @@ window.addEventListener('DOMContentLoaded', () => {
       } else if (para) {
         state.painel.para = para;
       } else if (compra) {
-        const sobra = comprar(party.find((m) => m.id === state.painel.para).mochila, state.ouro, compra);
+        const sobra = comprar(party.find((m) => m.id === state.painel.para).mochila, state.ouro, compra, vantagem(state.missoes, 'loja'));
         mudou = sobra !== null;
         if (mudou) state.ouro = sobra;
       } else if (magia) {
-        const sobra = aprender(party.find((m) => m.id === state.painel.para), state.ouro, state.painel.morador, magia);
+        const sobra = aprender(party.find((m) => m.id === state.painel.para), state.ouro, state.painel.morador, magia, vantagem(state.missoes, 'magia'));
         mudou = sobra !== null;
         if (mudou) state.ouro = sobra;
       } else if (novato) {
@@ -1621,10 +1666,20 @@ window.addEventListener('DOMContentLoaded', () => {
         if (mudou) state.ouro = sobra;
       } else if (trocar) {
         mudou = trocarDeLugar(party, state.reserva, trocar);
+      } else if (entrar) {
+        mudou = entrarNaGuilda(state.missoes, entrar);
+      } else if (aceita) {
+        mudou = aceitar(state.missoes, aceita);
+        jaAvisadas = missoesProntas(); // a que já estava feita aparece pronta no painel
+      } else if (entrega) {
+        const ouro = entregar(state.missoes, entrega, mundoDasMissoes(), party[0].mochila);
+        mudou = ouro !== null;
+        if (mudou) state.ouro += ouro;
       }
       if (!mudou) return;
-      if (compra || novato || magia) som.tocar('moeda');
-      if (!compra && !para && !magia) montarGrupo();
+      if (compra || novato || magia || entrar || aceita) som.tocar('moeda');
+      if (entrega) som.tocar('moedas');
+      if (aparencia || novato || trocar) montarGrupo();
       if (novato || trocar) juntarSeguidores(state.playerPos.x, state.playerPos.z);
       desenharPainel();
       salvar();
@@ -2236,6 +2291,8 @@ window.addEventListener('DOMContentLoaded', () => {
       ctx.lineWidth = size * 0.012;
       ctx.strokeStyle = '#0f172a';
       ctx.fillStyle = '#ffffff';
+      const prontas = missoesProntas();
+      const estrelas = new Set(Object.keys(state.missoes.ativas).filter((id) => !prontas.includes(id)).flatMap((id) => missao(id).mapa));
       for (const l of LUGARES) {
         if (!ehHabitado(l)) {
           // Só mostra o que é depois de visitar
@@ -2246,6 +2303,7 @@ window.addEventListener('DOMContentLoaded', () => {
           const [px, py] = [((x - vista.x) / vista.lado) * size, ((z - vista.z) / vista.lado) * size];
           if (!visto) ctx.strokeText('?', px, py);
           ctx.fillText(visto ? l.icone : '?', px, py);
+          if (estrelas.has(l.id)) ctx.fillText('⭐', px, py - size * 0.05);
           ctx.textBaseline = 'top';
         }
         if (!l.nome || !ehHabitado(l)) continue;
@@ -2543,7 +2601,16 @@ window.addEventListener('DOMContentLoaded', () => {
           for (const b of baus) mostrarNoMundo(b.mesh, b.dentro === interiorAtual && apareceNaTela(b.x, b.mesh.position.y + 0.5, b.z, 1.3));
 
           for (const n of moradores) {
-            mostrarNoMundo(n.mesh, n.aqui && apareceNaTela(n.x, n.mesh.position.y + 1, n.z, 1.6));
+            mostrarNoMundo(n.mesh, n.aqui && n.dentro === interiorAtual && apareceNaTela(n.x, n.mesh.position.y + 1, n.z, 1.6));
+            if (n.marca) {
+              const qual = n.mesh.visible && !state.painel && !state.teste ? marcaDe(n.dono) : null;
+              mostrarNoMundo(n.marca, qual !== null);
+              if (qual) {
+                n.marca.userData.pintar(qual);
+                n.marca.position.set(n.x, n.mesh.position.y + 2.7 + Math.sin(elapsedTotal * 3) * 0.12, n.z);
+                n.marca.rotation.y = elapsedTotal * 2;
+              }
+            }
             if (n.aqui) n.mesh.scale.y = 1 + Math.sin(elapsedTotal * 2.4 + n.x) * 0.018; // respira
           }
 
@@ -2647,6 +2714,7 @@ window.addEventListener('DOMContentLoaded', () => {
         reserva: state.reserva,
         descobertas: state.descobertas,
         achados: state.achados,
+        missoes: state.missoes,
         ouro: state.ouro,
         vencidos: doMundo.map((e) => e.defeated),
         descanso: state.ultimoDescanso.id,
@@ -2665,6 +2733,8 @@ window.addEventListener('DOMContentLoaded', () => {
       state.reserva = dados ? dados.reserva.map(recalcular) : [];
       state.descobertas = { ...dados?.descobertas };
       state.achados = [...(dados?.achados ?? [])];
+      state.missoes = limparMissoes(dados?.missoes);
+      jaAvisadas = missoesProntas();
       mostrarTampas();
       montarGrupo();
       state.ouro = dados?.ouro ?? 0;

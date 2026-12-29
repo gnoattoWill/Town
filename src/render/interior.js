@@ -44,6 +44,12 @@ const DESENHOS = {
   barril: () => [tubo(CLARA, 0.5, 0.5, 1.2, 8, [-0.35, 0.6, -0.3]), tubo(0x4b5563, 0.53, 0.53, 0.12, 8, [-0.35, 0.85, -0.3]), tubo(CLARA, 0.42, 0.42, 0.95, 8, [0.5, 0.48, 0.25]), tubo(0x4b5563, 0.45, 0.45, 0.1, 8, [0.5, 0.65, 0.25])],
   vaso: () => [tubo(0xb45309, 0.42, 0.3, 0.6, 8, [0, 0.3, 0]), bola(0x3f9142, 0.55, [1, 1.1, 1], [0, 1.05, 0])],
   fogao: () => [caixa(0x4b5563, [1.7, 1, 1.2], [0, 0.5, -0.4]), tubo(0x1f2937, 0.5, 0.42, 0.55, 8, [0, 1.25, -0.4]), tubo(0x84cc16, 0.42, 0.42, 0.05, 8, [0, 1.52, -0.4]), caixa(0x374151, [0.3, 1.7, 0.3], [0.6, 1.8, -0.8])],
+  armas: (l) => [caixa(MADEIRA, [l * 0.92, 0.16, 0.2], [0, 1.9, -0.95]), caixa(MADEIRA, [l * 0.92, 0.16, 0.2], [0, 0.7, -0.95]), ...Array.from({ length: Math.floor(l / 0.75) }, (_, i) => {
+    const x = -l / 2 + 0.5 + i * 0.75;
+    return i % 2 ? [caixa(CLARA, [0.1, 2.1, 0.1], [x, 1.15, -0.78]), caixa(0xcbd5e1, [0.5, 0.42, 0.08], [x + 0.18, 1.95, -0.78])] : [caixa(0xe2e8f0, [0.16, 1.5, 0.06], [x, 1.5, -0.78]), caixa(0xf59e0b, [0.46, 0.1, 0.1], [x, 0.78, -0.78]), caixa(MADEIRA, [0.1, 0.35, 0.1], [x, 0.58, -0.78])];
+  }).flat()],
+  boneco: () => [tubo(MADEIRA, 0.1, 0.1, 1.2, 6, [0, 0.6, 0]), caixa(0xd6b36a, [0.7, 0.9, 0.45], [0, 1.3, 0]), caixa(MADEIRA, [1.5, 0.12, 0.12], [0, 1.5, 0]), bola(0xd6b36a, 0.3, [1, 1, 1], [0, 2, 0]), caixa(0xdc2626, [0.3, 0.3, 0.05], [0, 1.3, 0.25])],
+  moedas: () => [bola(0xfacc15, 0.75, [1, 0.45, 0.85], [0, 0.15, 0]), bola(0xeab308, 0.4, [1, 0.5, 1], [0.6, 0.1, 0.4]), caixa(0x22d3ee, [0.18, 0.18, 0.18], [0.2, 0.5, 0.25], [0.5, 0.5, 0]), caixa(0xef4444, [0.16, 0.16, 0.16], [-0.35, 0.42, 0.3], [0.3, 0.8, 0])],
   rocha: (l, p, cores) => [bola(cores.parede, 0.85, [1, 0.8, 0.9], [-0.15, 0.4, 0]), cone(cores.parede, 0.4, 1.7, 5, [0.55, 0.85, -0.35]), bola(cores.parede, 0.4, [1, 0.8, 1], [0.6, 0.2, 0.5])],
   coluna: (l, p, cores) => [caixa(cores.topo, [1.5, 0.3, 1.5], [0, 0.15, 0]), tubo(cores.parede, 0.5, 0.55, 2.3, 8, [0, 1.4, 0]), caixa(cores.topo, [1.4, 0.28, 1.4], [0, 2.65, 0])],
   tocha: (l, p, cores) => [caixa(cores.topo, [0.8, 0.2, 0.8], [0, 0.1, 0]), tubo(0x4b5563, 0.1, 0.14, 1.3, 6, [0, 0.75, 0]), tubo(0x374151, 0.42, 0.22, 0.35, 8, [0, 1.5, 0])]
@@ -86,7 +92,7 @@ export function criarInterior(interior) {
     if (!tipo || tipo === 'bau' || vistos.has(`${i},${j}`)) return;
     let largura = 1;
     let fundo = 1;
-    if ('kmsf'.includes(letra)) {
+    if ('kmsfh'.includes(letra)) {
       while (linha[i + largura] === letra) largura++;
       while (largura === 1 && letraEm(i, j + fundo) === letra) fundo++;
     }

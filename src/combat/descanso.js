@@ -46,9 +46,10 @@ function mandarParaCasa(inimigos) {
   }
 }
 
-export function recompensa(vencidos) {
+// aMais: ouro extra em porcento, da Guilda dos Ladrões
+export function recompensa(vencidos, aMais = 0) {
   return {
     xp: vencidos.reduce((soma, e) => soma + e.xp, 0),
-    ouro: vencidos.reduce((soma, e) => soma + e.ouro, 0)
+    ouro: Math.ceil((vencidos.reduce((soma, e) => soma + e.ouro, 0) * (100 + aMais)) / 100)
   };
 }

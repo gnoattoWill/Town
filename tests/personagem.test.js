@@ -83,7 +83,7 @@ test('nome não leva código para a página e nunca fica vazio', () => {
 });
 
 test('todos têm seu lugar, onde se chega a pé, sem disputar o botão com a fogueira', () => {
-  const ids = Object.keys(PESSOAS).filter((id) => id !== 'hero');
+  const ids = Object.keys(PESSOAS).filter((id) => id !== 'hero' && PESSOAS[id].funcao !== 'guilda'); // mestres ficam nas sedes
   assert.deepEqual(Object.keys(LUGARES_DAS_PESSOAS).sort(), ids.sort());
   const lugares = Object.values(LUGARES_DAS_PESSOAS);
   for (const [x, z] of lugares) {

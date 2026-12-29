@@ -2,7 +2,7 @@
 //   .  chão do bioma   =  rua   :  praça   #  muralha   ~  lago   a  planta do bioma
 //   C  casa   S  sobrado   T  torre   P  poço   B  banca   G  boca de gruta   D  porta de masmorra   F  farol
 //   M  moinho   A  árvore anciã   E  ossada   N  navio   O  pedra em pé   R  coluna   L  lápide   X  cristal   K  altar
-//   U  baú. Letras iguais e juntas formam uma construção só.
+//   W, Y, Z  sedes das guildas de guerreiros, magos e ladrões   U  baú. Letras iguais e juntas formam uma construção só.
 // cx, cz: bloco do canto noroeste. nivel: altura do chão; sem ele, segue o terreno.
 export const CELULA = 150 / 64;
 const GRADE = 160;
@@ -10,8 +10,8 @@ const GRADE = 160;
 const CIDADE = [
   '###########===###########',
   '#.TT......a===a......TT.#',
-  '#.TT.SSS.CC===CC.SSS.TT.#',
-  '#....SSS.CC===CC.SSS....#',
+  '#.TT.WWW.CC===CC.YYY.TT.#',
+  '#....WWW.CC===CC.YYY....#',
   '#=======================#',
   '#.CC.CC.CC.===.CC.CC.CC.#',
   '#.CC.CC.CC.===.CC.CC.CC.#',
@@ -46,8 +46,8 @@ const CIDADE_DO_DESERTO = [
   '#.CC.B:::::::B.CC.#',
   '#.CC.:::::::::.CC.#',
   '#=================#',
-  '#.SSS.a~~~~~a.SSS.#',
-  '#.SSS.~~~~~~~.SSS.#',
+  '#.ZZZ.a~~~~~a.SSS.#',
+  '#.ZZZ.~~~~~~~.SSS.#',
   '#.....a~~~~~a.....#',
   '#=================#',
   '########===########'
@@ -85,9 +85,10 @@ const VILA_B = [
 // O que cada letra constrói, e se tem porta para dentro (sempre no lado sul)
 export const TIPOS = {
   C: 'casa', S: 'sobrado', T: 'torre', P: 'poco', B: 'banca', G: 'gruta', D: 'masmorra', F: 'farol', M: 'moinho', A: 'arvore',
-  E: 'ossada', N: 'navio', O: 'pedra', R: 'coluna', L: 'lapide', X: 'cristal', K: 'altar'
+  E: 'ossada', N: 'navio', O: 'pedra', R: 'coluna', L: 'lapide', X: 'cristal', K: 'altar',
+  W: 'guildaGuerreiros', Y: 'guildaMagos', Z: 'guildaLadroes'
 };
-const COM_PORTA = ['casa', 'sobrado', 'torre', 'gruta', 'masmorra', 'farol', 'moinho'];
+const COM_PORTA = ['casa', 'sobrado', 'torre', 'gruta', 'masmorra', 'farol', 'moinho', 'guildaGuerreiros', 'guildaMagos', 'guildaLadroes'];
 
 const BOCA_DE_GRUTA = ['.....', '.GGG.', '.GGG.', '.....'];
 const ENTRADA_DE_MASMORRA = ['a.....a', 'R.DDD.R', '..DDD..', 'R.:::.R', '...:...'];

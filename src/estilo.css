@@ -431,6 +431,13 @@ input[type='range']::-moz-range-thumb {
 #painel-corpo h3:first-child { margin-top: 0; }
 #painel-corpo p { margin: 0 0 8px; }
 #painel-corpo .resumo { font-weight: 700; line-height: 1.6; }
+#painel-corpo .fala { font-style: italic; }
+#painel-corpo .botoes { margin: 4px 0 10px; }
+#painel-corpo [data-entrar], #painel-corpo [data-aceitar], #painel-corpo [data-entregar] { width: 100%; background: #0369a1; color: #ffffff; }
+#painel-corpo .pronta { background: #047857; }
+.missao { margin-bottom: 12px; padding: 10px 12px; background: #e2e8f0; }
+.missao .medida { margin: -4px 0 8px; background: #ffffff; }
+.missao .botoes p { margin: 0 !important; font-weight: 700; }
 .escolha { display: block; margin-bottom: 14px; }
 .escolha b { display: block; margin-bottom: 6px; font-size: 13px; }
 .escolha div { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -667,7 +674,7 @@ input[type='range']::-moz-range-thumb {
   font-size: 13px;
   font-weight: 700;
   text-align: center;
-  white-space: nowrap;
+  white-space: pre;
   pointer-events: none;
 }
 #aviso-mapa.active { display: block; }

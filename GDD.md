@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.26 (interiores, cavernas e masmorras) |
+| Versão | 0.27 (guildas e missões) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -272,6 +272,22 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 - `[DECIDIR]` Usar itens também na batalha, gastando o turno.
 - Evolução ajuda, mas não substitui habilidade: evitar exigir repetição de batalhas.
 
+### Guildas e missões `[JÁ EXISTE]`
+
+| Guilda | Sede | Mestre | Vantagem a partir de 2 missões |
+|---|---|---|---|
+| Guerreiros | Pedra Clara | Brunilda | 20% de desconto no ferreiro |
+| Magos | Pedra Clara | Aldemar | 20% de desconto com os professores |
+| Ladrões | Areal | Vésper | 20% a mais de ouro dos inimigos |
+
+- Dá para entrar nas três, sem custo. Cada uma tem 4 missões, uma por vez, e cada missão entregue sobe um posto: Novato, Membro, Veterano, Oficial, Campeão.
+- Cada vila, e também o Areal, tem uma pessoa com um pedido, sem precisar de guilda: Cida (Ribeira), Jonas (Pinhal), Farid (Areal), Íris (Vila Branca) e Tobias (Vila da Brasa). São 17 missões ao todo.
+- Quem tem missão mostra um `!` na cabeça: amarelo para missão nova, verde para receber o prêmio.
+- O jogo avisa quando uma missão fica pronta. O prêmio (ouro e itens) se recebe com quem pediu; os itens vão para a mochila do primeiro do grupo.
+- Vencer inimigos, parry, esquiva, fraqueza e guardião contam só depois de aceitar. Lugares visitados, baús abertos e magias aprendidas valem mesmo se vieram antes.
+- A aba Missões, na Mochila, mostra o andamento e os postos. Os lugares das missões aceitas ganham uma estrela no mapa grande.
+- A sala de testes não conta. Dados em `src/data/guildas.js` e `src/data/missoes.js`.
+
 ### Pessoas, equipamento e recrutamento `[JÁ EXISTE]`
 
 Grupo, recrutas e NPCs usam **o mesmo formato de dados** (`src/data/pessoas.js`): aparência, equipamento e, para quem luta, vocação e atributos de base. Um só código monta o modelo de todos (`src/render/pessoas.js`).
@@ -365,7 +381,7 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 
 **Lado de dentro** `[JÁ EXISTE]`: toda casa, sobrado, torre, farol e moinho tem interior. Andar contra a porta entra; andar para baixo no tapete claro sai.
 
-- São 76 construções com interior mobiliado, sem inimigos, por enquanto só de cenário.
+- São 76 construções com interior mobiliado, sem inimigos. Três delas são sedes de guilda, com o mestre dentro (seção 7); as outras são só de cenário.
 - O interior é uma grade à parte, longe da ilha: andar, lutar e salvar funcionam igual lá dentro.
 - As paredes do lado sul são baixas, e a câmera é a mesma da ilha. O minimapa mostra o recinto inteiro.
 - Plantas em letras em `src/data/interiores.js`.
