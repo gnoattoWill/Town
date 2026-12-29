@@ -57,9 +57,10 @@ export const PECAS = [
 
 // Movimentos, em ms desde o começo.
 // O braço está esticado de esticadoMs a seguraMs, quando o golpe acerta.
+// O contra-ataque usa os mesmos tempos do soco.
 export const SOCO = { preparoMs: 120, esticadoMs: 220, seguraMs: 400, fimMs: 780 };
-export const ESQUIVA = { entraMs: 70, seguraMs: 210, fimMs: 420 };
-// O parry começa no toque e segura até passar o fim da janela
+// A esquiva e o parry começam no gesto e seguram até passar o fim da janela
+export const ESQUIVA = { entraMs: 110, seguraMs: 340, fimMs: 620, saltoAlto: 0.28 };
 export const PARRY = { entraMs: 60, seguraMs: 320, fimMs: 560 };
 export const DANO = { entraMs: 60, seguraMs: 160, fimMs: 520 };
 export const QUEDA = { entraMs: 60, caiMs: 620 }; // e fica no chão

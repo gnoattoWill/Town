@@ -118,6 +118,63 @@ canvas {
   transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
+#inventario {
+  --colunas: 6;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: #1e293b;
+  touch-action: none;
+  /* recolhida: só a alça aparece */
+  transform: translateY(calc(100% - 44px - env(safe-area-inset-bottom)));
+  transition: transform 0.2s ease-out;
+}
+#inventario.aberta { transform: none; }
+#inventario.puxando { transition: none; }
+#battle-hud.active ~ #inventario { display: none; }
+#inventario-alca {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 8px 0 0;
+  border: none;
+  border-top: 2px solid #64748b;
+  background: #334155;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  touch-action: none;
+}
+#inventario-alca::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 44px;
+  height: 4px;
+  margin-left: -22px;
+  background: #94a3b8;
+}
+#inventario-grade {
+  display: grid;
+  grid-template-columns: repeat(var(--colunas), 1fr);
+  gap: 4px;
+  padding: 8px;
+}
+.espaco {
+  aspect-ratio: 1;
+  background: #0f172a;
+  border: 2px solid #475569;
+}
+@media (orientation: landscape) {
+  #inventario { --colunas: 12; }
+}
+
 #battle-actions {
   position: fixed;
   right: 0;

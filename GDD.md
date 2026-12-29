@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.9 (parry, dano e queda animados, slimes novos) |
+| Versão | 0.10 (barra de inventário, contra-ataque animado) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -221,6 +221,7 @@ Para a 1.0, haverá um **único** mapa grande, com a cidade e as três áreas de
 
 - Orientação: em pé, jogável com uma mão `[PROPOSTA]`. O protótipo já foi desenhado assim; deitado também funciona.
 - Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom. O jogo começa com a câmera a menos da metade da distância máxima. `[JÁ EXISTE]`
+- Inventário: barra retrátil embaixo, na largura toda da tela, com grade de 24 espaços. Abre com um toque ou puxando para cima. Some na batalha. `[JÁ EXISTE]` Ainda não há itens. `[DECIDIR]` quais serão.
 - Batalha: as opções (Atacar, Feroz, Defender, Fugir) ficam em um carrossel na direita da tela. Deslizar gira, tocar na do meio usa, e tocar em outra traz para o meio. Cada batalha começa em Atacar. `[JÁ EXISTE]`
 - O jogo não usa emojis, e as cores têm nomes simples (verde, azul, vermelho).
 - Gestos de defesa não devem começar nas bordas usadas pelo Android.
@@ -250,7 +251,7 @@ O som pode sair atrasado no Android, principalmente com fone Bluetooth. O jogo p
 - Estilo: low poly de blocos, cores vivas e chão quadriculado. `[JÁ EXISTE]`
 - Modelos feitos em código, com meta de até 256 triângulos por personagem. Dispensa programa 3D e computador, o que resolve a maior dificuldade do projeto.
 - `.glb` só se um chefe pedir algo que o código não consiga fazer bem.
-- Animações do Herói: parado, correr, guarda, soco, esquiva, parry, levar dano e cair. `[JÁ EXISTE]`
+- Animações do Herói: parado, correr, guarda, soco, contra-ataque (gancho), esquiva (salto para o lado), parry, levar dano e cair. A esquiva e o parry começam no momento do gesto. `[JÁ EXISTE]`
 - Os slimes seguem o estilo do Herói: poucos triângulos e rosto pintado na textura. `[JÁ EXISTE]`
 - Falta: todo o som.
 - Animações mínimas por inimigo: parado, cada ataque, dano, postura quebrada, morte.
@@ -269,6 +270,7 @@ src/
   core/        relógio do jogo, poses do Herói e contas sem tela
   data/        inimigos, grupo, sala e medidas do Herói
   render/      modelos e curvatura do mundo
+  ui/          inventário
   world/       terreno
 vendor/        Three.js r128 guardado no projeto
 tests/

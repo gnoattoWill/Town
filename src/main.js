@@ -1,7 +1,7 @@
 import { JANELA, avaliarDefesa, calcularToque, toleranciaFinal } from './combat/defesa.js';
 import { danoRecebido, ganharXp } from './combat/regras.js';
 import { lugarNoCarrossel, opcaoNoMeio } from './core/carrossel.js';
-import { comPernasDe, correndo, dano, esquiva, guarda, misturar, parado, parry, queda, soco } from './core/poses.js';
+import { comPernasDe, contra, correndo, dano, esquiva, guarda, misturar, parado, parry, queda, soco } from './core/poses.js';
 import { criarRelogio } from './core/relogio.js';
 import { DANO, ESQUIVA, PARRY, QUEDA, SOCO } from './data/heroi.js';
 import { SLIMES } from './data/inimigos.js';
@@ -11,6 +11,7 @@ import { BLOCO, LADO, MEIA_SALA, acharNaPlanta, podeAndar } from './world/terren
 import { rollingLogUniforms, applyRollingLogShader } from './render/rollingLog.js';
 import { criarHeroi, posar } from './render/heroi.js';
 import { buildSlimeMesh, descartar } from './render/modelos.js';
+import { criarInventario } from './ui/inventario.js';
 
 const THREE = globalThis.THREE;
 
@@ -227,9 +228,9 @@ window.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => el.remove(), 920);
     }
 
-    // Soco do Herói. O braço se move em moverHeroi(); aqui fica o momento em que acerta.
-    async function animarSoco(heroi, aoAcertar) {
-      heroi.userData.soco = relogio.agora();
+    // Golpe do Herói: 'soco' ou 'contra'. O corpo se move em moverHeroi(); aqui fica o momento em que acerta.
+    async function animarGolpe(heroi, golpe, aoAcertar) {
+      heroi.userData[golpe] = relogio.agora();
       let acertou = false;
       await animar(520, (t) => {
         if (!acertou && t >= 0.45) {
@@ -245,6 +246,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const desde = (inicio) => (inicio === null ? -1 : relogio.agora() - inicio);
       const em = heroi.userData;
       let pose = comPernasDe(soco(desde(em.soco), base, SOCO), base, correndoQuanto);
+      pose = contra(desde(em.contra), pose, SOCO);
       pose = parry(desde(em.parry), pose, PARRY);
       pose = esquiva(desde(em.esquiva), pose, ESQUIVA);
       pose = dano(desde(em.dano), pose, DANO);
@@ -258,6 +260,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const CAMERA_EM_PE = { pos: new THREE.Vector3(-15, 6.6, 202.2), lookAt: new THREE.Vector3(-0.6, 0.2, 200) };
     const CAMERA_DEITADO = { pos: new THREE.Vector3(-9.5, 3.6, 201.2), lookAt: new THREE.Vector3(1.5, 0.8, 200) };
     const cameraBatalha = () => (camera.aspect < 1 ? CAMERA_EM_PE : CAMERA_DEITADO);
+
+    const inventario = criarInventario();
 
     const battleSystem = {
       phase: 'IDLE', // IDLE | PLAYER_TURN | ANIMATING | ENEMY_TURN
@@ -288,7 +292,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (!g || g.tentativa || toqueMs < g.inicio) return;
         const toque = calcularToque(g.impacto, toqueMs, state.calibracaoMs);
         g.tentativa = { toque, resultado: avaliarDefesa(acao, toque, janela) };
-        if (acao === 'parry') g.alvo.mesh.userData.parry = relogio.agora();
+        g.alvo.mesh.userData[acao] = relogio.agora(); // 'parry' ou 'esquiva'
       },
 
       // Fecha o golpe e devolve a tentativa, ou null se o jogador não reagiu.
@@ -366,6 +370,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (state.mode === 'BATTLE' || state.isTransitioningToBattle) return;
         state.isTransitioningToBattle = true;
         state.moveInput.set(0, 0);
+        inventario.fechar();
         triggerHitStop(130);
 
         battleFlash.classList.add('active');
@@ -437,7 +442,7 @@ window.addEventListener('DOMContentLoaded', () => {
           m.defending = false;
           m.mesh.position.copy(m.homePos);
           m.mesh.visible = m.hp > 0;
-          Object.assign(m.mesh.userData, { soco: null, esquiva: null, parry: null, dano: null, queda: null });
+          Object.assign(m.mesh.userData, { soco: null, contra: null, esquiva: null, parry: null, dano: null, queda: null });
         });
 
         this.selectedTargetIdx = 0;
@@ -559,7 +564,7 @@ window.addEventListener('DOMContentLoaded', () => {
           alvo: target.homePos,
           doJogador: true,
           aoAvancar: () => {
-            animarSoco(member.mesh);
+            animarGolpe(member.mesh, 'soco');
           },
           aoImpacto: () => {
             target.hp = Math.max(0, target.hp - dmg);
@@ -630,11 +635,8 @@ window.addEventListener('DOMContentLoaded', () => {
                 battleLog.textContent = perfeita
                   ? 'Esquiva perfeita! Nesse tempo, o parry também acerta.'
                   : `${victim.name} esquivou!`;
-                const lado = victim.homePos.z >= 0 ? 0.55 : -0.55;
-                victim.mesh.userData.esquiva = relogio.agora();
-                animar(280, (p) => {
-                  victim.mesh.position.z = victim.homePos.z + (p < 1 ? lado : 0);
-                });
+                // Gesto de última hora: já aparece fora do caminho do slime
+                if (relogio.agora() - victim.mesh.userData.esquiva < ESQUIVA.entraMs) victim.mesh.userData.esquiva = jaNaPose(ESQUIVA);
               } else {
                 victim.hp = Math.max(0, victim.hp - dmg);
                 victim.mesh.userData[victim.hp > 0 ? 'dano' : 'queda'] = jaNaPose(victim.hp > 0 ? DANO : QUEDA);
@@ -657,7 +659,8 @@ window.addEventListener('DOMContentLoaded', () => {
               alvo: en.homePos,
               doJogador: true,
               aoAvancar: () => {
-                animarSoco(victim.mesh);
+                victim.mesh.userData.parry = null; // o bloqueio vira o gancho
+                animarGolpe(victim.mesh, 'contra');
               },
               aoImpacto: () => {
                 en.hp = Math.max(0, en.hp - counterDmg);
@@ -819,7 +822,7 @@ window.addEventListener('DOMContentLoaded', () => {
         return;
       state.isOverworldAttacking = true;
 
-      animarSoco(player, () => {
+      animarGolpe(player, 'soco', () => {
         const forward = new THREE.Vector3(Math.sin(state.playerAngle), 0, Math.cos(state.playerAngle));
         for (const en of enemies) {
           if (relogio.agora() < en.cooldownUntil) continue;

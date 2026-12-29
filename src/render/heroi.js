@@ -114,18 +114,19 @@ export function criarHeroi() {
   // Os gestos guardam o horário em que começaram, ou null
   heroi.userData = {
     juntas, alturas: new Map(corpo.children.map((m) => [m, m.position.y])),
-    soco: null, esquiva: null, parry: null, dano: null, queda: null
+    soco: null, contra: null, esquiva: null, parry: null, dano: null, queda: null
   };
   return heroi;
 }
 
 const MEIA_ESPESSURA = 0.17; // do corpo deitado, para ele não entrar no chão
 
-export function posar(heroi, pose) {
+export function posar(heroi, { desloca = [0, 0, 0], ...pose }) {
   const { juntas, alturas } = heroi.userData;
   juntas.corpo.rotation.set(0, 0, 0);
   for (const [nome, angulos] of Object.entries(pose)) juntas[nome].rotation.set(...angulos);
-  juntas.corpo.position.y = Math.abs(Math.sin(juntas.corpo.rotation.x)) * MEIA_ESPESSURA;
+  juntas.corpo.position.set(...desloca);
+  juntas.corpo.position.y += Math.abs(Math.sin(juntas.corpo.rotation.x)) * MEIA_ESPESSURA;
   const desce = descidaDoQuadril(pose);
   for (const [malha, y] of alturas) malha.position.y = y - desce;
 }

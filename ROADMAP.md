@@ -51,6 +51,7 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Retirar os cristais e o marcador amarelo dos slimes
 - [x] Opções de batalha em carrossel, nomes de cor simples e jogo sem emojis
 - [x] Herói novo de 256 triângulos com textura, sem espada: parado, correr, guarda, soco e esquiva
+- [x] Animação de contra-ataque e esquiva nova; inventário em grade na barra retrátil
 - [ ] Som do parry, do golpe e do aviso
 - [ ] Faísca no ponto de contato
 - [ ] Golpe atrasado do Slime Azul e golpe duplo do Slime Vermelho
