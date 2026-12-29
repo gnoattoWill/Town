@@ -3,7 +3,8 @@ import { danoRecebido, ganharXp } from './combat/regras.js';
 import { criarRelogio } from './core/relogio.js';
 import { SLIMES } from './data/inimigos.js';
 import { PARTY_INICIAL } from './data/party.js';
-import { BLOCO, LADO, MEIA_SALA, acharNaPlanta, centro, createBiomeColor, getTerrainInfoAt } from './world/terreno.js';
+import { SALA } from './data/sala.js';
+import { BLOCO, LADO, MEIA_SALA, acharNaPlanta, podeAndar } from './world/terreno.js';
 import { rollingLogUniforms, applyRollingLogShader } from './render/rollingLog.js';
 import { buildHeroMesh, buildSlimeMesh, descartar } from './render/modelos.js';
 
@@ -30,7 +31,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const relogio = criarRelogio();
     const janela = JANELA;
-    const CAMERA_MS = 380;
+    const ESPERA_MS = 380; // do começo da investida até o atacante se mexer
 
     const [inicio] = acharNaPlanta('@');
     const state = {
@@ -97,60 +98,31 @@ window.addEventListener('DOMContentLoaded', () => {
     // 3. SHADER ROLLING LOG (Eixo Z puro, ancorado em uPlayerPos.z)
     // ============================================================
     // ============================================================
-    // 4. DEBUG ROOM: chão em blocos, paredes, plantas e montanha
+    // 4. DEBUG ROOM: chão quadriculado e paredes
     // ============================================================
-    // Textura do chão, também usada no minimapa
-    const mapCanvas = document.createElement('canvas');
-    const CELL_PX = 8;
-    mapCanvas.width = LADO * CELL_PX;
-    mapCanvas.height = LADO * CELL_PX;
-    const mapCtx = mapCanvas.getContext('2d');
-
-    for (let gy = 0; gy < LADO; gy++) {
-      for (let gx = 0; gx < LADO; gx++) {
-        const info = getTerrainInfoAt(...centro(gx, gy));
-        const [r, g, b] = createBiomeColor(info, gx, gy);
-
-        mapCtx.fillStyle = `rgb(${Math.max(0, Math.min(255, Math.round(r)))}, ${Math.max(0, Math.min(255, Math.round(g)))}, ${Math.max(0, Math.min(255, Math.round(b)))})`;
-        mapCtx.fillRect(gx * CELL_PX, gy * CELL_PX, CELL_PX, CELL_PX);
-
-        // Ruído sutil pixel-art 2x2 dentro de cada bloco
-        for (let sy = 0; sy < 2; sy++) {
-          for (let sx = 0; sx < 2; sx++) {
-            const n = Math.sin((gx * 3 + sx) * 12.9898 + (gy * 3 + sy) * 78.233) * 43758.5453;
-            const frac = n - Math.floor(n);
-            if (frac > 0.65) {
-              mapCtx.fillStyle = 'rgba(255,255,255,0.08)';
-              mapCtx.fillRect(
-                gx * CELL_PX + sx * (CELL_PX / 2),
-                gy * CELL_PX + sy * (CELL_PX / 2),
-                CELL_PX / 2,
-                CELL_PX / 2
-              );
-            } else if (frac < 0.25) {
-              mapCtx.fillStyle = 'rgba(0,0,0,0.08)';
-              mapCtx.fillRect(
-                gx * CELL_PX + sx * (CELL_PX / 2),
-                gy * CELL_PX + sy * (CELL_PX / 2),
-                CELL_PX / 2,
-                CELL_PX / 2
-              );
-            }
-          }
+    // Xadrez com um pixel por bloco
+    function criarXadrez(lado) {
+      const c = document.createElement('canvas');
+      c.width = lado;
+      c.height = lado;
+      const ctx = c.getContext('2d');
+      for (let j = 0; j < lado; j++) {
+        for (let i = 0; i < lado; i++) {
+          ctx.fillStyle = SALA.cores[(i + j) % 2];
+          ctx.fillRect(i, j, 1, 1);
         }
-
-        // Borda escura sutil para destacar o quadriculado
-        mapCtx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
-        mapCtx.lineWidth = 1;
-        mapCtx.strokeRect(gx * CELL_PX + 0.5, gy * CELL_PX + 0.5, CELL_PX - 1, CELL_PX - 1);
       }
+      return c;
     }
-
-    const groundTex = new THREE.CanvasTexture(mapCanvas);
-    groundTex.magFilter = THREE.NearestFilter;
-    groundTex.minFilter = THREE.NearestFilter;
-    groundTex.generateMipmaps = false;
-    groundTex.needsUpdate = true;
+    function texturaDeXadrez(canvas) {
+      const textura = new THREE.CanvasTexture(canvas);
+      textura.magFilter = THREE.NearestFilter;
+      textura.minFilter = THREE.NearestFilter;
+      textura.generateMipmaps = false;
+      return textura;
+    }
+    const mapCanvas = criarXadrez(LADO); // também usado no minimapa
+    const groundTex = texturaDeXadrez(mapCanvas);
 
     const groundGeo = new THREE.PlaneGeometry(LADO * BLOCO, LADO * BLOCO, LADO, LADO);
     groundGeo.rotateX(-Math.PI / 2);
@@ -169,35 +141,6 @@ window.addEventListener('DOMContentLoaded', () => {
       const emPe = new THREE.Mesh(new THREE.BoxGeometry(PAREDE.largura, PAREDE.altura, LADO * BLOCO, 1, 1, LADO), wallMat);
       emPe.position.set(lado * afastada, PAREDE.altura / 2, 0);
       overworldGroup.add(deitada, emPe);
-    }
-
-    const mountainMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x64748b }));
-    const snowCapMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0xf1f5f9 }));
-    const trunkMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x78350f }));
-    const leafMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x22c55e }));
-    const pineMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x15803d }));
-    const cactusMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x4d7c0f }));
-    function porPeca(geo, material, x, y, z) {
-      const mesh = new THREE.Mesh(geo, material);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = true;
-      overworldGroup.add(mesh);
-    }
-
-    for (const { x, z } of acharNaPlanta('^')) {
-      porPeca(new THREE.ConeGeometry(1.25, 3.2, 5), mountainMat, x, 1.6, z);
-      porPeca(new THREE.ConeGeometry(0.55, 1.12, 5), snowCapMat, x, 2.7, z);
-    }
-    for (const { x, z } of acharNaPlanta('a')) {
-      const { biome } = getTerrainInfoAt(x, z);
-      if (biome === 'deserto') {
-        porPeca(new THREE.CylinderGeometry(0.28, 0.32, 1.8, 6), cactusMat, x, 0.9, z);
-        continue;
-      }
-      const copa = biome === 'floresta' ? pineMat : leafMat;
-      porPeca(new THREE.CylinderGeometry(0.22, 0.3, 1.1, 6), trunkMat, x, 0.55, z);
-      porPeca(new THREE.ConeGeometry(1.25, 1.9, 6), copa, x, 1.95, z);
-      porPeca(new THREE.ConeGeometry(0.95, 1.5, 6), copa, x, 2.95, z);
     }
 
     // ============================================================
@@ -236,21 +179,11 @@ window.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     // 8. SALA DE BATALHA (z = 200)
     // ============================================================
-    function makeBattleBiomeTexture(biome) {
-      const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 256;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = biome === 'deserto' ? '#ecc978' : biome === 'floresta' ? '#257039' : '#5cb852';
-      ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = 'rgba(255,255,255,0.08)';
-      for (let i = 0; i < 40; i++) {
-        ctx.fillRect((i * 53) % 256, (i * 37) % 256, 18, 6);
-      }
-      return new THREE.CanvasTexture(c);
-    }
-
-    const battleGroundMat = new THREE.MeshLambertMaterial({ map: makeBattleBiomeTexture('campo') });
+    const battleGroundTex = texturaDeXadrez(criarXadrez(2));
+    battleGroundTex.wrapS = THREE.RepeatWrapping;
+    battleGroundTex.wrapT = THREE.RepeatWrapping;
+    battleGroundTex.repeat.set(42 / (BLOCO * 2), 32 / (BLOCO * 2));
+    const battleGroundMat = new THREE.MeshLambertMaterial({ map: battleGroundTex });
     const battleGround = new THREE.Mesh(new THREE.PlaneGeometry(42, 32), battleGroundMat);
     battleGround.rotation.x = -Math.PI / 2;
     battleGround.receiveShadow = true;
@@ -306,6 +239,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function triggerHitStop(ms = 130) {
       relogio.congelar(ms, performance.now());
+      if (state.mode === 'BATTLE') return; // na luta a câmera não treme
       container.classList.remove('shake-screen');
       void container.offsetWidth;
       container.classList.add('shake-screen');
@@ -357,7 +291,6 @@ window.addEventListener('DOMContentLoaded', () => {
       activeEnemies: [],
       activePartyIdx: 0,
       selectedTargetIdx: 0,
-      cameraOverride: null,
       golpe: null, // golpe em andamento: { impacto, inicio, tentativa, dedo }
 
       openReactionWindow(inicio, impacto) {
@@ -488,11 +421,6 @@ window.addEventListener('DOMContentLoaded', () => {
         document.getElementById('controls-panel').classList.remove('open');
         battleHud.classList.add('active');
 
-        const biome = getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome;
-        if (battleGroundMat.map) battleGroundMat.map.dispose();
-        battleGroundMat.map = makeBattleBiomeTexture(biome);
-        battleGroundMat.needsUpdate = true;
-
         for (const old of this.activeEnemies) {
           battleRoom.remove(old.mesh);
           descartar(old.mesh);
@@ -543,7 +471,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
         this.selectedTargetIdx = 0;
         this.activePartyIdx = party.findIndex((m) => m.hp > 0);
-        this.cameraOverride = null;
 
         if (initiator === 'ENEMY') {
           battleLog.textContent = 'Emboscada! Os Slimes atacam primeiro!';
@@ -572,7 +499,6 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         this.phase = 'PLAYER_TURN';
         party[this.activePartyIdx].defending = false;
-        this.cameraOverride = null;
         this.renderPartyPanel();
         this.renderTargetPills();
         this.setUiVisible(true);
@@ -583,22 +509,12 @@ window.addEventListener('DOMContentLoaded', () => {
       // para o impacto acontecer exatamente quando a defesa espera.
       async investir({ mesh, casa, alvo, doJogador, preparoMs = 0, avancoMs = 260, aoAvancar, aoImpacto }) {
         const inicio = relogio.agora();
-        const inicioAvanco = inicio + CAMERA_MS + preparoMs;
+        const inicioAvanco = inicio + ESPERA_MS + preparoMs;
         const impacto = inicioAvanco + avancoMs;
         if (!doJogador) this.openReactionWindow(inicio, impacto);
 
-        // Fase 1: frente do atacante
-        this.cameraOverride = {
-          pos: new THREE.Vector3(doJogador ? -1.2 : 1.2, doJogador ? 2.1 : 2.0, 202.2 + casa.z * 0.5),
-          lookAt: new THREE.Vector3(casa.x, 1.0, 200 + casa.z)
-        };
-        await relogio.esperarAte(inicio + CAMERA_MS);
+        await relogio.esperarAte(inicio + ESPERA_MS);
 
-        // Fase 2: sempre atrás do grupo no ataque inimigo, para o golpe vir de frente
-        this.cameraOverride = {
-          pos: cameraBatalha().pos,
-          lookAt: cameraBatalha().lookAt
-        };
         if (preparoMs > 0) {
           // Aviso visual: o inimigo se encolhe e recua antes de saltar
           await animar(
@@ -608,7 +524,7 @@ window.addEventListener('DOMContentLoaded', () => {
               mesh.scale.set(1 + 0.22 * f, 1 - 0.35 * f, 1 + 0.22 * f);
               mesh.position.x = casa.x + (doJogador ? -0.5 : 0.5) * f;
             },
-            inicio + CAMERA_MS
+            inicio + ESPERA_MS
           );
           mesh.scale.set(1, 1, 1);
         }
@@ -623,7 +539,6 @@ window.addEventListener('DOMContentLoaded', () => {
         triggerHitStop(130);
         await relogio.esperar(260);
         await animar(480, (p) => mesh.position.lerpVectors(chegada, casa, p));
-        this.cameraOverride = null;
       },
 
       async performPartyAction(slot) {
@@ -820,7 +735,6 @@ window.addEventListener('DOMContentLoaded', () => {
           if (e.hpEl) e.hpEl.remove();
         }
         this.activeEnemies = [];
-        this.cameraOverride = null;
         this.phase = 'IDLE';
 
         battleRoom.visible = false;
@@ -1117,11 +1031,6 @@ window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('crystal-count').textContent = String(state.crystals);
       document.getElementById('hud-level').textContent = `NV ${hero.level}`;
       document.getElementById('hud-hp').textContent = `HP ${hero.hp}/${hero.maxHp}`;
-      const info = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
-      const biomeEl = document.getElementById('hud-biome');
-      if (info.biome === 'deserto') biomeEl.textContent = '🏜️ Deserto';
-      else if (info.biome === 'floresta') biomeEl.textContent = '🌲 Floresta';
-      else biomeEl.textContent = '🌿 Campo';
     }
 
     // ============================================================
@@ -1151,26 +1060,23 @@ window.addEventListener('DOMContentLoaded', () => {
           if (state.keys.s) my += 1;
 
           const inputLen = Math.hypot(mx, my);
-          const curInfo = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
-          const speedMult = curInfo.type === 'river' ? 0.85 : 1.0;
 
           if (inputLen > 0.08 && !state.isTransitioningToBattle && !state.worldMapOpen) {
             const nx = mx / Math.max(1, inputLen);
             const nz = my / Math.max(1, inputLen);
-            const stepDist = state.moveSpeed * speedMult * dt;
+            const stepDist = state.moveSpeed * dt;
 
             const nextX = state.playerPos.x + nx * stepDist;
             const nextZ = state.playerPos.z + nz * stepDist;
 
-            if (getTerrainInfoAt(nextX, state.playerPos.z).walkable) state.playerPos.x = nextX;
-            if (getTerrainInfoAt(state.playerPos.x, nextZ).walkable) state.playerPos.z = nextZ;
+            if (podeAndar(nextX, state.playerPos.z)) state.playerPos.x = nextX;
+            if (podeAndar(state.playerPos.x, nextZ)) state.playerPos.z = nextZ;
 
             state.playerAngle = Math.atan2(nx, nz);
           }
           player.rotation.y = state.playerAngle;
 
-          const wadeOffset = curInfo.type === 'river' ? -0.14 : 0;
-          player.position.set(state.playerPos.x, wadeOffset, state.playerPos.z);
+          player.position.set(state.playerPos.x, 0, state.playerPos.z);
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
 
@@ -1222,7 +1128,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 const nz = dz / dist;
                 const tx = en.baseX + nx * 2.35 * dt;
                 const tz = en.baseZ + nz * 2.35 * dt;
-                if (getTerrainInfoAt(tx, tz).walkable) {
+                if (podeAndar(tx, tz)) {
                   en.baseX = tx;
                   en.baseZ = tz;
                 }
@@ -1239,13 +1145,9 @@ window.addEventListener('DOMContentLoaded', () => {
           updateExploreHud();
           renderMaps();
         } else {
-          if (battleSystem.cameraOverride) {
-            camera.position.lerp(battleSystem.cameraOverride.pos, 1 - Math.exp(-19.7 * dt));
-            camera.lookAt(battleSystem.cameraOverride.lookAt);
-          } else {
-            camera.position.lerp(cameraBatalha().pos, 1 - Math.exp(-10.5 * dt));
-            camera.lookAt(cameraBatalha().lookAt);
-          }
+          // Parada durante a luta toda
+          camera.position.copy(cameraBatalha().pos);
+          camera.lookAt(cameraBatalha().lookAt);
 
           for (const en of battleSystem.activeEnemies) {
             if (en.hp <= 0) {

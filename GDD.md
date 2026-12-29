@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.3 (debug room, só o Herói) |
+| Versão | 0.4 (chão quadriculado, câmera parada na batalha) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -109,14 +109,13 @@ Todo golpe tem três fases: **preparação** (pose clara), **ameaça** (brilho e
 - Variações permitidas: golpe atrasado, finta, ritmo quebrado, sequência que acelera.
 - Uma finta só aparece depois que o jogador já viu a versão simples do golpe.
 - Nenhum golpe normal mata um personagem com vida cheia.
-- A câmera não corta entre a ameaça e o impacto.
+- A câmera fica parada atrás do Herói durante a luta toda. `[JÁ EXISTE]`
 
 ### 4.5 Sensação do parry
 
 | Elemento | Valor inicial |
 |---|---|
 | Pausa no impacto (hit stop) | 80 ms |
-| Tremor de câmera | leve, 150 ms |
 | Faísca e clarão no ponto de contato | sim |
 | Som metálico próprio, com pequena variação | sim |
 | Vibração | 20 ms |
@@ -214,7 +213,7 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 
 **Tamanho da versão 1.0** `[PROPOSTA]`: 1 cidade, 3 áreas, 3 personagens, 10 a 12 inimigos, 3 chefes, 3 a 5 horas.
 
-**Exploração** `[JÁ EXISTE]`: por enquanto, só uma **debug room** de 15 × 15 blocos, cercada por paredes, com a curvatura no horizonte ("rolling log"), que é uma boa marca visual do jogo. Tem um slime de cada tipo, os pisos de deserto, campo e floresta (cada um muda o chão da batalha), rio, mar, montanha, plantas e cristais, além de minimapa. A planta fica em `src/data/sala.js`.
+**Exploração** `[JÁ EXISTE]`: por enquanto, só uma **debug room** de 15 × 15 blocos, cercada por paredes, com a curvatura no horizonte ("rolling log"), que é uma boa marca visual do jogo. Tem um slime de cada tipo, 3 cristais e minimapa. O chão é um xadrez cinza, igual na batalha; não há biomas. A planta fica em `src/data/sala.js`.
 
 Para a 1.0, haverá um **único** mapa grande, com a cidade e as três áreas dentro dele, uma por bioma `[PROPOSTA]`.
 

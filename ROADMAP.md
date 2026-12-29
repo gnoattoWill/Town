@@ -46,6 +46,7 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Slime se encolhe antes de saltar
 - [x] Câmera de batalha que mostra o grupo inteiro com o celular em pé
 - [x] Debug room no lugar do mapa, só o Herói no grupo e interface sem cantos arredondados
+- [x] Chão quadriculado sem biomas e câmera parada na batalha
 - [ ] Som do parry, do golpe e do aviso
 - [ ] Faísca no ponto de contato
 - [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi
