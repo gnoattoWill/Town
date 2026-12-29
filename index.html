@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Town</title>
-  <meta name="claude:search" content="Town: protótipo de JRPG 3D low-poly para celular. O jogador explora um mundo curvo com um herói e uma maga, encontra criaturas de cinco biomas e entra em batalhas por turnos com parry e esquiva por gestos." />
+  <meta name="claude:search" content="Town: protótipo de JRPG 3D low-poly para celular. O jogador explora um mundo curvo com um herói e uma maga, encontra criaturas de cinco biomas e entra em batalhas por turnos com parry e esquiva por gestos. O progresso é salvo no aparelho, em três espaços." />
   <link rel="stylesheet" href="src/utilitarios.css" />
   <link rel="stylesheet" href="src/estilo.css" />
 </head>
-<body>
+<body class="no-titulo">
   <div id="error-banner"></div>
   <div id="canvas-container"></div>
   <div id="joystick-zone"></div>
@@ -48,7 +48,9 @@
         <button id="btn-debug" class="bg-slate-700 text-white font-bold py-2"></button>
         <button id="btn-resolucao" class="bg-slate-700 text-white font-bold py-2"></button>
         <button id="btn-sala-testes" class="bg-amber-500 text-white font-bold py-2">🧪 Sala de testes</button>
+        <button id="btn-tela-inicial" class="bg-slate-700 text-white font-bold py-2">🏠 Tela inicial</button>
         <button id="btn-export-obj" class="bg-emerald-600 text-white font-bold py-2">Exportar .OBJ</button>
+        <p id="salvo"></p>
       </div>
     </div>
   </div>
@@ -128,9 +130,21 @@
     </div>
   </div>
 
-  <!-- Flash e transição clássica JRPG -->
+  <!-- Tela inicial: o mundo aparece atrás -->
+  <div id="titulo">
+    <canvas id="logo" role="img" aria-label="Town"></canvas>
+    <div>
+      <div id="espacos"></div>
+      <p id="aviso-salvar"></p>
+      <p id="versao-titulo"></p>
+    </div>
+  </div>
+
+  <!-- Efeitos de batalha -->
   <div id="battle-flash"></div>
-  <div id="battle-transition"></div>
+  <div id="faixa"><canvas></canvas><p></p></div>
+  <div id="subida"><canvas></canvas><div></div></div>
+  <canvas id="cortina"></canvas>
   <div id="damage-layer"></div>
 
   <div id="pausa"><div id="pausa-texto"></div></div>

@@ -373,31 +373,117 @@ input[type='range']::-moz-range-thumb {
   opacity: 0.58;
 }
 
-#battle-transition {
+#cortina {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 58;
+  display: none;
+  image-rendering: pixelated;
+}
+
+/* Títulos de blocos */
+#faixa canvas, #subida canvas, #logo { image-rendering: pixelated; }
+#faixa {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 20%;
+  z-index: 47;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   pointer-events: none;
-  z-index: 49;
-  opacity: 0;
-  background:
-    radial-gradient(circle at center, rgba(255, 255, 255, 0) 0%, rgba(15, 23, 42, 0.96) 52%, #020617 100%),
-    repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.14) 0deg 15deg, rgba(15, 23, 42, 0.25) 15deg 30deg);
-  transform: scale(1.85) rotate(0deg);
-  transition: opacity 0.14s ease;
 }
-
-#battle-transition.active {
-  opacity: 1;
-  animation: jrpgEncounterWipe 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+#faixa canvas { width: min(80vw, 440px); height: auto; }
+#faixa p {
+  margin: 0;
+  padding: 5px 14px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
 }
+#faixa p:empty { display: none; }
 
-@keyframes jrpgEncounterWipe {
-  0% { opacity: 0; transform: scale(2.4) rotate(0deg); }
-  14% { opacity: 1; transform: scale(1.6) rotate(24deg); }
-  32% { opacity: 0.35; transform: scale(1.25) rotate(58deg); }
-  52% { opacity: 1; transform: scale(0.92) rotate(110deg); }
-  78% { opacity: 1; transform: scale(0.55) rotate(165deg); }
-  100% { opacity: 1; transform: scale(0.2) rotate(210deg); }
+#subida {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 18px;
+  padding: 16vh 14px 14px;
+  background: linear-gradient(rgba(15, 23, 42, 0.75), rgba(15, 23, 42, 0) 85%);
+}
+#subida canvas { width: min(92vw, 560px); height: auto; }
+#subida div { display: flex; gap: 12px; }
+#subida section {
+  display: grid;
+  gap: 3px;
+  min-width: 132px;
+  padding: 12px;
+  background: #0f172a;
+  border: 3px solid #facc15;
+  color: #ffffff;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+#subida strong { font-size: 26px; color: #facc15; }
+#subida span { color: #a7f3d0; }
+
+/* Tela inicial */
+#titulo { display: none; }
+.no-titulo #titulo {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(11vh + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(15, 23, 42, 0.45), rgba(15, 23, 42, 0) 35%, rgba(15, 23, 42, 0) 55%, rgba(15, 23, 42, 0.6));
+}
+.no-titulo #minimap-wrapper, .no-titulo #barra-config { display: none !important; }
+#logo { width: min(78vw, 420px); height: auto; }
+#titulo > div { width: 100%; max-width: 420px; }
+#espacos { display: grid; gap: 8px; }
+.espaco { display: flex; gap: 8px; align-items: stretch; }
+.espaco p { flex: 1; margin: 0; padding: 0 12px; display: flex; align-items: center; background: #0f172a; color: #ffffff; font-size: 14px; font-weight: 700; }
+.espaco button {
+  min-width: 54px;
+  min-height: 54px;
+  border: none;
+  padding: 6px 12px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.espaco .jogar { flex: 1; text-align: left; border-left: 8px solid #facc15; }
+.espaco .jogar b, .espaco .jogar small { display: block; }
+.espaco .jogar b { font-size: 17px; }
+.espaco .jogar small { color: #475569; font-size: 12px; }
+.espaco .perigo { background: #b91c1c; color: #ffffff; }
+#aviso-salvar, #versao-titulo { margin: 8px 0 0; text-align: center; color: #ffffff; font-size: 12px; font-weight: 700; }
+#salvo { grid-column: 1 / -1; margin: 0; text-align: center; font-weight: 600; }
+
+@media (orientation: landscape) {
+  .no-titulo #titulo { padding-top: calc(5vh + env(safe-area-inset-top)); }
+  #logo { width: min(36vw, 300px); }
+  #titulo > div { max-width: 860px; }
+  #espacos { grid-template-columns: repeat(3, 1fr); }
+  #faixa { top: 10%; }
+  #faixa canvas { width: min(46vw, 420px); }
+  #subida { padding-top: 7vh; }
+  #subida canvas { width: min(56vw, 460px); }
 }
 
 #damage-layer {

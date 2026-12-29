@@ -108,6 +108,10 @@ export function criarSom({ criarContexto = () => new AudioContext({ latencyHint:
     },
     encontro: () => melodia(['A4', 'C5', 'D#5', 'A5', 'D#5', 'A5'], 0.07, 0.16, 0.12, 'square'),
     vitoria: () => melodia(['G4', 'C5', 'E5', 'G5', 'E5', 'G5'], 0.12, 0.35, 0.28),
+    nivel: () => {
+      melodia(['C5', 'E5', 'G5', 'C6', 'E6', 'G6'], 0.08, 0.5, 0.24, 'triangle');
+      melodia(['C4', 'G4', 'C5'], 0.16, 0.6, 0.16, 'square');
+    },
     derrota: () => melodia(['A4', 'G4', 'E4', 'C4', 'A3'], 0.22, 0.5, 0.3),
     descanso: () => melodia(['C4', 'G4', 'E5', 'D5', 'G5'], 0.16, 0.8, 0.25, 'sine'),
     cristal: () => melodia(['B5', 'E6'], 0.06, 0.25, 0.16)

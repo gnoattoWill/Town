@@ -21,3 +21,16 @@ export function ganharXp(membro, xp) {
   }
   return niveis;
 }
+
+// O que mudou ao subir de nível, para mostrar na tela. antes: cópia do membro de antes do XP.
+export function ganhosDeNivel(antes, membro) {
+  if (membro.level === antes.level) return null;
+  return {
+    nome: membro.name,
+    de: antes.level,
+    para: membro.level,
+    vida: membro.maxHp - antes.maxHp,
+    mp: membro.maxMp - antes.maxMp,
+    atk: membro.atk - antes.atk
+  };
+}

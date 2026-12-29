@@ -59,6 +59,7 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Primeiros inimigos próprios de cada bioma (12 no total) e ilha com o dobro da área
 - [x] Reduzir os triângulos em cena (de 107 mil para até 37 mil; meta: 100 mil)
 - [x] Versão no canto da tela e barra retrátil de configurações
+- [x] Animação de começo e fim de batalha e quadro de subir de nível
 - [x] Movimento mais rápido e fluido, mira no inimigo próximo e golpe de espada rápido
 - [x] Mochila com 3 itens na barra retrátil e mapa em baixa resolução
 - [x] Reduzir os desenhos por quadro com o celular deitado (meta: 100)
@@ -83,7 +84,8 @@ Quinze minutos do jogo como ele será no lançamento.
 - [ ] Pequena parte da cidade, 1 área, 3 inimigos e o Chefe 1
 - [ ] Diferencial de defesa do Herói e da Maga; ordem de turnos por velocidade
 - [ ] Nível, recompensa e 1 equipamento
-- [ ] Salvamento com versão e cópia de segurança
+- [x] Salvamento com versão e cópia de segurança
+- [x] Tela inicial com 3 espaços
 - [ ] Tutorial jogável
 - [ ] Textos em arquivos separados, prontos para tradução
 - [ ] Medir desempenho em um celular fraco

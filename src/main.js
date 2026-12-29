@@ -1,7 +1,7 @@
 import { criarSom } from './audio/som.js';
 import { JANELA, avaliarDefesa, calcularToque, esperarDecisao } from './combat/defesa.js';
 import { descansar, perderBatalha, recompensa, recuperarMpDoAtaque } from './combat/descanso.js';
-import { danoRecebido, ganharXp } from './combat/regras.js';
+import { danoRecebido, ganharXp, ganhosDeNivel } from './combat/regras.js';
 import { criarRelogio } from './core/relogio.js';
 import { DISTANCIA_SEGURA, MP_ATAQUE_BASICO, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from './data/descanso.js';
 import { TOTAL_DE_INIMIGOS, inimigosDoBioma } from './data/inimigos.js';
@@ -37,6 +37,12 @@ import { VERSAO } from './versao.js';
 import { ITENS } from './data/itens.js';
 import { criarMochila, guardarAchados, podeUsar, usarItem } from './combat/mochila.js';
 import { mapaReduzido } from './world/mapa.js';
+import { criarSorteio } from './core/sorteio.js';
+import { ESPACOS, MUNDO, criarArmazem, empacotar } from './core/salvamento.js';
+import { TITULOS } from './data/letras.js';
+import { desenharLetreiro } from './render/letreiro.js';
+import { criarCortina } from './render/cortina.js';
+import { criarBrilho } from './render/brilho.js';
 import { ESPADA, INVESTIDA_DO_GRUPO, MOVIMENTO } from './data/movimento.js';
 import { acelerar, escolherAlvo, girar } from './world/movimento.js';
 import { animarAndar } from './render/animAndar.js';
@@ -74,7 +80,9 @@ window.addEventListener('DOMContentLoaded', () => {
     const CAMERA_MS = 380;
 
     const state = {
-      mode: 'EXPLORE', // EXPLORE | BATTLE
+      mode: 'TITULO', // TITULO | EXPLORE | BATTLE
+      espaco: null, // espaço de salvamento em uso
+      tempo: 0, // segundos de jogo
       playerPos: new THREE.Vector3(0, 0, 0),
       playerAngle: 0,
       vel: { x: 0, z: 0 },
@@ -226,6 +234,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const crystalMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
 
     // Todos os cristais saem em um desenho só; cada um guarda apenas a sua posição
+    const sortearLugar = criarSorteio(MUNDO); // o mesmo mundo em toda partida: o salvamento depende disso
     const TOTAL_DE_CRISTAIS = 80;
     const crystalMesh = semCorteAutomatico(new THREE.InstancedMesh(crystalGeo, crystalMat, TOTAL_DE_CRISTAIS));
     overworldGroup.add(crystalMesh);
@@ -233,8 +242,8 @@ window.addEventListener('DOMContentLoaded', () => {
       let cx = 0;
       let cz = 0;
       for (let tries = 0; tries < 40; tries++) {
-        const tx = (Math.random() - 0.5) * WORLD_SIZE * 0.86;
-        const tz = (Math.random() - 0.5) * WORLD_SIZE * 0.86;
+        const tx = (sortearLugar() - 0.5) * WORLD_SIZE * 0.86;
+        const tz = (sortearLugar() - 0.5) * WORLD_SIZE * 0.86;
         if (Math.hypot(tx, tz) > 7 && acessivel(tx, tz)) {
           cx = tx;
           cz = tz;
@@ -266,8 +275,8 @@ window.addEventListener('DOMContentLoaded', () => {
       let ex = 12;
       let ez = 0;
       for (let tries = 0; tries < 40; tries++) {
-        const tx = (Math.random() - 0.5) * WORLD_SIZE * 0.86;
-        const tz = (Math.random() - 0.5) * WORLD_SIZE * 0.86;
+        const tx = (sortearLugar() - 0.5) * WORLD_SIZE * 0.86;
+        const tz = (sortearLugar() - 0.5) * WORLD_SIZE * 0.86;
         if (Math.hypot(tx, tz) > 10 && longeDasFogueiras(tx, tz) && acessivel(tx, tz)) {
           ex = tx;
           ez = tz;
@@ -364,7 +373,66 @@ window.addEventListener('DOMContentLoaded', () => {
     const battleActions = document.getElementById('battle-actions');
     const battleTargets = document.getElementById('battle-targets');
     const battleFlash = document.getElementById('battle-flash');
-    const battleTransition = document.getElementById('battle-transition');
+
+    // Títulos grandes, cortina e subida de nível: tudo anda com animar(), então para junto com a pausa
+    const cortina = criarCortina(document.getElementById('cortina'));
+    const COR_DA_CORTINA = '#0f172a';
+    const fecharCortina = () => animar(420, (p) => cortina(p, true, COR_DA_CORTINA));
+    const abrirCortina = () => animar(420, (p) => cortina(p, false, COR_DA_CORTINA));
+
+    const CORES_DE_TITULO = {
+      jogo: { cima: '#ffffff', baixo: '#fde047' },
+      batalha: { cima: '#ffffff', baixo: '#fca5a5' },
+      emboscada: { cima: '#fca5a5', baixo: '#ef4444' },
+      vitoria: { cima: '#fef9c3', baixo: '#facc15' },
+      derrota: { cima: '#cbd5e1', baixo: '#64748b' },
+      fuga: { cima: '#ffffff', baixo: '#93c5fd' },
+      nivel: { cima: '#fef9c3', baixo: '#facc15' }
+    };
+    const titulo = (canvas, qual) => desenharLetreiro(canvas, TITULOS[qual], CORES_DE_TITULO[qual]);
+    // Entra crescendo depressa, fica e some
+    const presenca = (p) => ({ escala: 1 + 1.6 * Math.max(0, 1 - p / 0.14) ** 2, opacidade: Math.min(1, p / 0.08, (1 - p) / 0.14) });
+
+    const faixa = document.getElementById('faixa');
+    let faixaAtual = 0;
+    function mostrarFaixa(qual, texto, ms) {
+      const esta = ++faixaAtual;
+      titulo(faixa.querySelector('canvas'), qual);
+      faixa.querySelector('p').textContent = texto;
+      return animar(ms, (p) => {
+        if (esta !== faixaAtual) return;
+        const { escala, opacidade } = presenca(p);
+        faixa.style.display = p < 1 ? 'flex' : 'none';
+        faixa.style.transform = `scale(${escala})`;
+        faixa.style.opacity = opacidade;
+      });
+    }
+
+    // Subiu de nível: fica 2,6 s na tela, ou até um toque
+    const subida = document.getElementById('subida');
+    titulo(subida.querySelector('canvas'), 'nivel');
+    let pularSubida = () => {};
+    subida.addEventListener('pointerdown', () => pularSubida());
+    async function mostrarSubida(subidas, aoAvancar = () => {}) {
+      som.tocar('nivel');
+      subida.querySelector('div').innerHTML = subidas
+        .map((s) => `<section><b>${s.nome}</b><strong>${s.de} ➜ ${s.para}</strong><span>+${s.vida} vida</span><span>+${s.mp} MP</span><span>+${s.atk} ataque</span></section>`)
+        .join('');
+      subida.style.display = 'flex';
+      let ativa = true;
+      await Promise.race([
+        new Promise((resolver) => { pularSubida = resolver; }),
+        animar(2600, (p) => {
+          if (!ativa) return;
+          const { escala, opacidade } = presenca(p);
+          subida.style.opacity = opacidade;
+          subida.querySelector('canvas').style.transform = `scale(${escala})`;
+          aoAvancar(p);
+        })
+      ]);
+      ativa = false;
+      subida.style.display = 'none';
+    }
 
     const btnAttack = document.getElementById('btn-attack');
     const btnSkill = document.getElementById('btn-skill');
@@ -492,14 +560,77 @@ window.addEventListener('DOMContentLoaded', () => {
         return g ? g.tentativa : null;
       },
 
-      vencer(texto) {
+      // Vencido encolhe girando, em vez de sumir de repente
+      sumir(en) {
+        en.hpEl.style.display = 'none';
+        animar(240, (p) => {
+          en.mesh.scale.setScalar(Math.max(0.01, 1 - p));
+          en.mesh.rotation.y = -Math.PI / 2 + p * 5;
+          if (p >= 1) en.mesh.visible = false;
+        });
+      },
+
+      // Grupo e inimigos entram em cena
+      async entrar(emboscada) {
+        const pe = cameraBatalha().pos;
+        camera.position.set(pe.x * 1.5, pe.y * 2.2, pe.z + 7);
+        const queda = this.activeEnemies.map((e, i) => animar(420, (p) => {
+          const t = Math.min(1, Math.max(0, p * 1.4 - i * 0.2));
+          e.mesh.position.y = 7 * (1 - t * t);
+          const amassa = t >= 1 ? 0 : 0.25;
+          e.mesh.scale.set(1 - amassa * 0.5, 1 + amassa, 1 - amassa * 0.5);
+        }));
+        const corrida = party.map((m) => animar(420, (p) => {
+          m.mesh.position.x = m.homePos.x - 5 * (1 - p) ** 2;
+          m.mesh.position.y = Math.abs(Math.sin(p * Math.PI * 3)) * 0.18 * (1 - p);
+        }));
+        mostrarFaixa(emboscada ? 'emboscada' : 'batalha', '', 700);
+        await Promise.all([...queda, ...corrida]);
+        for (const e of this.activeEnemies) e.mesh.scale.set(1, 1, 1);
+        await relogio.esperar(280);
+      },
+
+      async vencer(texto) {
         const { xp, cristais } = recompensa(this.activeEnemies);
+        const antes = party.map((m) => ({ ...m }));
         party.forEach((m) => ganharXp(m, xp));
+        const subidas = party.map((m, i) => ganhosDeNivel(antes[i], m)).filter(Boolean);
         state.crystals += cristais;
         som.musica(null);
         som.tocar('vitoria');
         const achados = guardarAchados(state.mochila, this.activeEnemies).map((id) => ITENS[id].icone).join('');
-        battleLog.textContent = `${texto} +${xp} XP, +${cristais} 💎${achados && ` e ${achados}`}`;
+        const premio = `+${xp} XP, +${cristais} 💎${achados && ` e ${achados}`}`;
+        battleLog.textContent = `${texto} ${premio}`;
+        mostrarFaixa('vitoria', premio, 1500);
+        const dePe = party.filter((m) => m.hp > 0);
+        for (const m of dePe) m.mesh.visible = true;
+        await animar(1500, (p) => {
+          for (const m of dePe) m.mesh.position.y = Math.abs(Math.sin(p * Math.PI * 4)) * 0.7 * (1 - p * 0.5);
+        });
+        for (const m of dePe) m.mesh.position.y = 0;
+        if (subidas.length) {
+          const brilhos = dePe.filter((m) => subidas.some((s) => s.nome === m.name)).map((m) => {
+            const b = criarBrilho();
+            b.position.copy(m.homePos);
+            battleRoom.add(b);
+            return b;
+          });
+          await mostrarSubida(subidas, (p) => brilhos.forEach((b) => b.userData.mover(p)));
+          for (const b of brilhos) {
+            battleRoom.remove(b);
+            descartar(b);
+          }
+        }
+        await this.sair(true);
+      },
+
+      // Fecha a cortina, volta ao mapa e abre. noEscuro: o que muda enquanto ninguém vê
+      async sair(vitoria, noEscuro = () => {}) {
+        await fecharCortina();
+        this.endBattle(vitoria);
+        noEscuro();
+        salvar();
+        await abrirCortina();
       },
 
       setUiVisible(visible) {
@@ -583,17 +714,14 @@ window.addEventListener('DOMContentLoaded', () => {
         som.tocar('encontro');
 
         battleFlash.classList.add('active');
-        battleTransition.classList.add('active');
-        state.battleTransitionZoomOffset = -0.35;
-
-        await relogio.esperar(220);
+        state.battleTransitionZoomOffset = -0.6;
+        await relogio.esperar(140);
         battleFlash.classList.remove('active');
-        await relogio.esperar(540);
-
-        battleTransition.classList.remove('active');
+        await fecharCortina();
         state.battleTransitionZoomOffset = 0;
         state.isTransitioningToBattle = false;
         this.startBattle(enemyObj, initiator);
+        abrirCortina();
       },
 
       startBattle(enemyObj, initiator) {
@@ -669,6 +797,7 @@ window.addEventListener('DOMContentLoaded', () => {
         party.forEach((m) => {
           m.defending = false;
           m.mesh.position.copy(m.homePos);
+          m.mesh.rotation.set(0, Math.PI / 2, 0);
           m.mesh.visible = m.hp > 0;
         });
 
@@ -676,17 +805,19 @@ window.addEventListener('DOMContentLoaded', () => {
         this.activePartyIdx = party.findIndex((m) => m.hp > 0);
         this.cameraOverride = null;
 
-        if (initiator === 'ENEMY') {
-          battleLog.textContent = 'Emboscada! Os inimigos atacam primeiro!';
+        this.phase = 'INTRO';
+        this.setUiVisible(false);
+        this.renderPartyPanel();
+        const emboscada = initiator === 'ENEMY';
+        battleLog.textContent = emboscada
+          ? 'Emboscada! Os inimigos atacam primeiro!'
+          : count > 1 ? `${count} inimigos apareceram!` : `${this.activeEnemies[0].name} apareceu!`;
+        this.entrar(emboscada).then(() => {
+          if (!emboscada) return this.beginPlayerTurn();
           this.phase = 'ENEMY_TURN';
-          this.setUiVisible(false);
-          this.renderPartyPanel();
           this.renderTargetPills();
-          relogio.esperar(700).then(() => this.runEnemyTurns());
-        } else {
-          battleLog.textContent = count > 1 ? `${count} inimigos apareceram!` : `${this.activeEnemies[0].name} apareceu!`;
-          this.beginPlayerTurn();
-        }
+          return this.runEnemyTurns();
+        });
       },
 
       beginPlayerTurn() {
@@ -778,9 +909,16 @@ window.addEventListener('DOMContentLoaded', () => {
 
         if (slot === 'flee') {
           battleLog.textContent = 'Você fugiu da batalha!';
+          this.phase = 'ANIMATING';
           this.setUiVisible(false);
-          await relogio.esperar(650);
-          this.endBattle(false);
+          mostrarFaixa('fuga', '', 700);
+          await animar(520, (p) => {
+            for (const m of party) {
+              m.mesh.rotation.y = -Math.PI / 2;
+              m.mesh.position.x = m.homePos.x - 7 * p * p;
+            }
+          });
+          await this.sair(false);
           return;
         }
 
@@ -852,16 +990,14 @@ window.addEventListener('DOMContentLoaded', () => {
             const mpGanho = isSkill ? 0 : recuperarMpDoAtaque(member);
             if (mpGanho > 0) battleLog.textContent = `${member.name} usou Ataque! +${mpGanho} MP`;
             if (target.hp <= 0) {
-              target.mesh.visible = false;
+              this.sumir(target);
               target.hpEl.style.display = 'none';
             }
           }
         });
 
         if (this.activeEnemies.every((e) => e.hp <= 0)) {
-          this.vencer('Vitória!');
-          await relogio.esperar(950);
-          this.endBattle(true);
+          await this.vencer('Vitória!');
           return;
         }
 
@@ -949,16 +1085,14 @@ window.addEventListener('DOMContentLoaded', () => {
                   '#fde047'
                 );
                 if (en.hp <= 0) {
-                  en.mesh.visible = false;
+                  this.sumir(en);
                   en.hpEl.style.display = 'none';
                 }
               }
             });
 
             if (this.activeEnemies.every((e) => e.hp <= 0)) {
-              this.vencer('Vitória com contra-ataque!');
-              await relogio.esperar(950);
-              this.endBattle(true);
+              await this.vencer('Vitória com contra-ataque!');
               return;
             }
           }
@@ -967,20 +1101,22 @@ window.addEventListener('DOMContentLoaded', () => {
             som.musica(null);
             som.tocar('derrota');
             battleLog.textContent = 'O grupo caiu! Voltando ao último descanso...';
-            await relogio.esperar(1400);
+            mostrarFaixa('derrota', '', 1500);
+            await relogio.esperar(1500);
             if (state.teste) {
               // Nos testes, perder só cura o grupo e deixa onde estava
               for (const m of party) m.hp = m.maxHp;
-              this.endBattle(false);
+              await this.sair(false);
               return;
             }
-            const perdidos = perderBatalha(party, enemies, state.crystals);
-            state.crystals -= perdidos;
-            this.endBattle(false);
-            acordarNoDescanso();
-            avisarNoMapa(
-              perdidos > 0 ? `Vocês perderam ${perdidos} 💎 na derrota` : `Vocês acordaram: ${state.ultimoDescanso.nome}`
-            );
+            await this.sair(false, () => {
+              const perdidos = perderBatalha(party, enemies, state.crystals);
+              state.crystals -= perdidos;
+              acordarNoDescanso();
+              avisarNoMapa(
+                perdidos > 0 ? `Vocês perderam ${perdidos} 💎 na derrota` : `Vocês acordaram: ${state.ultimoDescanso.nome}`
+              );
+            });
             return;
           }
         }
@@ -1062,6 +1198,7 @@ window.addEventListener('DOMContentLoaded', () => {
       for (const en of enemies) en.mesh.visible = true;
       const inimigos = voltaram === 1 ? '1 inimigo reapareceu' : `${voltaram} inimigos reapareceram`;
       avisarNoMapa(`Vida e MP cheios!${voltaram > 0 ? ` ${inimigos}.` : ''}`);
+      salvar();
     });
 
     // ------------------------------------------------------------
@@ -1097,6 +1234,7 @@ window.addEventListener('DOMContentLoaded', () => {
     porId('btn-sala-testes').addEventListener('click', () => {
       if (state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
       abrirBarra(false);
+      salvar(); // o que vem depois não vale no jogo
       state.teste ??= {
         guardado: guardarProgresso(party, enemies, coletaveis, state.crystals, state.mochila),
         posicao: [state.playerPos.x, state.playerPos.z, state.playerAngle],
@@ -1117,7 +1255,10 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     });
     porId('teste-nivel').addEventListener('click', () => {
+      const antes = party.map((m) => ({ ...m }));
       for (const m of party) ganharXp(m, m.nextXp - m.xp);
+      painelTeste.classList.remove('open');
+      mostrarSubida(party.map((m, i) => ganhosDeNivel(antes[i], m)));
     });
     porId('teste-quantos').addEventListener('click', () => {
       state.teste.quantos = (state.teste.quantos + 1) % 4;
@@ -1143,8 +1284,9 @@ window.addEventListener('DOMContentLoaded', () => {
       });
       porId('teste-lugares').appendChild(b);
     }
-    porId('teste-sair').addEventListener('click', () => {
-      if (state.isTransitioningToBattle) return;
+    porId('teste-sair').addEventListener('click', sairDosTestes);
+    function sairDosTestes() {
+      if (state.isTransitioningToBattle || !state.teste) return;
       const { guardado, posicao, descanso } = state.teste;
       state.crystals = devolverProgresso(guardado, party, enemies, coletaveis, state.mochila);
       for (const en of enemies) en.mesh.visible = !en.defeated;
@@ -1152,7 +1294,7 @@ window.addEventListener('DOMContentLoaded', () => {
       state.teste = null;
       mostrarTestes(false);
       levarGrupo(...posicao);
-    });
+    }
 
     // Ficha do inimigo mais próximo e do chão em que o grupo pisa
     const TIPOS_DE_CHAO = { land: 'chão', river: 'rio' };
@@ -1419,7 +1561,10 @@ window.addEventListener('DOMContentLoaded', () => {
     listaMochila.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b || state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
-      if (usarItem(state.mochila, b.dataset.item, party[b.dataset.membro])) som.tocar('cristal');
+      if (usarItem(state.mochila, b.dataset.item, party[b.dataset.membro])) {
+        som.tocar('cristal');
+        salvar();
+      }
       atualizarMochila();
     });
 
@@ -1626,6 +1771,7 @@ window.addEventListener('DOMContentLoaded', () => {
     let elapsedTotal = 0;
     let vezDaSombra = false;
     let cicloDePasso = 0;
+    let recuoDoTitulo = 1;
     const passoJogador = criarPasso();
     const passoMaga = criarPasso();
     let alturaCamera = 0;
@@ -1646,7 +1792,10 @@ window.addEventListener('DOMContentLoaded', () => {
         vezDaSombra = !vezDaSombra;
         renderer.shadowMap.needsUpdate = vezDaSombra;
 
-        if (state.mode === 'EXPLORE') {
+        if (state.mode !== 'TITULO') state.tempo += dt;
+
+        if (state.mode !== 'BATTLE') {
+          const noTitulo = state.mode === 'TITULO';
           let mx = state.moveInput.x;
           let my = state.moveInput.y;
           if (state.keys.a) mx -= 1;
@@ -1656,7 +1805,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
           const inputLen = Math.hypot(mx, my);
           const curInfo = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
-          const podeAndar = !state.isTransitioningToBattle && !state.worldMapOpen;
+          const podeAndar = !noTitulo && !state.isTransitioningToBattle && !state.worldMapOpen;
           const andando = inputLen > 0.08 && podeAndar;
           const rapidez = andando ? (MOVIMENTO.velocidade * (curInfo.type === 'river' ? MOVIMENTO.noRio : 1)) / Math.max(1, inputLen) : 0;
           acelerar(state.vel, andando ? mx * rapidez : 0, andando ? my * rapidez : 0, dt);
@@ -1673,7 +1822,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
           // Perto de um inimigo, o Herói anda para onde quiser sem parar de olhar para ele
           state.alvo = escolherAlvo(enemies, state.playerPos.x, state.playerPos.z, state.alvo, (en) =>
-            !en.defeated && relogio.agora() >= en.cooldownUntil && mesmoAlcance(state.playerPos.x, state.playerPos.z, en.baseX, en.baseZ));
+            !noTitulo && !en.defeated && relogio.agora() >= en.cooldownUntil && mesmoAlcance(state.playerPos.x, state.playerPos.z, en.baseX, en.baseZ));
           const olhar = state.alvo
             ? Math.atan2(state.alvo.baseX - state.playerPos.x, state.alvo.baseZ - state.playerPos.z)
             : state.rumo;
@@ -1710,7 +1859,10 @@ window.addEventListener('DOMContentLoaded', () => {
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
           mudarAtmosfera(getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome, dt, hemiLight);
 
-          const effZoom = Math.max(0.55, state.zoomLevel + state.battleTransitionZoomOffset);
+          // Na tela inicial a câmera fica perto e balança devagar; ao começar, recua até o zoom do jogador
+          const zoomPedido = noTitulo ? 0.95 : state.zoomLevel + state.battleTransitionZoomOffset;
+          recuoDoTitulo += ((noTitulo ? 1 : 0) - recuoDoTitulo) * (1 - Math.exp(-3 * dt));
+          const effZoom = Math.max(0.55, noTitulo ? zoomPedido : zoomPedido + (0.95 - zoomPedido) * recuoDoTitulo);
           // A câmera sobe devagar, sem copiar cada pulinho
           alturaCamera += (passoJogador.alvo - alturaCamera) * (1 - Math.exp(-6 * dt));
           // e fica mais de cima quando um bloco na frente esconderia o grupo
@@ -1720,7 +1872,7 @@ window.addEventListener('DOMContentLoaded', () => {
           );
           inclinacaoCamera += (inclinacao - inclinacaoCamera) * (1 - Math.exp(-3 * dt));
           camera.position.set(
-            state.playerPos.x,
+            state.playerPos.x + Math.sin(elapsedTotal * 0.3) * 3 * recuoDoTitulo,
             alturaCamera + inclinacaoCamera * baseCameraOffset.z * effZoom,
             state.playerPos.z + baseCameraOffset.z * effZoom
           );
@@ -1751,6 +1903,7 @@ window.addEventListener('DOMContentLoaded', () => {
             if (perto && mesmoAlcance(state.playerPos.x, state.playerPos.z, c.userData.baseX, c.userData.baseZ)) {
               c.userData.collected = true;
               state.crystals++;
+              salvar();
               som.tocar('cristal');
               continue;
             }
@@ -1785,7 +1938,7 @@ window.addEventListener('DOMContentLoaded', () => {
             const dz = state.playerPos.z - dispZ;
             const dist = Math.hypot(dx, dz);
 
-            if (relogio.agora() >= en.cooldownUntil && !state.isTransitioningToBattle && !state.worldMapOpen) {
+            if (relogio.agora() >= en.cooldownUntil && podeAndar) {
               if (dist < 7.5 && dist > 0.1 && !en.daSala) {
                 const nx = dx / dist;
                 const nz = dz / dist;
@@ -1850,12 +2003,123 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    // ============================================================
+    // 13. SALVAMENTO E TELA INICIAL
+    // ============================================================
+    const armazem = criarArmazem(() => window.localStorage);
+    const doMundo = enemies.filter((e) => !e.daSala);
+
+    // Salva sozinho depois de batalha, descanso, item e cristal, e ao sair do jogo. Nunca no modo de testes.
+    function salvar() {
+      if (!state.espaco || state.teste || state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
+      const { x, z } = state.playerPos;
+      const foi = armazem.gravar(state.espaco, empacotar({
+        grupo: party,
+        cristais: state.crystals,
+        mochila: state.mochila,
+        coletados: coletaveis.map((c) => c.collected),
+        vencidos: doMundo.map((e) => e.defeated),
+        descanso: state.ultimoDescanso.id,
+        posicao: [x, z, state.playerAngle],
+        tempo: state.tempo,
+        quando: Date.now(),
+        bioma: getTerrainInfoAt(x, z).biome
+      }));
+      const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      porId('salvo').textContent = foi ? `💾 Espaço ${state.espaco}, salvo às ${hora}` : '⚠️ Não deu para salvar neste aparelho';
+    }
+
+    // Coloca um jogo em cena. dados: salvamento, ou null para jogo novo
+    function aplicarJogo(dados) {
+      party.forEach((m, i) => Object.assign(m, PARTY_INICIAL[i], dados?.grupo.find((g) => g.id === m.id)));
+      state.crystals = dados?.cristais ?? 0;
+      state.tempo = dados?.tempo ?? 0;
+      state.mochila = dados ? { ...dados.mochila } : criarMochila();
+      const coletados = new Set(dados?.coletados);
+      const vencidos = new Set(dados?.vencidos);
+      coletaveis.forEach((c, i) => { c.collected = coletados.has(i); });
+      doMundo.forEach((e, i) => { e.defeated = vencidos.has(i); });
+      for (const e of enemies) Object.assign(e, { baseX: e.origemX, baseZ: e.origemZ, cooldownUntil: 0 });
+      state.ultimoDescanso = PONTOS_DE_DESCANSO.find((p) => p.id === dados?.descanso) ?? PONTOS_DE_DESCANSO[0];
+      state.alvo = null;
+      const [x, z, angulo] = dados?.posicao ?? [0, 0, 0];
+      if (acessivel(x, z)) levarGrupo(x, z, angulo);
+      else acordarNoDescanso();
+      ultimoMapa = '';
+    }
+
+    const tempoDeJogo = (s) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`);
+    let apagando = null; // espaço que espera a confirmação para apagar
+    function mostrarEspacos() {
+      porId('espacos').innerHTML = ESPACOS.map((n) => {
+        const { situacao, dados } = armazem.ler(n);
+        if (apagando === n) {
+          return `<div class="espaco"><p>Apagar o espaço ${n} para sempre?</p><button data-acao="apagar" data-n="${n}" class="perigo">Apagar</button><button data-acao="desistir" data-n="${n}">Não</button></div>`;
+        }
+        if (situacao === 'vazio') return `<div class="espaco"><button class="jogar" data-acao="jogar" data-n="${n}"><b>Novo jogo</b><small>Espaço ${n}, vazio</small></button></div>`;
+        const apagar = `<button data-acao="perguntar" data-n="${n}" aria-label="Apagar o espaço ${n}">🗑️</button>`;
+        if (!dados) return `<div class="espaco"><p>Espaço ${n}: arquivo estragado</p>${apagar}</div>`;
+        const lugar = BIOMAS[dados.bioma]?.nome ?? '';
+        const nivel = Math.max(...dados.grupo.map((m) => m.level));
+        return `<div class="espaco"><button class="jogar" data-acao="jogar" data-n="${n}"><b>Continuar</b><small>Nível ${nivel} • ${dados.cristais} 💎 • ${lugar} • ${tempoDeJogo(dados.tempo)}${situacao === 'copia' ? ' • cópia de segurança' : ''}</small></button>${apagar}</div>`;
+      }).join('');
+      porId('aviso-salvar').textContent = armazem.funciona ? '' : 'Este navegador não deixa salvar: o progresso some ao fechar.';
+    }
+
+    function abrirTelaInicial() {
+      sairDosTestes();
+      salvar();
+      state.espaco = null;
+      state.mode = 'TITULO';
+      apagando = null;
+      abrirBarra(false);
+      aplicarJogo(null);
+      mostrarEspacos();
+      document.body.classList.add('no-titulo');
+    }
+
+    porId('espacos').addEventListener('click', async (e) => {
+      const botao = e.target.closest('button');
+      if (!botao || state.mode !== 'TITULO' || state.isTransitioningToBattle) return;
+      const n = Number(botao.dataset.n);
+      const { acao } = botao.dataset;
+      if (acao === 'apagar') armazem.apagar(n);
+      if (acao !== 'jogar') {
+        apagando = acao === 'perguntar' ? n : null;
+        mostrarEspacos();
+        return;
+      }
+      state.isTransitioningToBattle = true; // segura outros toques durante a cortina
+      await fecharCortina();
+      aplicarJogo(armazem.ler(n).dados);
+      state.espaco = n;
+      state.mode = 'EXPLORE';
+      document.body.classList.remove('no-titulo');
+      state.isTransitioningToBattle = false;
+      salvar();
+      await abrirCortina();
+    });
+    porId('btn-tela-inicial').addEventListener('click', async () => {
+      if (state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
+      await fecharCortina();
+      if (state.mode === 'EXPLORE' && !state.isTransitioningToBattle) abrirTelaInicial();
+      await abrirCortina();
+    });
+    titulo(porId('logo'), 'jogo');
+    porId('versao-titulo').textContent = `v${VERSAO}`;
+    aplicarJogo(null);
+    mostrarEspacos();
+    window.addEventListener('pagehide', salvar);
+
     // App em segundo plano durante a batalha: pausa e volta com contagem
     const pausa = document.getElementById('pausa');
     const pausaTexto = document.getElementById('pausa-texto');
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) som.suspender();
-      else if (!relogio.estaPausado()) som.retomar();
+      if (document.hidden) {
+        som.suspender();
+        salvar();
+      }
+      if (!document.hidden && !relogio.estaPausado()) som.retomar();
       if (!document.hidden || state.mode !== 'BATTLE') return;
       relogio.pausar();
       pausaTexto.textContent = 'Pausado. Toque para continuar';

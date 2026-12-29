@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.14 (movimento, mira e golpe rápidos) |
+| Versão | 0.15 (tela inicial e salvamento) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -326,6 +326,7 @@ O som pode sair atrasado no Android, principalmente com fone Bluetooth. O jogo p
 - Estilo: low poly de blocos, cores vivas e chão quadriculado. `[JÁ EXISTE]`
 - Modelos feitos em código, com meta de até 256 triângulos por personagem. Dispensa programa 3D e computador, o que resolve a maior dificuldade do projeto.
 - `.glb` só se um chefe pedir algo que o código não consiga fazer bem.
+- Batalha: cortina de blocos na entrada e na saída, inimigos caem do alto, o grupo entra correndo e pula na vitória. Subir de nível tem quadro próprio com os ganhos; um toque pula. `[JÁ EXISTE]`
 - Andar: o Herói dá passos e os dois se inclinam na corrida. `[JÁ EXISTE]`
 - Falta: animação de levar dano e de cair.
 - Som provisório `[JÁ EXISTE]`: 18 efeitos, 1 música de exploração e 1 de batalha, gerados por código, sem nenhum arquivo. Música e sons desligam separadamente na barra Configurações.
@@ -382,10 +383,12 @@ Sombras: uma luz só, ou sombra falsa em círculo. Pós-processamento desligado 
 
 ### Salvamento
 
-- 3 espaços, com salvamento automático após cada batalha.
-- Todo arquivo leva `versao`, com conversão dos formatos antigos.
+- 3 espaços, com salvamento automático após batalha, descanso, item usado e cristal pego, e ao sair do jogo. `[JÁ EXISTE]`
+- Nada é salvo no modo de testes, nem no meio de uma batalha: fechar o jogo ali volta para antes dela.
+- Todo arquivo leva `versao`, com conversão dos formatos antigos (`src/core/salvamento.js`).
+- Cristais e inimigos nascem sempre nos mesmos lugares. Se esses lugares mudarem, trocar `MUNDO`: o grupo é mantido e o mundo recomeça.
 - No app, usar armazenamento nativo do Capacitor, e não só `localStorage`, que o sistema pode limpar.
-- Manter uma cópia de segurança do salvamento anterior.
+- Manter uma cópia de segurança do salvamento anterior, usada quando o atual estraga. `[JÁ EXISTE]`
 
 ### Privacidade
 

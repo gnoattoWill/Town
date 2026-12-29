@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MUNDO, abrir, criarArmazem, empacotar } from '../src/core/salvamento.js';
+import { criarSorteio } from '../src/core/sorteio.js';
+import { ganharXp, ganhosDeNivel } from '../src/combat/regras.js';
+import { PARTY_INICIAL } from '../src/data/party.js';
+import { LETRAS, TITULOS } from '../src/data/letras.js';
+
+const jogo = (extra = {}) => empacotar({
+  grupo: PARTY_INICIAL.map((m) => ({ ...m, mesh: {}, hp: 0 })), cristais: 7, mochila: { erva: 2 },
+  coletados: [true, false, true], vencidos: [false, true], descanso: 'gelo', posicao: [1.234, 5, 0.5],
+  tempo: 61.4, quando: 1000, bioma: 'gelo', ...extra
+});
+function guardaFalsa() {
+  const m = new Map();
+  return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+}
+
+test('salvar e abrir devolve o mesmo jogo, sem levar modelos 3D junto', () => {
+  const d = jogo();
+  assert.deepEqual(abrir(JSON.stringify(d)), d);
+  assert.deepEqual(d.coletados, [0, 2]);
+  assert.deepEqual(d.vencidos, [1]);
+  assert.equal(d.grupo[0].mesh, undefined);
+  assert.equal(d.grupo[0].hp, 0);
+});
+
+test('arquivo estragado, de outra versão ou com número inválido não abre', () => {
+  for (const ruim of ['', '{', 'null', '[]', '{"versao":1}']) assert.equal(abrir(ruim), null);
+  assert.equal(abrir(JSON.stringify({ ...jogo(), versao: 99 })), null);
+  assert.equal(abrir(JSON.stringify({ ...jogo(), cristais: -1 })), null);
+  assert.equal(abrir(JSON.stringify({ ...jogo(), posicao: [null, 0, 0] })), null);
+});
+
+test('se o mundo mudou, o grupo continua e só os cristais e inimigos recomeçam', () => {
+  const d = abrir(JSON.stringify({ ...jogo(), mundo: MUNDO + 1 }));
+  assert.equal(d.cristais, 7);
+  assert.deepEqual([d.coletados, d.vencidos], [[], []]);
+});
+
+test('a cópia de segurança salva o jogo quando o arquivo principal estraga', () => {
+  const g = guardaFalsa();
+  const a = criarArmazem(() => g);
+  assert.equal(a.ler(1).situacao, 'vazio');
+  a.gravar(1, jogo({ cristais: 1 }));
+  a.gravar(1, jogo({ cristais: 2 }));
+  assert.equal(a.ler(1).dados.cristais, 2);
+  g.m.set('town-jogo-1', 'lixo');
+  assert.deepEqual([a.ler(1).situacao, a.ler(1).dados.cristais], ['copia', 1]);
+  a.gravar(1, jogo({ cristais: 3 })); // o lixo não pode virar cópia
+  g.m.set('town-jogo-1', 'lixo');
+  assert.equal(a.ler(1).dados.cristais, 1);
+  assert.equal(a.ler(2).situacao, 'vazio');
+  a.apagar(1);
+  assert.equal(a.ler(1).situacao, 'vazio');
+});
+
+test('sem armazenamento, ou com ele cheio, o jogo segue sem erro', () => {
+  const sem = criarArmazem(() => { throw new Error('bloqueado'); });
+  assert.equal(sem.funciona, false);
+  assert.equal(sem.gravar(1, jogo()), false);
+  assert.equal(sem.ler(1).situacao, 'vazio');
+  const g = guardaFalsa();
+  const cheio = criarArmazem(() => g);
+  g.setItem = () => { throw new Error('cheio'); };
+  assert.equal(cheio.gravar(1, jogo()), false);
+});
+
+test('o sorteio com a mesma semente se repete e fica entre 0 e 1', () => {
+  const [a, b, c] = [criarSorteio(5), criarSorteio(5), criarSorteio(6)];
+  const lista = Array.from({ length: 2000 }, a);
+  assert.deepEqual(lista.slice(0, 50), Array.from({ length: 50 }, b));
+  assert.notEqual(lista[0], c());
+  assert.ok(lista.every((v) => v >= 0 && v < 1));
+  assert.ok(Math.abs(lista.reduce((s, v) => s + v) / 2000 - 0.5) < 0.03);
+});
+
+test('os ganhos de nível somam tudo, mesmo subindo dois de uma vez', () => {
+  const m = { ...PARTY_INICIAL[0] };
+  const antes = { ...m };
+  assert.equal(ganhosDeNivel(antes, m), null);
+  ganharXp(m, 35 + 47);
+  assert.deepEqual(ganhosDeNivel(antes, m), { nome: 'Herói', de: 1, para: 3, vida: 30, mp: 10, atk: 8 });
+});
+
+test('todas as letras dos títulos existem e têm 8 linhas iguais', () => {
+  for (const t of Object.values(TITULOS)) for (const c of t) assert.ok(LETRAS[c], `${c} em ${t}`);
+  for (const l of Object.values(LETRAS)) assert.ok(l.length === 8 && l.every((x) => x.length === l[0].length));
+});
