@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.10 (barra de inventário, contra-ataque animado) |
+| Versão | 0.11 (espadas curta e longa, itens no chão) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -149,7 +149,7 @@ Multiplicadores: crítico 1,5; fraqueza 1,3; resistência 0,7; postura quebrada 
 
 ## 5. Personagens
 
-`[JÁ EXISTE]` Só o Herói, feito em código com 256 triângulos e 4 cabeças de altura. Olhos, cabelo, roupas simples de plebeu e sandálias são pintados na textura. Ele não usa espada: ataca com a mão. As medidas ficam em `src/data/heroi.js`.
+`[JÁ EXISTE]` Só o Herói, feito em código com 256 triângulos e 4 cabeças de altura. Olhos, cabelo, roupas simples de plebeu e sandálias são pintados na textura. Começa de mãos vazias e ataca com socos; pode equipar uma espada. As medidas ficam em `src/data/heroi.js`.
 
 | Personagem | Vida | MP | ATQ | Habilidades |
 |---|---|---|---|---|
@@ -193,6 +193,7 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 
 - Experiência por batalha; nível máximo 20 na versão 1.0 `[PROPOSTA]`.
 - Cada personagem tem de 6 a 8 habilidades e equipa 4.
+- Armas `[JÁ EXISTE]`: espada curta (ataca com uma mão) e espada longa (ataca com as duas), no chão da debug room. Por enquanto só mudam o visual e os movimentos. `[DECIDIR]` o dano e os tempos de cada uma.
 - Equipamentos: arma e 2 amuletos. Amuletos mudam o estilo de jogo (ex.: "parry cura 5% da vida").
 - Uma única moeda, ganha jogando.
 - Na debug room, o slime volta ao lugar dele depois de toda batalha. `[DECIDIR]` o reaparecimento no jogo final.
@@ -221,7 +222,9 @@ Para a 1.0, haverá um **único** mapa grande, com a cidade e as três áreas de
 
 - Orientação: em pé, jogável com uma mão `[PROPOSTA]`. O protótipo já foi desenhado assim; deitado também funciona.
 - Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom. O jogo começa com a câmera a menos da metade da distância máxima. `[JÁ EXISTE]`
-- Inventário: barra retrátil embaixo, na largura toda da tela, com grade de 24 espaços. Abre com um toque ou puxando para cima. Some na batalha. `[JÁ EXISTE]` Ainda não há itens. `[DECIDIR]` quais serão.
+- Inventário: barra retrátil embaixo, na largura toda da tela, com grade de 24 espaços. Abre com um toque ou puxando para cima. Some na batalha. `[JÁ EXISTE]`
+- Itens no chão: perto de um item aparece o botão "Pegar", e ele vai para o inventário. No inventário, tocar no item mostra a descrição e o botão Equipar ou Desequipar. `[JÁ EXISTE]`
+- Na batalha não há barra nem texto indicando a hora do parry: o jogador lê o movimento do slime. `[JÁ EXISTE]`
 - Batalha: as opções (Atacar, Feroz, Defender, Fugir) ficam em um carrossel na direita da tela. Deslizar gira, tocar na do meio usa, e tocar em outra traz para o meio. Cada batalha começa em Atacar. `[JÁ EXISTE]`
 - O jogo não usa emojis, e as cores têm nomes simples (verde, azul, vermelho).
 - Gestos de defesa não devem começar nas bordas usadas pelo Android.
@@ -268,9 +271,9 @@ src/
   main.js      cena, batalha, controles e loop (ainda grande: dividir aos poucos)
   combat/      regras puras: defesa, dano, XP
   core/        relógio do jogo, poses do Herói e contas sem tela
-  data/        inimigos, grupo, sala e medidas do Herói
+  data/        inimigos, grupo, sala e medidas do Herói e itens
   render/      modelos e curvatura do mundo
-  ui/          inventário
+  ui/          inventário e botão de pegar
   world/       terreno
 vendor/        Three.js r128 guardado no projeto
 tests/

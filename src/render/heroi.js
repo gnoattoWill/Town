@@ -1,6 +1,9 @@
+import { segurar } from '../core/empunhar.js';
 import { descidaDoQuadril } from '../core/poses.js';
 import { PECAS, TEXTURA_PX } from '../data/heroi.js';
-import { geometriaDaPeca, texturaDePixels } from './modelos.js';
+import { ITENS } from '../data/itens.js';
+import { criarItem } from './itens.js';
+import { descartar, geometriaDaPeca, texturaDePixels } from './modelos.js';
 const THREE = globalThis.THREE;
 
 const COR = {
@@ -114,6 +117,7 @@ export function criarHeroi() {
   // Os gestos guardam o horário em que começaram, ou null
   heroi.userData = {
     juntas, alturas: new Map(corpo.children.map((m) => [m, m.position.y])),
+    arma: null, estilo: null,
     soco: null, contra: null, esquiva: null, parry: null, dano: null, queda: null
   };
   return heroi;
@@ -121,8 +125,25 @@ export function criarHeroi() {
 
 const MEIA_ESPESSURA = 0.17; // do corpo deitado, para ele não entrar no chão
 
-export function posar(heroi, { desloca = [0, 0, 0], ...pose }) {
-  const { juntas, alturas } = heroi.userData;
+// Põe o item na mão do Herói, ou nada com id null
+export function equipar(heroi, id) {
+  const dados = heroi.userData;
+  if (dados.arma) {
+    dados.juntas.tronco.remove(dados.arma);
+    descartar(dados.arma);
+  }
+  dados.arma = id ? criarItem(id) : null;
+  dados.estilo = id ? ITENS[id].estilo : null;
+  if (dados.arma) dados.juntas.tronco.add(dados.arma);
+}
+
+export function posar(heroi, poseInteira) {
+  const { juntas, alturas, arma: espada, estilo } = heroi.userData;
+  const { desloca = [0, 0, 0], arma, fio, ...pose } = segurar(poseInteira, estilo);
+  if (espada) {
+    espada.position.set(...arma);
+    espada.rotation.set(...fio);
+  }
   juntas.corpo.rotation.set(0, 0, 0);
   for (const [nome, angulos] of Object.entries(pose)) juntas[nome].rotation.set(...angulos);
   juntas.corpo.position.set(...desloca);

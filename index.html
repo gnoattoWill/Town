@@ -39,10 +39,15 @@
     </div>
   </div>
 
+  <button id="pegar" hidden></button>
+
   <!-- Barra retrátil do inventário: some durante a batalha -->
   <div id="inventario">
-    <button id="inventario-alca" aria-expanded="false" aria-controls="inventario-grade">Inventário</button>
-    <div id="inventario-grade"></div>
+    <button id="inventario-alca" aria-expanded="false" aria-controls="inventario-conteudo">Inventário</button>
+    <div id="inventario-conteudo">
+      <div id="inventario-detalhe"><p id="inventario-texto"></p><button id="inventario-equipar" hidden>Equipar</button></div>
+      <div id="inventario-grade"></div>
+    </div>
   </div>
 
   <!-- Flash e transição clássica JRPG -->
@@ -51,12 +56,6 @@
   <div id="damage-layer"></div>
 
   <div id="pausa"><div id="pausa-texto"></div></div>
-
-  <!-- UI reativa estilo Expedition 33 (Indicador no topo + gestos na tela) -->
-  <div id="reaction-ui">
-    <div id="reaction-timing-bar"><div id="reaction-timing-fill"></div></div>
-    <div id="reaction-hint">Toque: PARRY • Deslize para baixo: ESQUIVA</div>
-  </div>
 
   <script src="vendor/three.min.js"></script>
   <script type="module" src="src/main.js"></script>

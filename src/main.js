@@ -2,16 +2,20 @@ import { JANELA, avaliarDefesa, calcularToque, toleranciaFinal } from './combat/
 import { danoRecebido, ganharXp } from './combat/regras.js';
 import { lugarNoCarrossel, opcaoNoMeio } from './core/carrossel.js';
 import { comPernasDe, contra, correndo, dano, esquiva, guarda, misturar, parado, parry, queda, soco } from './core/poses.js';
+import { itemPerto } from './core/inventario.js';
 import { criarRelogio } from './core/relogio.js';
+import { ALCANCE_PEGAR, ITENS } from './data/itens.js';
 import { DANO, ESQUIVA, PARRY, QUEDA, SOCO } from './data/heroi.js';
 import { SLIMES } from './data/inimigos.js';
 import { PARTY_INICIAL } from './data/party.js';
 import { SALA } from './data/sala.js';
 import { BLOCO, LADO, MEIA_SALA, acharNaPlanta, podeAndar } from './world/terreno.js';
 import { rollingLogUniforms, applyRollingLogShader } from './render/rollingLog.js';
-import { criarHeroi, posar } from './render/heroi.js';
+import { criarHeroi, equipar, posar } from './render/heroi.js';
+import { criarItem } from './render/itens.js';
 import { buildSlimeMesh, descartar } from './render/modelos.js';
 import { criarInventario } from './ui/inventario.js';
+import { criarBotaoPegar } from './ui/pegar.js';
 
 const THREE = globalThis.THREE;
 
@@ -186,8 +190,6 @@ window.addEventListener('DOMContentLoaded', () => {
     const battleTargets = document.getElementById('battle-targets');
     const battleFlash = document.getElementById('battle-flash');
     const battleTransition = document.getElementById('battle-transition');
-    const reactionUi = document.getElementById('reaction-ui');
-    const reactionTimingFill = document.getElementById('reaction-timing-fill');
 
 
     // Animações ligadas ao relógio do jogo: param junto com a pausa e o hit stop.
@@ -245,12 +247,13 @@ window.addEventListener('DOMContentLoaded', () => {
     function moverHeroi(heroi, base, correndoQuanto = 0) {
       const desde = (inicio) => (inicio === null ? -1 : relogio.agora() - inicio);
       const em = heroi.userData;
-      let pose = comPernasDe(soco(desde(em.soco), base, SOCO), base, correndoQuanto);
-      pose = contra(desde(em.contra), pose, SOCO);
-      pose = parry(desde(em.parry), pose, PARRY);
-      pose = esquiva(desde(em.esquiva), pose, ESQUIVA);
-      pose = dano(desde(em.dano), pose, DANO);
-      posar(heroi, queda(desde(em.queda), pose, QUEDA));
+      const { estilo } = em; // da arma na mão
+      let pose = comPernasDe(soco(desde(em.soco), base, SOCO, estilo), base, correndoQuanto);
+      pose = contra(desde(em.contra), pose, SOCO, estilo);
+      pose = parry(desde(em.parry), pose, PARRY, estilo);
+      pose = esquiva(desde(em.esquiva), pose, ESQUIVA, estilo);
+      pose = dano(desde(em.dano), pose, DANO, estilo);
+      posar(heroi, queda(desde(em.queda), pose, QUEDA, estilo));
     }
 
     // Começa o gesto já na pose cheia, para ela aparecer durante a pausa do impacto
@@ -261,7 +264,27 @@ window.addEventListener('DOMContentLoaded', () => {
     const CAMERA_DEITADO = { pos: new THREE.Vector3(-9.5, 3.6, 201.2), lookAt: new THREE.Vector3(1.5, 0.8, 200) };
     const cameraBatalha = () => (camera.aspect < 1 ? CAMERA_EM_PE : CAMERA_DEITADO);
 
-    const inventario = criarInventario();
+    const inventario = criarInventario((id) => {
+      equipar(player, id);
+      equipar(battleHero, id);
+    });
+
+    // Itens no chão da sala
+    let itensNoChao = Object.entries(ITENS).map(([id, { letra }], i) => {
+      const [{ x, z }] = acharNaPlanta(letra);
+      const mesh = criarItem(id, true);
+      mesh.position.set(x, 0, z);
+      mesh.rotation.y = i ? 2.6 : 0.5;
+      overworldGroup.add(mesh);
+      return { id, x, z, mesh };
+    });
+    const botaoPegar = criarBotaoPegar((item) => {
+      if (!inventario.guardar(item.id)) return;
+      itensNoChao = itensNoChao.filter((i) => i !== item);
+      overworldGroup.remove(item.mesh);
+      descartar(item.mesh);
+      botaoPegar.mostrar(null);
+    });
 
     const battleSystem = {
       phase: 'IDLE', // IDLE | PLAYER_TURN | ANIMATING | ENEMY_TURN
@@ -273,17 +296,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
       openReactionWindow(inicio, impacto, alvo) {
         this.golpe = { inicio, impacto, alvo, tentativa: null, dedo: null };
-        reactionUi.classList.add('active');
-        this.atualizarBarra();
-      },
-
-      atualizarBarra() {
-        const g = this.golpe;
-        if (!g) return;
-        const falta = g.impacto - relogio.agora();
-        const pct = Math.max(0, Math.min(1, falta / (g.impacto - g.inicio)));
-        reactionTimingFill.style.transform = `scaleX(${pct})`;
-        reactionUi.classList.toggle('na-janela', !g.tentativa && falta <= janela.parryAntes);
       },
 
       // Uma tentativa por golpe. O que vale é o instante em que o dedo encostou na tela.
@@ -300,7 +312,6 @@ window.addEventListener('DOMContentLoaded', () => {
         const g = this.golpe;
         if (g && !g.tentativa && g.dedo) this.triggerReactionInput('parry', g.dedo.inicio);
         this.golpe = null;
-        reactionUi.classList.remove('active', 'na-janela');
         return g ? g.tentativa : null;
       },
 
@@ -371,6 +382,7 @@ window.addEventListener('DOMContentLoaded', () => {
         state.isTransitioningToBattle = true;
         state.moveInput.set(0, 0);
         inventario.fechar();
+        botaoPegar.mostrar(null);
         triggerHitStop(130);
 
         battleFlash.classList.add('active');
@@ -962,9 +974,8 @@ window.addEventListener('DOMContentLoaded', () => {
       try {
         const dt = relogio.avancar(now) / 1000;
         atualizarAnimacoes();
-        battleSystem.atualizarBarra();
         // Antes da checagem de pausa, para a pose do impacto aparecer enquanto o jogo congela
-        if (state.mode === 'BATTLE') moverHeroi(battleHero, guarda(elapsedTotal));
+        if (state.mode === 'BATTLE') moverHeroi(battleHero, guarda(elapsedTotal, battleHero.userData.estilo));
         if (dt === 0) {
           renderer.render(scene, camera);
           return;
@@ -999,10 +1010,14 @@ window.addEventListener('DOMContentLoaded', () => {
           player.rotation.y = state.playerAngle;
 
           player.position.set(state.playerPos.x, 0, state.playerPos.z);
+          const { estilo } = player.userData;
           corrida.quanto += ((andando ? 1 : 0) - corrida.quanto) * Math.min(1, dt * 12);
-          moverHeroi(player, misturar(parado(elapsedTotal), correndo(corrida.fase), corrida.quanto), corrida.quanto);
+          moverHeroi(player, misturar(parado(elapsedTotal, estilo), correndo(corrida.fase, estilo), corrida.quanto), corrida.quanto);
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
+          if (!state.isTransitioningToBattle) {
+            botaoPegar.mostrar(itemPerto(itensNoChao, state.playerPos.x, state.playerPos.z, ALCANCE_PEGAR));
+          }
 
           const effZoom = Math.max(0.55, state.zoomLevel + state.battleTransitionZoomOffset);
           camera.position.set(

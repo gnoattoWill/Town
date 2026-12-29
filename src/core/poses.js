@@ -1,6 +1,8 @@
 // Poses do Herói: ângulo de cada junta em um instante. Funções puras.
 // Nas pernas e nos braços, x negativo leva para a frente. No tronco, y positivo leva o ombro direito à frente.
 
+import { comEspada } from './empunhar.js';
+
 const COMPRIMENTO = { coxa: 0.37, canela: 0.43, ponta: 0.2, calcanhar: 0.1 };
 
 export const suave = (p) => {
@@ -31,43 +33,43 @@ export function descidaDoQuadril(pose) {
   return COMPRIMENTO.coxa + COMPRIMENTO.canela - Math.max(alcance('D'), alcance('E'));
 }
 
-export function parado(s) {
+export function parado(s, estilo = null) {
   const r = Math.sin(s * 2.4);
-  return {
+  return comEspada({
     tronco: [0.02 + r * 0.02, 0, 0],
     cabeca: [-r * 0.02, 0, 0],
     bracoD: [0.05 + r * 0.03, 0, -0.12], antebracoD: [-0.25, 0, 0],
     bracoE: [0.05 + r * 0.03, 0, 0.12], antebracoE: [-0.25, 0, 0],
     coxaD: [0, 0, -0.04], canelaD: [0, 0, 0],
     coxaE: [0, 0, 0.04], canelaE: [0, 0, 0]
-  };
+  }, 'parado', estilo);
 }
 
 // "fase" anda com a distância percorrida: 2π são dois passos
-export function correndo(fase) {
+export function correndo(fase, estilo = null) {
   const s = Math.sin(fase);
   const c = Math.cos(fase);
-  return {
+  return comEspada({
     tronco: [0.2, s * 0.22, 0],
     cabeca: [-0.14, -s * 0.2, 0],
     bracoD: [-s * 0.95, 0, -0.14], antebracoD: [-1.35, 0, 0],
     bracoE: [s * 0.95, 0, 0.14], antebracoE: [-1.35, 0, 0],
     coxaD: [s * 0.8 - 0.12, 0, 0], canelaD: [0.25 + Math.max(0, -c) * 1.2, 0, 0],
     coxaE: [-s * 0.8 - 0.12, 0, 0], canelaE: [0.25 + Math.max(0, c) * 1.2, 0, 0]
-  };
+  }, 'correndo', estilo);
 }
 
 // Pronto para lutar: joelhos dobrados e punhos na frente
-export function guarda(s) {
+export function guarda(s, estilo = null) {
   const r = Math.sin(s * 4);
-  return {
+  return comEspada({
     tronco: [0.12 + r * 0.02, -0.35, 0],
     cabeca: [-0.08, 0.32, 0],
     bracoD: [-0.55 + r * 0.05, 0, -0.18], antebracoD: [-1.75, 0, 0],
     bracoE: [-0.85 - r * 0.05, 0, 0.14], antebracoE: [-1.35, 0, 0],
     coxaD: [0.3, 0, -0.16], canelaD: [0.42 + r * 0.04, 0, 0],
     coxaE: [-0.55, 0, 0.12], canelaE: [0.55 + r * 0.04, 0, 0]
-  };
+  }, 'guarda', estilo);
 }
 
 const PREPARO = {
@@ -135,20 +137,24 @@ const GANCHO = {
   coxaE: [-1.15, 0, 0.08], canelaE: [1.6, 0, 0]
 };
 
-// Golpe com a mão direita, por cima da pose em que o Herói estava
-function golpe(ms, base, t, preparo, esticado) {
+// Golpe por cima da pose em que o Herói estava. Com a espada, o corte continua depois de acertar.
+function golpe(ms, base, t, [preparo, esticado, fim]) {
   if (ms < 0 || ms >= t.fimMs) return base;
   if (ms < t.preparoMs) return misturar(base, preparo, suave(ms / t.preparoMs));
   if (ms < t.esticadoMs) {
     const p = (ms - t.preparoMs) / (t.esticadoMs - t.preparoMs);
     return misturar(preparo, esticado, p * p);
   }
-  if (ms < t.seguraMs) return esticado;
-  return misturar(esticado, base, suave((ms - t.seguraMs) / (t.fimMs - t.seguraMs)));
+  if (ms < t.seguraMs) return misturar(esticado, fim, (ms - t.esticadoMs) / (t.seguraMs - t.esticadoMs));
+  return misturar(fim, base, suave((ms - t.seguraMs) / (t.fimMs - t.seguraMs)));
 }
-export const soco = (ms, base, t) => golpe(ms, base, t, PREPARO, ESTICADO);
+const e = comEspada;
+// "estilo" é o da arma na mão: 'curta', 'longa' ou null para o soco com a mão direita
+export const soco = (ms, base, t, estilo = null) =>
+  golpe(ms, base, t, [e(PREPARO, 'preparo', estilo), e(ESTICADO, 'esticado', estilo), e(ESTICADO, 'fim', estilo)]);
 // Contra-ataque: agacha e sobe em um gancho, saindo do chão
-export const contra = (ms, base, t) => golpe(ms, base, t, AGACHADO, GANCHO);
+export const contra = (ms, base, t, estilo = null) =>
+  golpe(ms, base, t, [e(AGACHADO, 'agachado', estilo), e(GANCHO, 'gancho', estilo), e(GANCHO, 'fimContra', estilo)]);
 
 // Troca as pernas de uma pose pelas de outra, para socar sem parar de correr
 export function comPernasDe(pose, outra, quanto) {
@@ -163,20 +169,21 @@ function gesto(ms, base, alvo, t) {
   return misturar(base, alvo, quanto);
 }
 // Salta para o lado, fica abaixado e volta com outro salto
-export function esquiva(ms, base, t) {
-  const pose = gesto(ms, base, ABAIXADO, t);
+export function esquiva(ms, base, t, estilo = null) {
+  const pose = gesto(ms, base, e(ABAIXADO, 'abaixado', estilo), t);
   if (ms < 0 || ms >= t.fimMs) return pose;
   const noAr = ms < t.seguraMs ? Math.min(1, ms / t.entraMs) : (ms - t.seguraMs) / (t.fimMs - t.seguraMs);
   const [x, y, z] = pose.desloca;
   return { ...pose, desloca: [x, y + Math.sin(noAr * Math.PI) * t.saltoAlto, z] };
 }
-export const parry = (ms, base, t) => gesto(ms, base, BLOQUEIO, t);
-export const dano = (ms, base, t) => gesto(ms, base, ATINGIDO, t);
+export const parry = (ms, base, t, estilo = null) => gesto(ms, base, e(BLOQUEIO, 'bloqueio', estilo), t);
+export const dano = (ms, base, t, estilo = null) => gesto(ms, base, e(ATINGIDO, 'atingido', estilo), t);
 
 // Leva o golpe, cai para a frente e fica no chão
-export function queda(ms, base, t) {
+export function queda(ms, base, t, estilo = null) {
   if (ms < 0) return base;
-  if (ms < t.entraMs) return misturar(base, ATINGIDO, suave(ms / t.entraMs));
+  const atingido = e(ATINGIDO, 'atingido', estilo);
+  if (ms < t.entraMs) return misturar(base, atingido, suave(ms / t.entraMs));
   const p = Math.min(1, (ms - t.entraMs) / (t.caiMs - t.entraMs));
-  return misturar(ATINGIDO, CAIDO, p * p);
+  return misturar(atingido, e(CAIDO, 'caido', estilo), p * p);
 }
