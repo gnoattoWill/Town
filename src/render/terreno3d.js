@@ -1,6 +1,6 @@
 // Desenha o mundo de blocos em pedaços grandes, para gastar poucos desenhos por quadro.
-// Uma janela de 5 x 5 pedaços acompanha o jogador e repete o mundo ao passar da borda.
-import { applyRollingLogShader } from './rollingLog.js';
+// Uma janela de 7 x 7 pedaços acompanha o jogador e repete o mundo ao passar da borda.
+import { apareceNaTela, applyRollingLogShader } from './rollingLog.js';
 import { ATLAS, PAREDES, montarPedaco } from '../world/blocos.js';
 import { CELULA, GRADE, HALF_WORLD } from '../world/terreno.js';
 const THREE = globalThis.THREE;
@@ -8,7 +8,8 @@ const THREE = globalThis.THREE;
 const CELULAS_POR_PEDACO = 16;
 const PEDACOS = GRADE / CELULAS_POR_PEDACO;
 const LADO = CELULAS_POR_PEDACO * CELULA;
-const ALCANCE = 2;
+const ALCANCE = 3;
+const RAIO = LADO * 0.71 + 12; // metade da diagonal, mais a altura e a curva dentro do pedaço
 
 // Cor da parede e da faixa de cima, que continua a cor do topo do bloco
 const CORES = {
@@ -87,6 +88,8 @@ export function criarTerreno(mapa) {
       const solo = new THREE.Mesh(modelos[0].solo, matChao);
       solo.receiveShadow = true;
       const agua = new THREE.Mesh(modelos[0].agua, matAgua);
+      solo.frustumCulled = false;
+      agua.frustumCulled = false;
       grupo.add(solo, agua);
       janela.push({ dx, dz, solo, agua });
     }
@@ -105,11 +108,19 @@ export function criarTerreno(mapa) {
       const m = modelos[volta(cz + j.dz) * PEDACOS + volta(cx + j.dx)];
       j.solo.geometry = m.solo;
       j.agua.geometry = m.agua;
-      j.agua.visible = m.temAgua;
+      j.temAgua = m.temAgua;
       j.solo.position.set((cx + j.dx + 0.5) * LADO - HALF_WORLD, 0, (cz + j.dz + 0.5) * LADO - HALF_WORLD);
       j.agua.position.copy(j.solo.position);
     }
   };
   atualizar(0, 0);
-  return { grupo, atualizar };
+
+  const esconderForaDaTela = () => {
+    for (const j of janela) {
+      const { x, z } = j.solo.position;
+      j.solo.visible = apareceNaTela(x, 0, z, RAIO);
+      j.agua.visible = j.solo.visible && j.temAgua;
+    }
+  };
+  return { grupo, atualizar, esconderForaDaTela };
 }

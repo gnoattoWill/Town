@@ -50,6 +50,8 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Animações de parry e esquiva no momento do gesto
 - [x] Faísca no ponto de contato
 - [x] Terreno em blocos com níveis de altura, rampas, paredões e fundo do mar
+- [x] Visão distante sem neblina, com árvores e cactos
+- [ ] Reduzir os desenhos por quadro com o celular deitado (meta: 100)
 - [x] Janelas de parry e esquiva mais largas e sem indicador de tempo na tela
 - [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi
 - [x] Regras de descanso: cura, MP, derrota, cristais dos slimes e reaparecimento (GDD, seções 4.6 e 7)

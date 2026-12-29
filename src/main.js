@@ -25,7 +25,9 @@ import {
   getTerrainInfoAt,
   createBiomeColor
 } from './world/terreno.js';
-import { rollingLogUniforms, applyRollingLogShader } from './render/rollingLog.js';
+import { CURVATURA_PADRAO } from './world/curvatura.js';
+import { criarDecoracao } from './render/decoracao.js';
+import { apareceNaTela, applyRollingLogShader, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
 import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarEsquiva, posarParry } from './render/animDefesa.js';
 import { buildHeroMesh, buildMageMesh, buildSlimeMesh, buildFogueiraMesh, descartar } from './render/modelos.js';
 
@@ -62,7 +64,7 @@ window.addEventListener('DOMContentLoaded', () => {
       playerAngle: 0,
       moveSpeed: 7.4,
       zoomLevel: 2.15, // Padrão: zoom out máximo
-      curveStrength: 0.012,
+      curveStrength: CURVATURA_PADRAO,
       crystals: 0,
       ultimoDescanso: PONTOS_DE_DESCANSO[0],
       moveInput: new THREE.Vector2(0, 0),
@@ -81,7 +83,6 @@ window.addEventListener('DOMContentLoaded', () => {
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x93d5f5);
-    scene.fog = new THREE.Fog(0x93d5f5, 28, 86);
 
     const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 220);
     const baseCameraOffset = new THREE.Vector3(0, 7.6, 12.2);
@@ -177,53 +178,9 @@ window.addEventListener('DOMContentLoaded', () => {
     const terreno = criarTerreno(mapCanvas);
     overworldGroup.add(terreno.grupo);
 
-    // Decorações 3D: árvores e cactos no meio de blocos planos, com wrap relativo toroidal
-    const worldProps = [];
-    const trunkMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x78350f }));
-    const leafMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x22c55e }));
-    const pineMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x15803d }));
-    const cactusMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x4d7c0f }));
-
-    for (let z = -70; z <= 70; z += 9) {
-      for (let x = -70; x <= 70; x += 9) {
-        const jx = x + Math.sin(x * 1.7 + z * 0.9) * 2.0;
-        const jz = z + Math.cos(z * 1.3 - x * 0.7) * 2.0;
-        if (Math.hypot(jx, jz) < 9.5) continue;
-        const info = getTerrainInfoAt(jx, jz);
-
-        if (info.type === 'land' && !info.rampa && Math.abs(x * 3 + z * 5) % 3 === 0) {
-          const prop = new THREE.Group();
-          if (info.biome === 'deserto') {
-            const c = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 1.8, 6), cactusMat);
-            c.position.y = 0.9;
-            c.castShadow = true;
-            prop.add(c);
-          } else {
-            const t = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.1, 6), trunkMat);
-            t.position.y = 0.55;
-            t.castShadow = true;
-            prop.add(t);
-
-            const fMat = info.biome === 'floresta' ? pineMat : leafMat;
-            const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.25, 1.9, 6), fMat);
-            c1.position.y = 1.95;
-            c1.castShadow = true;
-            prop.add(c1);
-
-            const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.5, 6), fMat);
-            c2.position.y = 2.95;
-            c2.castShadow = true;
-            prop.add(c2);
-          }
-          const bx = (info.cx + 0.5) * CELULA - HALF_WORLD;
-          const bz = (info.cz + 0.5) * CELULA - HALF_WORLD;
-          prop.position.set(bx, alturaDoChao(bx, bz), bz);
-          prop.userData = { baseX: bx, baseZ: bz };
-          overworldGroup.add(prop);
-          worldProps.push(prop);
-        }
-      }
-    }
+    // Árvores e cactos
+    const decoracao = criarDecoracao();
+    overworldGroup.add(decoracao.grupo);
 
     // ============================================================
     // 5. PERSONAGEM PRINCIPAL (Herói <= 256 tri) + MAGA (Party)
@@ -254,7 +211,7 @@ window.addEventListener('DOMContentLoaded', () => {
           break;
         }
       }
-      const c = new THREE.Mesh(crystalGeo, crystalMat);
+      const c = semCorteAutomatico(new THREE.Mesh(crystalGeo, crystalMat));
       c.position.set(cx, 0.65, cz);
       c.userData = { collected: false, phase: Math.random() * Math.PI * 2, baseX: cx, baseY: alturaDoChao(cx, cz), baseZ: cz };
       overworldGroup.add(c);
@@ -263,7 +220,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // Pontos de descanso
     const fogueiras = PONTOS_DE_DESCANSO.map((ponto) => {
-      const mesh = buildFogueiraMesh();
+      const mesh = semCorteAutomatico(buildFogueiraMesh());
       overworldGroup.add(mesh);
       return { ponto, mesh, chama: mesh.getObjectByName('Chama') };
     });
@@ -287,7 +244,7 @@ window.addEventListener('DOMContentLoaded', () => {
           break;
         }
       }
-      const mesh = buildSlimeMesh(tpl.color, true);
+      const mesh = semCorteAutomatico(buildSlimeMesh(tpl.color, true));
       mesh.position.set(ex, 0, ez);
       overworldGroup.add(mesh);
 
@@ -1237,7 +1194,7 @@ window.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('curve-slider').addEventListener('input', (e) => {
       state.curveStrength = parseFloat(e.target.value);
-      document.getElementById('curve-label').textContent = state.curveStrength.toFixed(3);
+      document.getElementById('curve-label').textContent = state.curveStrength.toFixed(4);
       if (state.mode === 'EXPLORE') rollingLogUniforms.uCurve.value = state.curveStrength;
     });
 
@@ -1455,15 +1412,14 @@ window.addEventListener('DOMContentLoaded', () => {
           sunLight.position.set(state.playerPos.x + 16, alturaCamera + 26, state.playerPos.z + 14);
           sunLight.target.position.set(state.playerPos.x, alturaCamera, state.playerPos.z);
           terreno.atualizar(state.playerPos.x, state.playerPos.z);
-
-          for (const p of worldProps) {
-            p.position.x = wrapRelativeCoord(p.userData.baseX, state.playerPos.x);
-            p.position.z = wrapRelativeCoord(p.userData.baseZ, state.playerPos.z);
-          }
+          decoracao.atualizar(state.playerPos.x, state.playerPos.z);
+          mirar(camera);
+          terreno.esconderForaDaTela();
 
           for (const f of fogueiras) {
             f.mesh.position.x = wrapRelativeCoord(f.ponto.x, state.playerPos.x);
             f.mesh.position.z = wrapRelativeCoord(f.ponto.z, state.playerPos.z);
+            f.mesh.visible = apareceNaTela(f.mesh.position.x, 1, f.mesh.position.z, 4);
             f.chama.scale.y = 1 + Math.sin(elapsedTotal * 9) * 0.12;
             f.chama.rotation.y = elapsedTotal * 1.5;
           }
@@ -1474,6 +1430,7 @@ window.addEventListener('DOMContentLoaded', () => {
             c.position.x = wrapRelativeCoord(c.userData.baseX, state.playerPos.x);
             c.position.z = wrapRelativeCoord(c.userData.baseZ, state.playerPos.z);
             c.position.y = c.userData.baseY + 0.65 + Math.sin(elapsedTotal * 2.5 + c.userData.phase) * 0.15;
+            c.visible = apareceNaTela(c.position.x, c.position.y, c.position.z, 0.6);
             const perto = Math.hypot(c.position.x - state.playerPos.x, c.position.z - state.playerPos.z) < 1.35;
             if (perto && mesmoAlcance(state.playerPos.x, state.playerPos.z, c.userData.baseX, c.userData.baseZ)) {
               c.userData.collected = true;
@@ -1527,6 +1484,7 @@ window.addEventListener('DOMContentLoaded', () => {
               acompanharChao(en.passo, alturaDoChao(en.baseX, en.baseZ), dt),
               wrapRelativeCoord(en.baseZ, state.playerPos.z)
             );
+            en.mesh.visible = apareceNaTela(en.mesh.position.x, en.mesh.position.y + 0.8, en.mesh.position.z, 1.6);
           }
 
           updateExploreHud();

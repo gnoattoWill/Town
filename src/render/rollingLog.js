@@ -1,9 +1,10 @@
 // Curvatura "rolling log": afasta do jogador = desce no horizonte.
+import { CURVATURA_PADRAO, queda } from '../world/curvatura.js';
 const THREE = globalThis.THREE;
 
 export const rollingLogUniforms = {
   uPlayerPos: { value: new THREE.Vector3() },
-  uCurve: { value: 0.012 }
+  uCurve: { value: CURVATURA_PADRAO }
 };
 
 export function applyRollingLogShader(material) {
@@ -28,4 +29,28 @@ export function applyRollingLogShader(material) {
   };
   material.needsUpdate = true;
   return material;
+}
+
+// O Three.js decide o que está fora da tela sem saber da curvatura e apagaria objetos distantes.
+// Aqui a conta usa a posição já curvada. Chamar mirar() uma vez por quadro, depois de mover a câmera.
+const visao = new THREE.Frustum();
+const matriz = new THREE.Matrix4();
+const esfera = new THREE.Sphere();
+
+export function mirar(camera) {
+  camera.updateMatrixWorld();
+  visao.setFromProjectionMatrix(matriz.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+}
+
+export function apareceNaTela(x, y, z, raio) {
+  const dz = z - rollingLogUniforms.uPlayerPos.value.z;
+  esfera.center.set(x, y - queda(dz, rollingLogUniforms.uCurve.value), z);
+  esfera.radius = raio;
+  return visao.intersectsSphere(esfera);
+}
+
+// Para objetos cuja visibilidade é decidida por apareceNaTela().
+export function semCorteAutomatico(objeto) {
+  objeto.traverse((o) => { o.frustumCulled = false; });
+  return objeto;
 }
