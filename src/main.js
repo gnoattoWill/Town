@@ -43,13 +43,15 @@ import { TITULOS } from './data/letras.js';
 import { desenharLetreiro } from './render/letreiro.js';
 import { criarCortina } from './render/cortina.js';
 import { criarBrilho } from './render/brilho.js';
-import { GOLPES_POR_ATAQUE, MP_POR_PARRY, SEQUENCIA_DO_GRUPO } from './data/golpes.js';
+import { ATAQUE_DO_GRUPO, DESVIO_MS, GOLPES_POR_ATAQUE, JANELA_DE_ATAQUE, MP_POR_PARRY } from './data/golpes.js';
+import { avaliarAtaque } from './combat/ataque.js';
+import { criarMiraDeAtaque } from './render/mira.js';
 import { ESPADA, INVESTIDA_DO_GRUPO, MOVIMENTO } from './data/movimento.js';
 import { acelerar, escolherAlvo, girar } from './world/movimento.js';
 import { animarAndar } from './render/animAndar.js';
 import { criarDecoracao } from './render/decoracao.js';
 import { apareceNaTela, detalheSoPerto, applyRollingLogShader, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
-import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarEsquiva, posarParry } from './render/animDefesa.js';
+import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarDesvio, posarEsquiva, posarParry } from './render/animDefesa.js';
 import { buildHeroMesh, buildMageMesh, buildFogueiraMesh, buildMiraMesh, descartar } from './render/modelos.js';
 import { alturaDoMob, animarMob, criarMob } from './render/mobs.js';
 
@@ -517,6 +519,7 @@ window.addEventListener('DOMContentLoaded', () => {
       selectedTargetIdx: 0,
       cameraOverride: null,
       poseAtual: 0,
+      ataque: null, // golpe do grupo esperando o toque
       golpe: null, // golpe em andamento: { impacto, inicio, defensor, tentativa, dedo, gestoFeito }
 
       openReactionWindow(inicio, impacto, defensor) {
@@ -853,11 +856,87 @@ window.addEventListener('DOMContentLoaded', () => {
 
       // Investida com câmera em 2 fases. Todos os tempos saem de um único início,
       // para o impacto acontecer exatamente quando a defesa espera.
-      // golpes: quantos o grupo dá. ritmo: ms entre os impactos do inimigo, um a menos que o total de golpes.
+      // Ataque do inimigo e contra-ataque do grupo. ritmo: ms entre os impactos do inimigo, um a menos que o total de golpes.
       // aoImpacto(tentativa, i) devolve true para encerrar a sequência antes do fim.
+      // Ataque do grupo: cada golpe pede um toque quando o quadrado fecha no alvo. O corte sai na hora do toque.
+      // Fora do tempo, ou sem toque, o alvo desvia. aoAcertar(i) devolve true se o alvo caiu.
+      async atacar({ membro, alvo, aoAcertar, aoErrar }) {
+        const { mesh, homePos: casa } = membro;
+        const espada = mesh.getObjectByName('SlashPivot');
+        this.cameraOverride = {
+          pos: new THREE.Vector3(-1.2, 2.1, 202.2 + casa.z * 0.5),
+          lookAt: new THREE.Vector3(casa.x, 1.0, 200 + casa.z)
+        };
+        await relogio.esperar(CAMERA_MS);
+        this.cameraOverride = { pos: cameraBatalha().pos, lookAt: cameraBatalha().lookAt };
+
+        const chegada = casa.clone().lerp(alvo.homePos, 0.86);
+        const posto = chegada.clone();
+        posto.x -= 1.4;
+        som.tocar('salto');
+        await animar(INVESTIDA_DO_GRUPO.avancoMs, (p) => mesh.position.lerpVectors(casa, posto, p));
+
+        const mira = criarMiraDeAtaque();
+        mira.position.set(alvo.homePos.x, 0.9, alvo.homePos.z);
+        let desvio = null;
+        for (let i = 0; i < GOLPES_POR_ATAQUE; i++) {
+          const lado = i % 2 ? -1 : 1;
+          const inicio = relogio.agora();
+          const preparo = ATAQUE_DO_GRUPO.preparoMs[i];
+          const a = { hora: inicio + preparo, toque: null };
+          const tocou = new Promise((resolver) => { a.avisar = resolver; });
+          this.ataque = a;
+          battleRoom.add(mira);
+          animar(preparo + JANELA_DE_ATAQUE.depois, (t) => {
+            if (this.ataque !== a) return;
+            const passou = t * (preparo + JANELA_DE_ATAQUE.depois);
+            mira.userData.mover(passou / preparo, avaliarAtaque(preparo - passou, JANELA_DE_ATAQUE) === 'acertou', camera);
+            const f = Math.min(1, passou / 200);
+            if (espada) espada.rotation.y = (-Math.PI / 2) * lado * f;
+            mesh.position.x = posto.x - 0.35 * f;
+          });
+          await Promise.race([tocou, relogio.esperarAte(a.hora + JANELA_DE_ATAQUE.depois)]);
+          this.ataque = null;
+          battleRoom.remove(mira);
+
+          const acertou = a.toque !== null && avaliarAtaque(a.toque, JANELA_DE_ATAQUE) === 'acertou';
+          const partida = mesh.position.clone();
+          som.tocar('corte');
+          if (espada) playSlash180Animation(mesh, null, lado < 0);
+          if (!acertou) {
+            som.tocar('esquiva');
+            desvio = animar(DESVIO_MS, (p) => posarDesvio(alvo.mesh, alvo.homePos, p));
+            aoErrar(a.toque);
+          }
+          await animar(ESPADA.giroMs * ESPADA.acertoEm, (p) => mesh.position.lerpVectors(partida, chegada, p));
+          const caiu = acertou && aoAcertar(i);
+          if (acertou) triggerHitStop(caiu || i === GOLPES_POR_ATAQUE - 1 ? 130 : 60);
+          if (caiu) break;
+          if (i < GOLPES_POR_ATAQUE - 1) {
+            await relogio.esperar(ESPADA.giroMs);
+            await animar(ATAQUE_DO_GRUPO.recuoMs, (p) => mesh.position.lerpVectors(chegada, posto, p));
+          }
+        }
+        descartar(mira);
+        await relogio.esperar(INVESTIDA_DO_GRUPO.pausaMs);
+        await animar(INVESTIDA_DO_GRUPO.voltaMs, (p) => mesh.position.lerpVectors(chegada, casa, p));
+        await desvio;
+        this.cameraOverride = null;
+      },
+
+      // Uma tentativa por golpe, contada pelo instante em que o dedo encostou
+      tocarAtaque(toqueMs) {
+        const a = this.ataque;
+        if (!a || a.toque !== null) return;
+        const toque = calcularToque(a.hora, toqueMs, state.calibracaoMs);
+        if (avaliarAtaque(toque, JANELA_DE_ATAQUE) === 'ignorado') return;
+        a.toque = toque;
+        a.avisar();
+      },
+
       async investir({
         mesh, casa, alvo, defensor, doJogador, preparoMs = 0, avancoMs = INVESTIDA_DO_GRUPO.avancoMs,
-        golpes = 1, ritmo = [], aoAvancar = () => {}, aoImpacto
+        ritmo = [], aoAvancar = () => {}, aoImpacto
       }) {
         const inicio = relogio.agora();
         const inicioAvanco = inicio + CAMERA_MS + preparoMs;
@@ -893,26 +972,18 @@ window.addEventListener('DOMContentLoaded', () => {
 
         const partida = mesh.position.clone();
         const chegada = casa.clone().lerp(alvo, 0.86);
-        aoAvancar(0);
+        aoAvancar();
         som.tocar(doJogador ? 'corte' : 'salto');
         await animar(avancoMs, (p) => mesh.position.lerpVectors(partida, chegada, p), inicioAvanco);
 
-        const total = doJogador ? golpes : ritmo.length + 1;
         const recuado = chegada.clone();
-        recuado.x += doJogador ? -0.6 : 1.5;
+        recuado.x += 1.5;
         for (let i = 0; ; i++) {
           if (!doJogador) await esperarDecisao(relogio, impacto, janela, this.golpe.gestoFeito);
-          const acabou = aoImpacto(doJogador ? null : this.closeReactionWindow(), i) || i === total - 1;
+          const acabou = aoImpacto(doJogador ? null : this.closeReactionWindow(), i) || i === ritmo.length;
           triggerHitStop(acabou ? 130 : 60);
           if (acabou) break;
 
-          if (doJogador) {
-            await animar(SEQUENCIA_DO_GRUPO.recuoMs, (p) => mesh.position.lerpVectors(chegada, recuado, p));
-            aoAvancar(i + 1);
-            som.tocar('corte');
-            await animar(SEQUENCIA_DO_GRUPO.corteMs, (p) => mesh.position.lerpVectors(recuado, chegada, p));
-            continue;
-          }
           // O próximo impacto conta a partir do anterior, e a janela abre já: nenhum toque se perde no meio
           impacto += ritmo[i];
           this.openReactionWindow(relogio.agora(), impacto, defensor);
@@ -1013,31 +1084,36 @@ window.addEventListener('DOMContentLoaded', () => {
 
         battleLog.textContent = `${member.name} usou ${isSkill ? (member.id === 'hero' ? 'Golpe Feroz' : 'Raio') : 'Ataque'}!`;
 
-        await this.investir({
-          mesh: member.mesh,
-          casa: member.homePos,
-          alvo: target.homePos,
-          doJogador: true,
-          golpes: GOLPES_POR_ATAQUE,
-          aoAvancar: (i) => {
-            if (member.id === 'hero') playSlash180Animation(member.mesh, null, i % 2 === 1);
+        const nome = battleLog.textContent;
+        battleLog.textContent = `${nome} Toque quando o quadrado fechar`;
+        const aviso = (texto, cor, i = 0) =>
+          spawnDamagePopup(new THREE.Vector3(target.homePos.x, 1.4 + i * 0.45, 200 + target.homePos.z + i * 0.5), texto, cor);
+        let ganhouMp = false;
+        await this.atacar({
+          membro: member,
+          alvo: target,
+          aoErrar: (toque) => {
+            aviso('ERROU!', '#e2e8f0', 1);
+            const ms = Math.abs(Math.round(toque));
+            battleLog.textContent =
+              toque === null ? `${target.name} desviou! Faltou tocar`
+              : toque > 0 ? `${target.name} desviou! Cedo demais (${ms} ms antes)`
+              : `${target.name} desviou! Tarde demais (${ms} ms depois)`;
           },
-          aoImpacto: (_, i) => {
+          aoAcertar: (i) => {
             target.hp = Math.max(0, target.hp - danos[i]);
             som.tocar(!isSkill ? 'acerto' : member.id === 'hero' ? 'feroz' : 'raio');
-            spawnDamagePopup(
-              new THREE.Vector3(target.homePos.x, 1.4 + i * 0.45, 200 + target.homePos.z + (i - 1) * 0.5),
-              `-${danos[i]}`,
-              isSkill ? '#fb923c' : '#fef08a'
-            );
-            // O MP do ataque básico vem uma vez só
-            const mpGanho = isSkill || i > 0 ? 0 : recuperarMpDoAtaque(member);
-            if (mpGanho > 0) battleLog.textContent = `${member.name} usou Ataque! +${mpGanho} MP`;
-            if (target.hp <= 0) {
-              this.sumir(target);
-              return true;
+            aviso(`-${danos[i]}`, isSkill ? '#fb923c' : '#fef08a', i);
+            battleLog.textContent = nome;
+            // O MP do ataque básico vem uma vez só, no primeiro golpe que acerta
+            if (!isSkill && !ganhouMp) {
+              ganhouMp = true;
+              const mpGanho = recuperarMpDoAtaque(member);
+              if (mpGanho > 0) battleLog.textContent = `${nome} +${mpGanho} MP`;
             }
-            return false;
+            if (target.hp > 0) return false;
+            this.sumir(target);
+            return true;
           }
         });
 
@@ -1374,6 +1450,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // O tempo é o de quando o dedo ENCOSTA; o gesto só decide qual é a ação.
     const DESLIZE_PX = 28;
     window.addEventListener('pointerdown', (e) => {
+      if (e.isPrimary && !relogio.estaPausado()) battleSystem.tocarAtaque(relogio.converter(e.timeStamp));
       const g = battleSystem.golpe;
       if (!g || g.dedo || !e.isPrimary || relogio.estaPausado()) return;
       if (g.tentativa) return;
@@ -1519,6 +1596,11 @@ window.addEventListener('DOMContentLoaded', () => {
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
+      if (state.mode === 'BATTLE' && battleSystem.ataque && !e.repeat && (k === 'f' || e.code === 'Space')) {
+        e.preventDefault();
+        battleSystem.tocarAtaque(relogio.converter(e.timeStamp));
+        return;
+      }
       if (state.mode === 'BATTLE' && battleSystem.golpe && !e.repeat) {
         if (k === 'f' || e.code === 'Space') {
           e.preventDefault();

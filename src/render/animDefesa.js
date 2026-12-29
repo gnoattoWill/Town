@@ -34,6 +34,15 @@ export function posarEsquiva(mesh, casa, p) {
   mesh.rotation.z = 0.35 * lado * f;
 }
 
+// Inimigo escapando do golpe: pula para fora, inclina e volta ao lugar
+export function posarDesvio(mesh, casa, p) {
+  const f = envelope(p, 0.22, 0.55);
+  const lado = casa.z >= 0 ? 1 : -1;
+  const pulo = p < 0.4 ? Math.sin((p / 0.4) * Math.PI) * 0.5 : 0;
+  mesh.position.set(casa.x + 0.5 * f, pulo, casa.z + 1.5 * lado * f);
+  mesh.rotation.z = 0.4 * lado * f;
+}
+
 // Estilhaços e anel no ponto de contato.
 export function criarFaisca() {
   const grupo = new THREE.Group();

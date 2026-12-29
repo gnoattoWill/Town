@@ -64,7 +64,8 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Mochila com 3 itens na barra retrátil e mapa em baixa resolução
 - [x] Reduzir os desenhos por quadro com o celular deitado (meta: 100)
 - [x] Janelas de parry e esquiva mais largas e sem indicador de tempo na tela
-- [x] Sequência de 3 golpes para todos, com ritmo próprio por inimigo; contra-ataque só com 3 parries
+- [x] Sequência de 2 golpes para todos, com ritmo próprio por inimigo; contra-ataque só com 2 parries
+- [x] Ataque do grupo com tempo certo; se errar, o inimigo desvia
 - [x] Regras de descanso: cura, MP, derrota, cristais dos slimes e reaparecimento (GDD, seções 4.6 e 7)
 - [ ] Decidir em que gastar os cristais (GDD, seção 14)
 - [ ] Tela de calibração

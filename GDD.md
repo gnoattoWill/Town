@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.16 (sequências de 3 golpes) |
+| Versão | 0.17 (ataque com tempo certo) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -60,9 +60,24 @@ Cidade → preparar grupo → explorar área → batalha → recompensa → melh
 `[JÁ EXISTE]` O grupo age primeiro, um personagem por vez; depois cada inimigo vivo ataca. Se um slime encostar no jogador no mapa, é emboscada e os inimigos começam. Se o jogador acertar primeiro, o grupo começa.
 
 - **Turno do jogador:** Atacar, Habilidade (custa MP), Defender ou Fugir. A Maga troca Defender por Cura.
-- **Sequência:** todo ataque, do grupo ou do inimigo, tem **3 golpes** no mesmo alvo. O dano do ataque é repartido entre eles. Se o alvo cai, a sequência acaba. `[JÁ EXISTE]` Meta: sequências de 1 a 5 golpes.
+- **Sequência:** todo ataque, do grupo ou do inimigo, tem **2 golpes** no mesmo alvo. O dano do ataque é repartido entre eles. Se o alvo cai, a sequência acaba. `[JÁ EXISTE]` Meta: sequências de 1 a 5 golpes.
 - **Meta:** ordem definida pela Velocidade e visível na tela `[PROPOSTA]`.
 - Vitória quando todos os inimigos caem; derrota quando o grupo inteiro cai.
+
+### 4.1.1 Ataque com tempo certo
+
+`[JÁ EXISTE]` Vale para Atacar, Cajado e as habilidades de dano. Em cada um dos 2 golpes, um quadrado fecha sobre o alvo e o jogador toca quando ele encosta na moldura.
+
+| Toque | Resultado |
+|---|---|
+| De 140 ms antes até 120 ms depois | Acerta |
+| Fora disso, ou sem tocar | Erra: o inimigo desvia e não leva dano |
+| Mais de 350 ms antes | Ignorado, não gasta a tentativa |
+
+- Uma tentativa por golpe. O corte sai no instante do toque.
+- Errar um golpe não impede o outro. Habilidade errada gasta o MP.
+- O contra-ataque é automático e sempre acerta: já foi ganho com os parries.
+- Valores em `src/data/golpes.js`; regra em `src/combat/ataque.js`.
 
 ### 4.2 Defesa em tempo real
 
@@ -72,8 +87,8 @@ Controle por gestos em qualquer parte da tela, jogável com um dedo. `[JÁ EXIST
 |---|---|---|---|
 | **Esquiva** | Deslizar para baixo | Fácil | Evita o dano |
 | **Esquiva perfeita** | Deslizar dentro da janela do parry | Difícil | Evita o dano e avisa que naquele tempo o parry também acerta |
-| **Parry** | Toque | Difícil | Evita o dano daquele golpe e dá +2 MP |
-| **Contra-ataque** | Automático | Exige parry nos **3** golpes da sequência; esquiva não conta | 145% do ataque, em um golpe só |
+| **Parry** | Toque | Difícil | Evita o dano daquele golpe e dá +3 MP |
+| **Contra-ataque** | Automático | Exige parry nos **2** golpes da sequência; esquiva não conta | 145% do ataque, em um golpe só |
 | **Pulo** (fase posterior) | Deslizar para cima | Médio | Única defesa contra golpes de área marcados |
 
 O que vale é o instante em que o dedo **encosta** na tela. O movimento depois só decide se foi toque ou deslize.
@@ -96,7 +111,7 @@ O jogo tem **uma dificuldade só**, igual para todos.
 - Usar `pointerdown` e o `timeStamp` do evento. `click` só dispara quando o dedo sai da tela.
 - Se o dedo ainda está na tela quando a tolerância acaba, conta como toque (parry).
 - **Anti-spam:** uma única tentativa por golpe. Errou, leva o golpe.
-- Não há barra nem indicador de tempo na tela: a leitura vem do inimigo, que se encolhe e salta, e do som.
+- Na defesa, não há barra nem indicador de tempo na tela: a leitura vem do inimigo, que se encolhe e salta, e do som.
 - Intervalo mínimo entre golpes de uma sequência: 520 ms, para caber a janela da esquiva (360) e a tolerância do golpe anterior (80). Cada golpe tem a sua janela e a sua única tentativa.
 - O ajuste de calibração do jogador (seção 9) é somado ao cálculo.
 
@@ -135,8 +150,8 @@ A pausa e a câmera lenta devem congelar também o relógio do combate, para nã
 
 | Como | Quanto |
 |---|---|
-| Ataque básico (Atacar ou Cajado) | +3 para quem atacou |
-| Parry | +2 por golpe aparado (6 na sequência toda) |
+| Ataque básico (Atacar ou Cajado) | +3 para quem atacou, se acertar pelo menos um golpe |
+| Parry | +3 por golpe aparado (6 na sequência toda) |
 | Descansar na fogueira | enche o do grupo todo |
 | Subir de nível | enche o de quem subiu |
 
@@ -195,7 +210,7 @@ Cada nível dá +15 de vida, +5 de MP e +4 de ataque.
 
 - Preparo é o tempo em que o inimigo se encolhe; avanço, do salto ao impacto. Preparo longo castiga quem toca cedo; preparo curto pede reflexo.
 - Campo é o bioma mais fácil; gelo e vulcão são os mais fortes.
-- Todos dão 3 golpes, cada um no seu ritmo (`ritmo`, em `src/data/inimigos.js`): o Lobo é rápido, o Golem é lento, o Slime Cobalto atrasa o último e o Slime Rubi acelera. `[JÁ EXISTE]`
+- Todos dão 2 golpes, cada um no seu ritmo (`ritmo`, em `src/data/inimigos.js`): o Lobo e o Slime Rubi emendam rápido, o Golem e o Slime Cobalto demoram. `[JÁ EXISTE]`
 - `[PROPOSTA]` Um golpe especial para cada bioma.
 
 Depois: mais inimigos por bioma e um chefe com 2 fases que junta tudo.

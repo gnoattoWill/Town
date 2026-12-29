@@ -105,16 +105,16 @@ test('defender reduz o dano', () => {
   assert.equal(danoRecebido(20, true), 9);
 });
 
-test('o contra-ataque só sai com parry nos 3 golpes', () => {
+test('o contra-ataque só sai com parry nos 2 golpes', () => {
   const p = 'parry';
-  assert.equal(GOLPES_POR_ATAQUE, 3);
-  assert.equal(mereceContraAtaque([p, p, p], 3), true);
-  for (const ruim of [[p, p], [], [p, 'falhou', p], ['esquiva', p, p], [p, p, 'esquivaPerfeita']]) {
-    assert.equal(mereceContraAtaque(ruim, 3), false);
+  assert.equal(GOLPES_POR_ATAQUE, 2);
+  assert.equal(mereceContraAtaque([p, p], 2), true);
+  for (const ruim of [[p], [], [p, 'falhou'], ['esquiva', p], [p, 'esquivaPerfeita']]) {
+    assert.equal(mereceContraAtaque(ruim, 2), false);
   }
 });
 
-test('dividir o dano em 3 golpes não muda o total', () => {
+test('dividir o dano entre os golpes não muda o total', () => {
   for (let total = 0; total <= 200; total++) {
     const d = dividirDano(total, 3);
     assert.equal(d.reduce((a, b) => a + b), total);
@@ -123,7 +123,7 @@ test('dividir o dano em 3 golpes não muda o total', () => {
   assert.deepEqual(dividirDano(23, 3), [7, 8, 8]);
 });
 
-test('todo inimigo dá 3 golpes, com tempo para se defender de cada um', () => {
+test('todo inimigo dá 2 golpes, com tempo para se defender de cada um', () => {
   assert.ok(RITMO_MINIMO_MS >= n.esquivaAntes + toleranciaFinal(n));
   for (const i of INIMIGOS) {
     assert.equal(i.golpe.ritmo.length, GOLPES_POR_ATAQUE - 1, i.name);
