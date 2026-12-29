@@ -34,5 +34,6 @@ export const TITULOS = {
   vitoria: 'VITÓRIA!',
   derrota: 'DERROTA',
   fuga: 'FUGIU!',
+  turno: 'MAIS UM TURNO!',
   nivel: 'SUBIU DE NÍVEL!'
 };

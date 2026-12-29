@@ -1,7 +1,7 @@
 import { criarSom } from './audio/som.js';
-import { JANELA, avaliarDefesa, calcularToque, esperarDecisao, mereceContraAtaque } from './combat/defesa.js';
+import { JANELA, avaliarDefesa, calcularToque, esperarDecisao, toleranciaFinal } from './combat/defesa.js';
 import { descansar, perderBatalha, recompensa, recuperarMpDoAtaque } from './combat/descanso.js';
-import { danoRecebido, ganharXp, ganhosDeNivel, dividirDano } from './combat/regras.js';
+import { danoRecebido, ganharXp, ganhosDeNivel } from './combat/regras.js';
 import { criarRelogio } from './core/relogio.js';
 import { DISTANCIA_SEGURA, MP_ATAQUE_BASICO, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from './data/descanso.js';
 import { TOTAL_DE_INIMIGOS, inimigosDoBioma } from './data/inimigos.js';
@@ -47,7 +47,10 @@ import { TITULOS } from './data/letras.js';
 import { desenharLetreiro } from './render/letreiro.js';
 import { criarCortina } from './render/cortina.js';
 import { criarBrilho } from './render/brilho.js';
-import { ATAQUE_DO_GRUPO, DESVIO_MS, GOLPES_POR_ATAQUE, JANELA_DE_ATAQUE, MP_POR_PARRY } from './data/golpes.js';
+import { CONTRA_ATAQUE, DESVIO_MS, GOLPE_DUPLO, JANELA_DE_ATAQUE, MP_POR_PARRY, PREPARO_DO_ATAQUE_MS } from './data/golpes.js';
+import { AFINIDADES, ELEMENTOS } from './data/elementos.js';
+import { HABILIDADES } from './data/habilidades.js';
+import { afinidadeDaPessoa, afinidadeDoInimigo, anotarDescoberta, elementoDaArma, ganhaTurno, resolverGolpe } from './combat/elementos.js';
 import { avaliarAtaque } from './combat/ataque.js';
 import { criarMiraDeAtaque } from './render/mira.js';
 import { ESPADA, INVESTIDA_DO_GRUPO, MOVIMENTO } from './data/movimento.js';
@@ -101,6 +104,7 @@ window.addEventListener('DOMContentLoaded', () => {
       mochila: criarMochila(),
       bau: {}, // equipamentos guardados: { id: quantos }
       reserva: [], // recrutados que esperam no acampamento
+      descobertas: {}, // afinidades que o jogador já viu: { inimigo: [elementos] }
       painel: null, // painel aberto: { tipo: 'pessoa' | 'loja' | 'recrutar', ... }
       ultimoDescanso: PONTOS_DE_DESCANSO[0],
       teste: null, // modo de testes: { guardado, posicao, descanso, quantos, imortal }
@@ -422,6 +426,7 @@ window.addEventListener('DOMContentLoaded', () => {
       vitoria: { cima: '#fef9c3', baixo: '#facc15' },
       derrota: { cima: '#cbd5e1', baixo: '#64748b' },
       fuga: { cima: '#ffffff', baixo: '#93c5fd' },
+      turno: { cima: '#fef9c3', baixo: '#fb923c' },
       nivel: { cima: '#fef9c3', baixo: '#facc15' }
     };
     const titulo = (canvas, qual) => desenharLetreiro(canvas, TITULOS[qual], CORES_DE_TITULO[qual]);
@@ -472,7 +477,6 @@ window.addEventListener('DOMContentLoaded', () => {
     const btnAttack = document.getElementById('btn-attack');
     const btnSkill = document.getElementById('btn-skill');
     const btnDefend = document.getElementById('btn-defend');
-    const btnCura = document.getElementById('btn-cura');
     const btnFlee = document.getElementById('btn-flee');
 
     // Animações ligadas ao relógio do jogo: param junto com a pausa e o hit stop.
@@ -514,19 +518,18 @@ window.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => el.remove(), 920);
     }
 
-    // inverso: corta da esquerda para a direita. Um corte novo toma o lugar do anterior.
-    function playSlash180Animation(heroMesh, onSweepMid, inverso = false) {
+    // Um corte novo toma o lugar do anterior.
+    function playSlash180Animation(heroMesh, onSweepMid) {
       const pivot = heroMesh.getObjectByName('SlashPivot');
       const arc = heroMesh.getObjectByName('SlashArc');
       if (!pivot) return Promise.resolve();
 
       return (async () => {
         const este = (heroMesh.userData.corte = (heroMesh.userData.corte ?? 0) + 1);
-        const lado = inverso ? -1 : 1;
         if (arc) arc.visible = true;
         let midFired = false;
         await animar(ESPADA.giroMs, (t) => {
-          if (este === heroMesh.userData.corte) pivot.rotation.y = lado * (-Math.PI / 2 + Math.PI * t);
+          if (este === heroMesh.userData.corte) pivot.rotation.y = -Math.PI / 2 + Math.PI * t;
           if (!midFired && t >= ESPADA.acertoEm) {
             midFired = true;
             if (onSweepMid) onSweepMid();
@@ -543,6 +546,13 @@ window.addEventListener('DOMContentLoaded', () => {
     const CAMERA_EM_PE = { pos: new THREE.Vector3(-15, 6.6, 202.2), lookAt: new THREE.Vector3(-0.6, 0.2, 200) };
     const CAMERA_DEITADO = { pos: new THREE.Vector3(-9.5, 3.6, 201.2), lookAt: new THREE.Vector3(1.5, 0.8, 200) };
     const cameraBatalha = () => (camera.aspect < 1 ? CAMERA_EM_PE : CAMERA_DEITADO);
+
+    const listaDeHabilidades = document.getElementById('battle-skills');
+    // Nos testes, todas as afinidades aparecem
+    const conheceAfinidade = (nome, elemento) => !!state.teste || !!state.descobertas[nome]?.includes(elemento);
+    const fraquezasConhecidas = (e) =>
+      Object.keys(ELEMENTOS).filter((el) => afinidadeDoInimigo(e.template, el) === 'fraco' && conheceAfinidade(e.name, el))
+        .map((el) => ELEMENTOS[el].icone).join('');
 
     const battleSystem = {
       phase: 'IDLE', // IDLE | PLAYER_TURN | ANIMATING | ENEMY_TURN
@@ -683,6 +693,7 @@ window.addEventListener('DOMContentLoaded', () => {
       setUiVisible(visible) {
         battlePlayerPanel.classList.toggle('actions-hidden', !visible);
         battleActions.classList.toggle('actions-hidden', !visible);
+        if (!visible) this.abrirHabilidades(false);
         battleTargets.classList.toggle('actions-hidden', !visible);
       },
 
@@ -725,7 +736,7 @@ window.addEventListener('DOMContentLoaded', () => {
           .map((e, idx) => {
             if (e.hp <= 0) return '';
             const active = idx === this.selectedTargetIdx;
-            return `<button data-target-idx="${idx}" class="glass-pill px-3 py-1 text-[11px] font-bold text-slate-800 border ${active ? 'target-pill-active' : ''}">${e.name}</button>`;
+            return `<button data-target-idx="${idx}" class="glass-pill px-3 py-1 text-[11px] font-bold text-slate-800 border ${active ? 'target-pill-active' : ''}">${e.name} ${fraquezasConhecidas(e)}</button>`;
           })
           .join('');
 
@@ -733,6 +744,7 @@ window.addEventListener('DOMContentLoaded', () => {
           b.addEventListener('click', () => {
             this.selectedTargetIdx = Number(b.getAttribute('data-target-idx'));
             this.renderTargetPills();
+            if (listaDeHabilidades.style.display === 'grid') this.abrirHabilidades(true);
           });
         });
       },
@@ -740,12 +752,27 @@ window.addEventListener('DOMContentLoaded', () => {
       updateActionLabels() {
         const m = party[this.activePartyIdx];
         if (!m) return;
-        const { habilidade, cura } = VOCACOES[m.vocacao];
-        btnAttack.textContent = `${EQUIPAMENTOS[m.equipamento.arma].icone} Atacar (+${MP_ATAQUE_BASICO} MP)`;
-        btnSkill.textContent = `${habilidade.botao} (${habilidade.custo} MP)`;
-        btnCura.style.display = cura ? '' : 'none';
-        if (cura) btnCura.textContent = `💚 Cura (${cura.custo} MP)`;
-        btnAttack.style.gridColumn = cura ? '1 / -1' : '';
+        const elemento = ELEMENTOS[elementoDaArma(m)];
+        btnAttack.textContent = `${elemento.icone} Atacar (+${MP_ATAQUE_BASICO} MP)`;
+        btnSkill.textContent = '✨ Habilidades';
+        this.abrirHabilidades(false);
+      },
+
+      // Lista de habilidades no lugar dos botões. Mostra o que já se sabe do alvo escolhido.
+      abrirHabilidades(sim) {
+        battleActions.style.display = sim ? 'none' : '';
+        listaDeHabilidades.style.display = sim ? 'grid' : 'none';
+        if (!sim) return;
+        const m = party[this.activePartyIdx];
+        const alvo = this.activeEnemies[this.selectedTargetIdx];
+        const botoes = VOCACOES[m.vocacao].habilidades.map((id) => {
+          const h = HABILIDADES[id];
+          const sabe = h.elemento && conheceAfinidade(alvo.name, h.elemento);
+          const afinidade = sabe && afinidadeDoInimigo(alvo.template, h.elemento);
+          const nota = h.cura ? `+${h.cura} vida` : sabe ? AFINIDADES[afinidade].nome || 'Normal' : '?';
+          return `<button data-habilidade="${id}" data-afinidade="${afinidade || ''}" ${m.mp < h.custo ? 'disabled' : ''}><b>${h.cura ? '💚' : ELEMENTOS[h.elemento].icone} ${h.nome}</b><small>${h.custo} MP • ${nota}</small></button>`;
+        });
+        listaDeHabilidades.innerHTML = `${botoes.join('')}<button data-voltar="sim">Voltar</button>`;
       },
 
       async triggerEncounterTransition(enemyObj, initiator) {
@@ -839,6 +866,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         party.forEach((m) => {
           m.defending = false;
+          m.turnoExtra = false;
           m.mesh.position.copy(m.homePos);
           m.mesh.rotation.set(0, Math.PI / 2, 0);
           m.mesh.visible = m.hp > 0;
@@ -887,10 +915,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
       // Investida com câmera em 2 fases. Todos os tempos saem de um único início,
       // para o impacto acontecer exatamente quando a defesa espera.
-      // Ataque do inimigo e contra-ataque do grupo. ritmo: ms entre os impactos do inimigo, um a menos que o total de golpes.
-      // aoImpacto(tentativa, i) devolve true para encerrar a sequência antes do fim.
-      // Ataque do grupo: cada golpe pede um toque quando o quadrado fecha no alvo. O corte sai na hora do toque.
-      // Fora do tempo, ou sem toque, o alvo desvia. aoAcertar(i) devolve true se o alvo caiu.
+      // Ataque do inimigo. ritmo: ms até o segundo impacto; vazio é um golpe só.
+      // aoImpacto(tentativa) devolve (ou promete) true para encerrar antes do fim.
+      // Ataque do grupo: um golpe, que pede um toque quando o quadrado fecha no alvo. O corte sai na hora do toque.
+      // Fora do tempo, ou sem toque, o alvo desvia. 
       async atacar({ membro, alvo, aoAcertar, aoErrar }) {
         const { mesh, homePos: casa } = membro;
         const espada = mesh.getObjectByName('SlashPivot');
@@ -910,43 +938,36 @@ window.addEventListener('DOMContentLoaded', () => {
         const mira = criarMiraDeAtaque();
         mira.position.set(alvo.homePos.x, 0.9, alvo.homePos.z);
         let desvio = null;
-        for (let i = 0; i < GOLPES_POR_ATAQUE; i++) {
-          const lado = i % 2 ? -1 : 1;
-          const inicio = relogio.agora();
-          const preparo = ATAQUE_DO_GRUPO.preparoMs[i];
-          const a = { hora: inicio + preparo, toque: null };
-          const tocou = new Promise((resolver) => { a.avisar = resolver; });
-          this.ataque = a;
-          battleRoom.add(mira);
-          animar(preparo + JANELA_DE_ATAQUE.depois, (t) => {
-            if (this.ataque !== a) return;
-            const passou = t * (preparo + JANELA_DE_ATAQUE.depois);
-            mira.userData.mover(passou / preparo, avaliarAtaque(preparo - passou, JANELA_DE_ATAQUE) === 'acertou', camera);
-            const f = Math.min(1, passou / 200);
-            if (espada) espada.rotation.y = (-Math.PI / 2) * lado * f;
-            mesh.position.x = posto.x - 0.35 * f;
-          });
-          await Promise.race([tocou, relogio.esperarAte(a.hora + JANELA_DE_ATAQUE.depois)]);
-          this.ataque = null;
-          battleRoom.remove(mira);
+        const fecha = PREPARO_DO_ATAQUE_MS;
+        const a = { hora: relogio.agora() + fecha, toque: null };
+        const tocou = new Promise((resolver) => { a.avisar = resolver; });
+        this.ataque = a;
+        battleRoom.add(mira);
+        animar(fecha + JANELA_DE_ATAQUE.depois, (t) => {
+          if (this.ataque !== a) return;
+          const passou = t * (fecha + JANELA_DE_ATAQUE.depois);
+          mira.userData.mover(passou / fecha, avaliarAtaque(fecha - passou, JANELA_DE_ATAQUE) === 'acertou', camera);
+          const f = Math.min(1, passou / 200);
+          if (espada) espada.rotation.y = (-Math.PI / 2) * f;
+          mesh.position.x = posto.x - 0.35 * f;
+        });
+        await Promise.race([tocou, relogio.esperarAte(a.hora + JANELA_DE_ATAQUE.depois)]);
+        this.ataque = null;
+        battleRoom.remove(mira);
 
-          const acertou = a.toque !== null && avaliarAtaque(a.toque, JANELA_DE_ATAQUE) === 'acertou';
-          const partida = mesh.position.clone();
-          som.tocar('corte');
-          if (espada) playSlash180Animation(mesh, null, lado < 0);
-          if (!acertou) {
-            som.tocar('esquiva');
-            desvio = animar(DESVIO_MS, (p) => posarDesvio(alvo.mesh, alvo.homePos, p));
-            aoErrar(a.toque);
-          }
-          await animar(ESPADA.giroMs * ESPADA.acertoEm, (p) => mesh.position.lerpVectors(partida, chegada, p));
-          const caiu = acertou && aoAcertar(i);
-          if (acertou) triggerHitStop(caiu || i === GOLPES_POR_ATAQUE - 1 ? 130 : 60);
-          if (caiu) break;
-          if (i < GOLPES_POR_ATAQUE - 1) {
-            await relogio.esperar(ESPADA.giroMs);
-            await animar(ATAQUE_DO_GRUPO.recuoMs, (p) => mesh.position.lerpVectors(chegada, posto, p));
-          }
+        const acertou = a.toque !== null && avaliarAtaque(a.toque, JANELA_DE_ATAQUE) === 'acertou';
+        const partida = mesh.position.clone();
+        som.tocar('corte');
+        playSlash180Animation(mesh); // sem espada, não faz nada
+        if (!acertou) {
+          som.tocar('esquiva');
+          desvio = animar(DESVIO_MS, (p) => posarDesvio(alvo.mesh, alvo.homePos, p));
+          aoErrar(a.toque);
+        }
+        await animar(ESPADA.giroMs * ESPADA.acertoEm, (p) => mesh.position.lerpVectors(partida, chegada, p));
+        if (acertou) {
+          aoAcertar();
+          triggerHitStop(130);
         }
         descartar(mira);
         await relogio.esperar(INVESTIDA_DO_GRUPO.pausaMs);
@@ -965,58 +986,52 @@ window.addEventListener('DOMContentLoaded', () => {
         a.avisar();
       },
 
-      async investir({
-        mesh, casa, alvo, defensor, doJogador, preparoMs = 0, avancoMs = INVESTIDA_DO_GRUPO.avancoMs,
-        ritmo = [], aoAvancar = () => {}, aoImpacto
-      }) {
+      async investir({ mesh, casa, alvo, defensor, preparoMs, avancoMs, ritmo, aoImpacto }) {
         const inicio = relogio.agora();
         const inicioAvanco = inicio + CAMERA_MS + preparoMs;
         let impacto = inicioAvanco + avancoMs;
-        if (!doJogador) this.openReactionWindow(inicio, impacto, defensor);
+        this.openReactionWindow(inicio, impacto, defensor);
 
         // Fase 1: frente do atacante
         this.cameraOverride = {
-          pos: new THREE.Vector3(doJogador ? -1.2 : 1.2, doJogador ? 2.1 : 2.0, 202.2 + casa.z * 0.5),
+          pos: new THREE.Vector3(1.2, 2.0, 202.2 + casa.z * 0.5),
           lookAt: new THREE.Vector3(casa.x, 1.0, 200 + casa.z)
         };
         await relogio.esperarAte(inicio + CAMERA_MS);
 
-        // Fase 2: sempre atrás do grupo no ataque inimigo, para o golpe vir de frente
+        // Fase 2: sempre atrás do grupo, para o golpe vir de frente
         this.cameraOverride = {
           pos: cameraBatalha().pos,
           lookAt: cameraBatalha().lookAt
         };
-        if (preparoMs > 0) {
-          som.tocar('aviso');
-          // Aviso visual: o inimigo se encolhe e recua antes de saltar
-          await animar(
-            preparoMs,
-            (p) => {
-              const f = Math.sin((p * Math.PI) / 2);
-              mesh.scale.set(1 + 0.22 * f, 1 - 0.35 * f, 1 + 0.22 * f);
-              mesh.position.x = casa.x + (doJogador ? -0.5 : 0.5) * f;
-            },
-            inicio + CAMERA_MS
-          );
-          mesh.scale.set(1, 1, 1);
-        }
+        som.tocar('aviso');
+        // Aviso visual: o inimigo se encolhe e recua antes de saltar
+        await animar(
+          preparoMs,
+          (p) => {
+            const f = Math.sin((p * Math.PI) / 2);
+            mesh.scale.set(1 + 0.22 * f, 1 - 0.35 * f, 1 + 0.22 * f);
+            mesh.position.x = casa.x + 0.5 * f;
+          },
+          inicio + CAMERA_MS
+        );
+        mesh.scale.set(1, 1, 1);
 
         const partida = mesh.position.clone();
         const chegada = casa.clone().lerp(alvo, 0.86);
-        aoAvancar();
-        som.tocar(doJogador ? 'corte' : 'salto');
+        som.tocar('salto');
         await animar(avancoMs, (p) => mesh.position.lerpVectors(partida, chegada, p), inicioAvanco);
 
         const recuado = chegada.clone();
         recuado.x += 1.5;
         for (let i = 0; ; i++) {
-          if (!doJogador) await esperarDecisao(relogio, impacto, janela, this.golpe.gestoFeito);
-          const acabou = aoImpacto(doJogador ? null : this.closeReactionWindow(), i) || i === ritmo.length;
-          triggerHitStop(acabou ? 130 : 60);
+          await esperarDecisao(relogio, impacto, janela, this.golpe.gestoFeito);
+          const acabou = (await aoImpacto(this.closeReactionWindow())) || i === ritmo.length;
           if (acabou) break;
 
-          // O próximo impacto conta a partir do anterior, e a janela abre já: nenhum toque se perde no meio
-          impacto += ritmo[i];
+          // O próximo impacto conta a partir do anterior, ou do fim do contra-ataque. A janela abre já:
+          // nenhum toque se perde no meio
+          impacto = Math.max(impacto, relogio.agora() - toleranciaFinal(janela)) + ritmo[i];
           this.openReactionWindow(relogio.agora(), impacto, defensor);
           const salto = Math.min(avancoMs, ritmo[i] * 0.4);
           const comeco = relogio.agora();
@@ -1030,12 +1045,53 @@ window.addEventListener('DOMContentLoaded', () => {
           som.tocar('salto');
           await animar(salto, (p) => mesh.position.lerpVectors(recuado, chegada, p), impacto - salto);
         }
-        await relogio.esperar(doJogador ? INVESTIDA_DO_GRUPO.pausaMs : 260);
-        await animar(doJogador ? INVESTIDA_DO_GRUPO.voltaMs : 480, (p) => mesh.position.lerpVectors(chegada, casa, p));
+        await relogio.esperar(260);
+        await animar(480, (p) => mesh.position.lerpVectors(chegada, casa, p));
         this.cameraOverride = null;
       },
 
-      async performPartyAction(slot) {
+      // Contra-ataque: revida ali mesmo, com o inimigo ainda perto. Sempre acerta e é sempre físico.
+      async revidar(membro, inimigo) {
+        this.poseAtual++; // solta a pose de guarda
+        const { mesh, homePos } = membro;
+        posarParry(mesh, homePos, 1);
+        const alvoX = inimigo.mesh.position.x;
+        som.tocar('corte');
+        playSlash180Animation(mesh);
+        await animar(CONTRA_ATAQUE.idaMs, (p) => { mesh.position.x = homePos.x + 0.6 * p; });
+        som.tocar('feroz');
+        this.ferir(inimigo, Math.round(membro.atk * CONTRA_ATAQUE.poder) + Math.floor(Math.random() * 5), 'fisico');
+        triggerHitStop(90);
+        await animar(CONTRA_ATAQUE.voltaMs, (p) => {
+          mesh.position.x = homePos.x + 0.6 * (1 - p);
+          inimigo.mesh.position.x = alvoX + Math.sin(p * Math.PI) * 0.7;
+        });
+      },
+
+      // Aplica um golpe do grupo em um inimigo, com o elemento. atacante: quem leva o golpe de volta, se refletir.
+      // Devolve a afinidade.
+      ferir(inimigo, bruto, elemento, atacante = null) {
+        const afinidade = afinidadeDoInimigo(inimigo.template, elemento);
+        const { dano, cura, volta } = resolverGolpe(bruto, afinidade);
+        const { cor } = ELEMENTOS[elemento];
+        const { x, z } = inimigo.mesh.position;
+        const por = (texto, corDoTexto, y) => spawnDamagePopup(new THREE.Vector3(x, y, 200 + z), texto, corDoTexto);
+        if (AFINIDADES[afinidade].aviso) por(AFINIDADES[afinidade].aviso, afinidade === 'fraco' ? '#fde047' : '#cbd5e1', 1.95);
+        if (dano) por(`-${dano}`, cor, 1.15);
+        if (cura) por(`+${cura}`, '#4ade80', 1.15);
+        inimigo.hp = Math.min(inimigo.maxHp, Math.max(0, inimigo.hp - dano + cura));
+        if (volta && atacante) {
+          // Golpe refletido machuca, mas nunca derruba
+          atacante.hp = Math.max(1, atacante.hp - volta);
+          spawnDamagePopup(new THREE.Vector3(atacante.mesh.position.x, 1.9, 200 + atacante.mesh.position.z), `-${volta}`, '#f43f5e');
+          som.tocar('dano');
+        }
+        if (!state.teste) anotarDescoberta(state.descobertas, inimigo.name, elemento);
+        if (inimigo.hp <= 0) this.sumir(inimigo);
+        return afinidade;
+      },
+
+      async performPartyAction(slot, idDaHabilidade) {
         if (this.phase !== 'PLAYER_TURN') return;
         const member = party[this.activePartyIdx];
         const target = this.activeEnemies[this.selectedTargetIdx];
@@ -1069,21 +1125,22 @@ window.addEventListener('DOMContentLoaded', () => {
         this.phase = 'ANIMATING';
         this.setUiVisible(false);
 
-        const { habilidade, cura } = VOCACOES[member.vocacao];
-        if (slot === 'cura') {
-          if (!cura || member.mp < cura.custo) {
-            battleLog.textContent = 'MP insuficiente!';
-            await relogio.esperar(500);
-            this.beginPlayerTurn();
-            return;
-          }
-          member.mp -= cura.custo;
-          som.tocar('cura');
-          battleLog.textContent = `${member.name} lançou Cura no grupo!`;
+        const habilidade = slot === 'skill' ? HABILIDADES[idDaHabilidade] : null;
+        if (habilidade && member.mp < habilidade.custo) {
+          battleLog.textContent = 'MP insuficiente!';
+          await relogio.esperar(500);
+          this.beginPlayerTurn();
+          return;
+        }
+        if (habilidade) member.mp -= habilidade.custo;
+
+        if (habilidade?.cura) {
+          som.tocar(habilidade.som);
+          battleLog.textContent = `${member.name} usou ${habilidade.nome} no grupo!`;
           party.forEach((m) => {
             if (m.hp > 0) {
-              m.hp = Math.min(m.maxHp, m.hp + cura.vida);
-              spawnDamagePopup(new THREE.Vector3(m.homePos.x, 1.8, 200 + m.homePos.z), `+${cura.vida}`, '#4ade80');
+              m.hp = Math.min(m.maxHp, m.hp + habilidade.cura);
+              spawnDamagePopup(new THREE.Vector3(m.homePos.x, 1.8, 200 + m.homePos.z), `+${habilidade.cura}`, '#4ade80');
             }
           });
           await relogio.esperar(800);
@@ -1092,50 +1149,27 @@ window.addEventListener('DOMContentLoaded', () => {
           return;
         }
 
-        const isSkill = slot === 'skill';
-        if (isSkill && member.mp < habilidade.custo) {
-          battleLog.textContent = 'MP insuficiente!';
-          await relogio.esperar(500);
-          this.beginPlayerTurn();
-          return;
-        }
-        if (isSkill) member.mp -= habilidade.custo;
-
-        const baseDmg = isSkill ? Math.round(member.atk * habilidade.poder) : member.atk;
-        const danos = dividirDano(baseDmg + Math.floor(Math.random() * 6), GOLPES_POR_ATAQUE);
-
-        battleLog.textContent = `${member.name} usou ${isSkill ? habilidade.nome : 'Ataque'}!`;
-
-        const nome = battleLog.textContent;
+        const elemento = habilidade ? habilidade.elemento : elementoDaArma(member);
+        const bruto = Math.round(member.atk * (habilidade?.poder ?? 1)) + Math.floor(Math.random() * 6);
+        const nome = `${member.name} usou ${habilidade ? habilidade.nome : 'Ataque'}!`;
         battleLog.textContent = `${nome} Toque quando o quadrado fechar`;
-        const aviso = (texto, cor, i = 0) =>
-          spawnDamagePopup(new THREE.Vector3(target.homePos.x, 1.4 + i * 0.45, 200 + target.homePos.z + i * 0.5), texto, cor);
-        let ganhouMp = false;
+        let afinidade = null;
         await this.atacar({
           membro: member,
           alvo: target,
           aoErrar: (toque) => {
-            aviso('ERROU!', '#e2e8f0', 1);
+            spawnDamagePopup(new THREE.Vector3(target.homePos.x, 1.85, 200 + target.homePos.z), 'ERROU!', '#e2e8f0');
             const ms = Math.abs(Math.round(toque));
             battleLog.textContent =
               toque === null ? `${target.name} desviou! Faltou tocar`
               : toque > 0 ? `${target.name} desviou! Cedo demais (${ms} ms antes)`
               : `${target.name} desviou! Tarde demais (${ms} ms depois)`;
           },
-          aoAcertar: (i) => {
-            target.hp = Math.max(0, target.hp - danos[i]);
-            som.tocar(isSkill ? habilidade.som : 'acerto');
-            aviso(`-${danos[i]}`, isSkill ? '#fb923c' : '#fef08a', i);
-            battleLog.textContent = nome;
-            // O MP do ataque básico vem uma vez só, no primeiro golpe que acerta
-            if (!isSkill && !ganhouMp) {
-              ganhouMp = true;
-              const mpGanho = recuperarMpDoAtaque(member);
-              if (mpGanho > 0) battleLog.textContent = `${nome} +${mpGanho} MP`;
-            }
-            if (target.hp > 0) return false;
-            this.sumir(target);
-            return true;
+          aoAcertar: () => {
+            afinidade = this.ferir(target, bruto, elemento, member);
+            som.tocar(habilidade ? habilidade.som : 'acerto');
+            const mpGanho = habilidade ? 0 : recuperarMpDoAtaque(member);
+            battleLog.textContent = `${nome}${mpGanho ? ` +${mpGanho} MP` : ''}`;
           }
         });
 
@@ -1144,13 +1178,21 @@ window.addEventListener('DOMContentLoaded', () => {
           return;
         }
 
-        this.activePartyIdx++;
+        if (ganhaTurno(afinidade, member.turnoExtra)) {
+          member.turnoExtra = true;
+          som.tocar('esquivaPerfeita');
+          mostrarFaixa('turno', `${member.name} age de novo`, 750);
+          await relogio.esperar(450);
+        } else {
+          this.activePartyIdx++;
+        }
         this.beginPlayerTurn();
       },
 
       async runEnemyTurns() {
         this.phase = 'ENEMY_TURN';
         this.setUiVisible(false);
+        for (const m of party) m.turnoExtra = false;
 
         for (const en of this.activeEnemies) {
           if (en.hp <= 0) continue;
@@ -1158,25 +1200,24 @@ window.addEventListener('DOMContentLoaded', () => {
           if (livingAllies.length === 0) break;
 
           const victim = livingAllies[Math.floor(Math.random() * livingAllies.length)];
-          const raw = en.atk + Math.floor(Math.random() * 4);
-          const danos = dividirDano(danoRecebido(raw, victim.defending), GOLPES_POR_ATAQUE);
+          const { elemento } = en.template;
+          const { icone, nome: nomeDoElemento, cor: corDoElemento } = ELEMENTOS[elemento];
+          // Inimigo forte às vezes emenda um segundo golpe. Só dá para saber vendo.
+          const duplo = en.golpe.ritmo.length > 0 && Math.random() * 100 < GOLPE_DUPLO.chance;
 
-          battleLog.textContent = `${en.name} atacou ${victim.name}!`;
-          const resultados = [];
+          battleLog.textContent = `${en.name} atacou ${victim.name}! ${icone} ${nomeDoElemento}`;
 
           await this.investir({
             mesh: en.mesh,
             casa: en.homePos,
             alvo: victim.homePos,
             defensor: victim,
-            doJogador: false,
             ...en.golpe,
-            aoImpacto: (tentativa, i) => {
+            ritmo: duplo ? en.golpe.ritmo : [],
+            aoImpacto: async (tentativa) => {
               const resultado = tentativa ? tentativa.resultado : 'falhou';
-              resultados.push(resultado);
-              const semErro = resultados.every((x) => x === 'parry'); // ainda vale o contra-ataque
-              const aviso = (texto, cor) =>
-                spawnDamagePopup(new THREE.Vector3(victim.homePos.x, 1.95, 200 + victim.homePos.z), texto, cor);
+              const aviso = (texto, cor, y = 1.95) =>
+                spawnDamagePopup(new THREE.Vector3(victim.homePos.x, y, 200 + victim.homePos.z), texto, cor);
 
               if (resultado === 'parry') {
                 som.tocar('parry');
@@ -1186,8 +1227,10 @@ window.addEventListener('DOMContentLoaded', () => {
                 setTimeout(() => battleFlash.classList.remove('parry'), 160);
                 triggerHitStop(160);
                 if (navigator.vibrate) navigator.vibrate(20);
-                aviso(semErro ? `PARRY ${i + 1}/${GOLPES_POR_ATAQUE}` : 'PARRY!', '#fde047');
-                battleLog.textContent = `${victim.name} deu PARRY! +${MP_POR_PARRY} MP`;
+                aviso('PARRY!', '#fde047', 2.6);
+                battleLog.textContent = `${victim.name} deu PARRY e revidou! +${MP_POR_PARRY} MP`;
+                await this.revidar(victim, en);
+                return en.hp <= 0;
               } else if (resultado === 'esquiva' || resultado === 'esquivaPerfeita') {
                 const perfeita = resultado === 'esquivaPerfeita';
                 aviso(perfeita ? 'PERFEITA!' : 'ESQUIVA!', '#38bdf8');
@@ -1196,9 +1239,13 @@ window.addEventListener('DOMContentLoaded', () => {
                   : `${victim.name} esquivou!`;
                 if (perfeita) som.tocar('esquivaPerfeita');
               } else {
-                victim.hp = Math.max(state.teste?.imortal ? 1 : 0, victim.hp - danos[i]);
+                const afinidade = afinidadeDaPessoa(victim, elemento);
+                const bruto = (en.atk + Math.floor(Math.random() * 4)) * (duplo ? GOLPE_DUPLO.poder : 1);
+                const { dano } = resolverGolpe(danoRecebido(Math.round(bruto), victim.defending), afinidade);
+                victim.hp = Math.max(state.teste?.imortal ? 1 : 0, victim.hp - dano);
                 som.tocar('dano');
-                aviso(`-${danos[i]}`, '#f43f5e');
+                aviso(`-${dano}`, '#f43f5e');
+                if (AFINIDADES[afinidade].aviso) aviso(AFINIDADES[afinidade].aviso, corDoElemento, 2.7);
                 if (tentativa) {
                   const ms = Math.abs(Math.round(tentativa.toque));
                   battleLog.textContent =
@@ -1206,40 +1253,14 @@ window.addEventListener('DOMContentLoaded', () => {
                 }
                 if (victim.hp <= 0) victim.mesh.visible = false;
               }
+              triggerHitStop(130);
               return victim.hp <= 0;
             }
           });
 
-          if (mereceContraAtaque(resultados, GOLPES_POR_ATAQUE) && en.hp > 0 && victim.hp > 0) {
-            const counterDmg = Math.round(victim.atk * 1.45) + Math.floor(Math.random() * 5);
-            battleLog.textContent = `CONTRA-ATAQUE de ${victim.name}!`;
-            await this.investir({
-              mesh: victim.mesh,
-              casa: victim.homePos,
-              alvo: en.homePos,
-              doJogador: true,
-              aoAvancar: () => {
-                playSlash180Animation(victim.mesh); // sem espada, não faz nada
-              },
-              aoImpacto: () => {
-                en.hp = Math.max(0, en.hp - counterDmg);
-                som.tocar('feroz');
-                spawnDamagePopup(
-                  new THREE.Vector3(en.homePos.x, 1.85, 200 + en.homePos.z),
-                  `-${counterDmg}`,
-                  '#fde047'
-                );
-                if (en.hp <= 0) {
-                  this.sumir(en);
-                  en.hpEl.style.display = 'none';
-                }
-              }
-            });
-
-            if (this.activeEnemies.every((e) => e.hp <= 0)) {
-              await this.vencer('Vitória com contra-ataque!');
-              return;
-            }
+          if (this.activeEnemies.every((e) => e.hp <= 0)) {
+            await this.vencer('Vitória com contra-ataque!');
+            return;
           }
 
           if (party.every((m) => m.hp <= 0)) {
@@ -1573,7 +1594,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const linhas = [`${BIOMAS[c.biome].nome}, ${chao}, nível ${c.nivel} • x ${x.toFixed(0)}, z ${z.toFixed(0)}`];
       if (perto) {
         const { preparoMs, avancoMs, ritmo } = perto.golpe;
-        linhas.unshift(`${perto.name} • Vida ${perto.hp} • ATQ ${perto.atk}\nPreparo ${preparoMs} ms • Avanço ${avancoMs} ms\nRitmo ${ritmo.join(' e ')} ms`);
+        linhas.unshift(`${perto.name} • Vida ${perto.hp} • ATQ ${perto.atk}\nPreparo ${preparoMs} ms • Avanço ${avancoMs} ms${ritmo.length ? `\nPode dar 2 golpes: ${ritmo[0]} ms` : ''}\nGolpe ${ELEMENTOS[perto.elemento].icone} • ${Object.entries(perto.afinidades).map(([e, a]) => `${ELEMENTOS[e].icone} ${AFINIDADES[a].nome}`).join(' • ')}`);
       }
       const texto = linhas.join('\n');
       const ficha = porId('teste-info');
@@ -1581,9 +1602,14 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     btnAttack.addEventListener('click', () => battleSystem.performPartyAction('attack'));
-    btnSkill.addEventListener('click', () => battleSystem.performPartyAction('skill'));
+    btnSkill.addEventListener('click', () => battleSystem.phase === 'PLAYER_TURN' && battleSystem.abrirHabilidades(true));
+    listaDeHabilidades.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || battleSystem.phase !== 'PLAYER_TURN') return;
+      if (b.dataset.voltar) battleSystem.abrirHabilidades(false);
+      else battleSystem.performPartyAction('skill', b.dataset.habilidade);
+    });
     btnDefend.addEventListener('click', () => battleSystem.performPartyAction('defend'));
-    btnCura.addEventListener('click', () => battleSystem.performPartyAction('cura'));
     btnFlee.addEventListener('click', () => battleSystem.performPartyAction('flee'));
 
     // Gestos de reação: toque = PARRY, deslizar para baixo = ESQUIVA.
@@ -2342,6 +2368,7 @@ window.addEventListener('DOMContentLoaded', () => {
         grupo: party,
         reserva: state.reserva,
         bau: state.bau,
+        descobertas: state.descobertas,
         cristais: state.crystals,
         mochila: state.mochila,
         coletados: coletaveis.map((c) => c.collected),
@@ -2361,6 +2388,7 @@ window.addEventListener('DOMContentLoaded', () => {
       party.splice(0, party.length, ...(dados ? dados.grupo.map(recalcular) : GRUPO_INICIAL.map((id) => criarMembro(id))));
       state.reserva = dados ? dados.reserva.map(recalcular) : [];
       state.bau = { ...dados?.bau };
+      state.descobertas = { ...dados?.descobertas };
       montarGrupo();
       state.crystals = dados?.cristais ?? 0;
       state.tempo = dados?.tempo ?? 0;

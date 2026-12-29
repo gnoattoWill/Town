@@ -69,6 +69,8 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Regras de descanso: cura, MP, derrota, cristais dos slimes e reaparecimento (GDD, seções 4.6 e 7)
 - [x] Decidir em que gastar os cristais: equipamento e recrutamento
 - [x] Personalização, equipamento e armas, com os mesmos dados para grupo, recrutas e NPCs
+- [x] Elementos com fraqueza, resistência e turno extra
+- [x] Contra-ataque a cada parry, inimigos fortes com até 2 golpes e ataque do grupo com 1
 - [x] Mochila em grade com usar, descartar e descrição
 - [x] NPC de recrutamento e ferreiro no acampamento
 - [ ] Tela de calibração

@@ -1,6 +1,9 @@
 // Conteúdo dos painéis de personagem, loja e recrutamento. Só monta o texto da página; quem liga os botões é o main.js.
 import { APARENCIA, MAX_DO_NOME } from '../data/aparencia.js';
 import { EQUIPAMENTOS, LUGARES } from '../data/equipamentos.js';
+import { AFINIDADES, ELEMENTOS } from '../data/elementos.js';
+import { HABILIDADES } from '../data/habilidades.js';
+import { afinidadeDaPessoa } from '../combat/elementos.js';
 import { ITENS } from '../data/itens.js';
 import { podeUsar } from '../combat/mochila.js';
 import { compararPeca } from '../core/personagem.js';
@@ -8,7 +11,16 @@ import { MAX_NO_GRUPO, PESSOAS, RECRUTAVEIS, VOCACOES } from '../data/pessoas.js
 
 const ATRIBUTOS = [['atk', 'ATQ'], ['vida', 'vida'], ['mp', 'MP']];
 const bonus = (e) =>
-  ATRIBUTOS.filter(([k]) => e[k]).map(([k, n]) => `+${e[k]} ${n}`).join(' • ') || 'Sem bônus';
+  [
+    ...ATRIBUTOS.filter(([k]) => e[k]).map(([k, n]) => `+${e[k]} ${n}`),
+    ...(e.elemento ? [`Golpe de ${ELEMENTOS[e.elemento].nome} ${ELEMENTOS[e.elemento].icone}`] : []),
+    ...(e.resiste ? [`Resiste a ${ELEMENTOS[e.resiste].nome} ${ELEMENTOS[e.resiste].icone}`] : [])
+  ].join(' • ') || 'Sem bônus';
+const afinidades = (m) =>
+  Object.entries(ELEMENTOS).map(([e, { icone, nome }]) => [afinidadeDaPessoa(m, e), `${icone} ${nome}`])
+    .filter(([a]) => a !== 'normal').map(([a, texto]) => `${AFINIDADES[a].nome}: ${texto}`).join(' • ');
+const nomesDasHabilidades = (vocacao) =>
+  VOCACOES[vocacao].habilidades.map((id) => `${ELEMENTOS[HABILIDADES[id].elemento]?.icone ?? '💚'} ${HABILIDADES[id].nome}`).join(' • ');
 const atributos = (m) => `❤️ ${m.maxHp} vida • 💧 ${m.maxMp} MP • ⚔️ ${m.atk} ATQ`;
 
 export function painelDeAparencia(m) {
@@ -33,7 +45,7 @@ export function painelDeEquipamento(m, bau) {
     if (usando && lugar !== 'arma') botoes.push(`<button class="linha" data-equipar="" data-lugar="${lugar}"><i>✖️</i><span>Tirar</span></button>`);
     return `<h3>${nome}</h3>${botoes.join('') || '<p>Nada aqui ainda. O ferreiro do acampamento vende.</p>'}`;
   });
-  return `<p class="resumo">${VOCACOES[m.vocacao].nome} • nível ${m.level}<br>${atributos(m)}</p>${lugares.join('')}`;
+  return `<p class="resumo">${VOCACOES[m.vocacao].nome} • nível ${m.level}<br>${atributos(m)}<br>${afinidades(m)}<br>${nomesDasHabilidades(m.vocacao)}</p>${lugares.join('')}`;
 }
 
 export function painelDaLoja(cristais, bau, todos) {
@@ -57,8 +69,7 @@ export function painelDeRecrutamento(cristais, grupo, reserva) {
   const novos = RECRUTAVEIS.filter((id) => ![...grupo, ...reserva].some((m) => m.id === id)).map((id) => {
     const p = PESSOAS[id];
     const v = VOCACOES[p.vocacao];
-    const cura = v.cura ? `, Cura de ${v.cura.vida}` : '';
-    return `<button class="linha" data-recrutar="${id}" ${cristais < p.custo ? 'disabled' : ''}><i>👤</i><span>${p.nome} • ${v.nome}<small>${p.texto}<br>${v.habilidade.nome}${cura}</small></span><em>${p.custo} 💎</em></button>`;
+    return `<button class="linha" data-recrutar="${id}" ${cristais < p.custo ? 'disabled' : ''}><i>👤</i><span>${p.nome} • ${v.nome}<small>${p.texto}<br>${nomesDasHabilidades(p.vocacao)}</small></span><em>${p.custo} 💎</em></button>`;
   });
   return `<h3>Seu grupo (${grupo.length} de ${MAX_NO_GRUPO})</h3>${meus.join('')}${cheio ? '<p>Grupo cheio: para levar outra pessoa, deixe alguém aqui antes. Quem for recrutado agora espera no acampamento.</p>' : ''}<h3>Para recrutar</h3>${novos.join('') || '<p>Todos já estão com você!</p>'}`;
 }

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.19 (mochila em grade) |
+| Versão | 0.20 (elementos e contra-ataque por parry) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -59,25 +59,43 @@ Cidade → preparar grupo → explorar área → batalha → recompensa → melh
 
 `[JÁ EXISTE]` O grupo age primeiro, um personagem por vez; depois cada inimigo vivo ataca. Se um slime encostar no jogador no mapa, é emboscada e os inimigos começam. Se o jogador acertar primeiro, o grupo começa.
 
-- **Turno do jogador:** Atacar, Habilidade (custa MP), Defender ou Fugir. Quem tem vocação de Magia ou Cura ganha também o botão Cura.
-- **Sequência:** todo ataque, do grupo ou do inimigo, tem **2 golpes** no mesmo alvo. O dano do ataque é repartido entre eles. Se o alvo cai, a sequência acaba. `[JÁ EXISTE]` Meta: sequências de 1 a 5 golpes.
+- **Turno do jogador:** Atacar, Habilidade (custa MP), Defender ou Fugir. As habilidades abrem em lista e mudam com a vocação.
+- **Golpes:** o grupo dá **1 golpe** por ataque. Inimigo fraco dá 1; inimigo forte tem 60% de chance de emendar um segundo, cada um com 65% do ATQ. Se o alvo cai, a sequência acaba. `[JÁ EXISTE]` Meta: sequências de 1 a 5 golpes.
 - **Meta:** ordem definida pela Velocidade e visível na tela `[PROPOSTA]`.
 - Vitória quando todos os inimigos caem; derrota quando o grupo inteiro cai.
 
 ### 4.1.1 Ataque com tempo certo
 
-`[JÁ EXISTE]` Vale para Atacar, Cajado e as habilidades de dano. Em cada um dos 2 golpes, um quadrado fecha sobre o alvo e o jogador toca quando ele encosta na moldura.
+`[JÁ EXISTE]` Vale para Atacar e as habilidades de dano. Um quadrado fecha sobre o alvo em 450 ms e o jogador toca quando ele encosta na moldura.
 
 | Toque | Resultado |
 |---|---|
 | De 140 ms antes até 120 ms depois | Acerta |
 | Fora disso, ou sem tocar | Erra: o inimigo desvia e não leva dano |
-| Mais de 350 ms antes | Ignorado, não gasta a tentativa |
+| Mais de 300 ms antes | Ignorado, não gasta a tentativa |
 
-- Uma tentativa por golpe. O corte sai no instante do toque.
-- Errar um golpe não impede o outro. Habilidade errada gasta o MP.
-- O contra-ataque é automático e sempre acerta: já foi ganho com os parries.
+- Uma tentativa por ataque. O corte sai no instante do toque.
+- Habilidade errada gasta o MP e não revela a afinidade do inimigo.
+- O contra-ataque é automático e sempre acerta: já foi ganho com o parry.
 - Valores em `src/data/golpes.js`; regra em `src/combat/ataque.js`.
+
+### 4.1.2 Elementos
+
+`[JÁ EXISTE]` Inspirado em Shin Megami Tensei. São sete: Físico ⚔️, Fogo 🔥, Gelo ❄️, Raio ⚡, Vento 🌪️, Luz 🌟 e Trevas 🌑.
+
+| Afinidade | Efeito |
+|---|---|
+| Fraco | 150% do dano e **mais um turno** para quem atacou |
+| Resiste | 50% do dano |
+| Anula | Nenhum dano |
+| Absorve | O inimigo recupera vida |
+| Reflete | O dano volta para quem atacou, sem derrubar |
+
+- O turno extra vale uma vez por pessoa em cada rodada.
+- Atacar usa o elemento da arma; sem elemento, é físico. Nenhum inimigo anula, absorve ou reflete físico, para nunca travar uma luta.
+- O golpe do inimigo também tem elemento, e cada pessoa tem uma fraqueza e uma resistência. Roupa que resiste cobre a fraqueza. Inimigo não ganha turno extra.
+- A lista de habilidades mostra `?` até o jogador acertar aquele elemento naquele inimigo. O que foi descoberto fica salvo, e as fraquezas aparecem ao lado do nome do alvo.
+- Valores em `src/data/elementos.js`, `habilidades.js`, `inimigos.js`, `pessoas.js` e `equipamentos.js`; regra em `src/combat/elementos.js`.
 
 ### 4.2 Defesa em tempo real
 
@@ -88,7 +106,7 @@ Controle por gestos em qualquer parte da tela, jogável com um dedo. `[JÁ EXIST
 | **Esquiva** | Deslizar para baixo | Fácil | Evita o dano |
 | **Esquiva perfeita** | Deslizar dentro da janela do parry | Difícil | Evita o dano e avisa que naquele tempo o parry também acerta |
 | **Parry** | Toque | Difícil | Evita o dano daquele golpe e dá +3 MP |
-| **Contra-ataque** | Automático | Exige parry nos **2** golpes da sequência; esquiva não conta | 145% do ataque, em um golpe só |
+| **Contra-ataque** | Automático | Sai na hora, a **cada** parry; esquiva não conta | 100% do ATQ, físico |
 | **Pulo** (fase posterior) | Deslizar para cima | Médio | Única defesa contra golpes de área marcados |
 
 O que vale é o instante em que o dedo **encosta** na tela. O movimento depois só decide se foi toque ou deslize.
@@ -146,12 +164,12 @@ A pausa e a câmera lenta devem congelar também o relógio do combate, para nã
 
 ### 4.6 Mana (MP)
 
-`[JÁ EXISTE]` Habilidades custam 10 MP. O MP volta de quatro formas:
+`[JÁ EXISTE]` Habilidades custam de 8 a 14 MP. O MP volta de quatro formas:
 
 | Como | Quanto |
 |---|---|
-| Ataque básico (Atacar ou Cajado) | +3 para quem atacou, se acertar pelo menos um golpe |
-| Parry | +3 por golpe aparado (6 na sequência toda) |
+| Ataque básico (Atacar) | +3 para quem atacou, se acertar |
+| Parry | +3 por golpe aparado |
 | Descansar na fogueira | enche o do grupo todo |
 | Subir de nível | enche o de quem subiu |
 
@@ -210,7 +228,7 @@ Cada nível dá +15 de vida, +5 de MP e +4 de ataque.
 
 - Preparo é o tempo em que o inimigo se encolhe; avanço, do salto ao impacto. Preparo longo castiga quem toca cedo; preparo curto pede reflexo.
 - Campo é o bioma mais fácil; gelo e vulcão são os mais fortes.
-- Todos dão 2 golpes, cada um no seu ritmo (`ritmo`, em `src/data/inimigos.js`): o Lobo e o Slime Rubi emendam rápido, o Golem e o Slime Cobalto demoram. `[JÁ EXISTE]`
+- Cacto, Lobo, Pinguim, Golem, Morcego e Siri podem dar 2 golpes, cada um no seu ritmo (`ritmo`, em `src/data/inimigos.js`): o Lobo emenda rápido, o Golem demora. Os outros dão 1. `[JÁ EXISTE]`
 - `[PROPOSTA]` Um golpe especial para cada bioma.
 
 Depois: mais inimigos por bioma e um chefe com 2 fases que junta tudo.

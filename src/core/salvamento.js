@@ -29,7 +29,7 @@ const abrirMembro = (m) => {
 };
 const indices = (lista) => lista.flatMap((sim, i) => (sim ? [i] : []));
 
-export function empacotar({ grupo, reserva, bau, cristais, mochila, coletados, vencidos, descanso, posicao, tempo, quando, bioma }) {
+export function empacotar({ grupo, reserva, bau, descobertas, cristais, mochila, coletados, vencidos, descanso, posicao, tempo, quando, bioma }) {
   return {
     versao: VERSAO_DO_ARQUIVO,
     mundo: MUNDO,
@@ -39,6 +39,7 @@ export function empacotar({ grupo, reserva, bau, cristais, mochila, coletados, v
     grupo: grupo.map(guardarMembro),
     reserva: reserva.map(guardarMembro),
     bau: { ...bau },
+    descobertas,
     cristais,
     mochila: { ...mochila },
     coletados: indices(coletados),
@@ -71,6 +72,9 @@ export function abrir(texto) {
   d.grupo = d.grupo.map(abrirMembro);
   d.reserva = d.reserva.map(abrirMembro);
   d.bau = Object.fromEntries(Object.entries(d.bau).filter(([id]) => Object.hasOwn(EQUIPAMENTOS, id)));
+  // Entrou depois do formato 2, sem mudar o resto: se faltar ou vier estragado, começa vazio
+  const anotado = d.descobertas && typeof d.descobertas === 'object' ? Object.entries(d.descobertas) : [];
+  d.descobertas = Object.fromEntries(anotado.filter(([, lista]) => Array.isArray(lista)));
   return d.mundo === MUNDO ? d : { ...d, coletados: [], vencidos: [] };
 }
 

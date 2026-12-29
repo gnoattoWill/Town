@@ -9,7 +9,7 @@ const PARTY_INICIAL = ['hero', 'mage'].map((id) => criarMembro(id));
 import { LETRAS, TITULOS } from '../src/data/letras.js';
 
 const jogo = (extra = {}) => empacotar({
-  grupo: PARTY_INICIAL.map((m) => ({ ...m, mesh: {}, hp: 0 })), reserva: [criarMembro('teo', 3)], bau: { lanca: 1 }, cristais: 7, mochila: { erva: 2 },
+  grupo: PARTY_INICIAL.map((m) => ({ ...m, mesh: {}, hp: 0 })), reserva: [criarMembro('teo', 3)], bau: { lanca: 1 }, descobertas: { 'Slime Rubi': ['gelo'] }, cristais: 7, mochila: { erva: 2 },
   coletados: [true, false, true], vencidos: [false, true], descanso: 'gelo', posicao: [1.234, 5, 0.5],
   tempo: 61.4, quando: 1000, bioma: 'gelo', ...extra
 });
@@ -93,12 +93,12 @@ test('todas as letras dos títulos existem e têm 8 linhas iguais', () => {
 });
 
 test('salvamento da versão antiga abre com aparência e equipamento padrão', () => {
-  const { reserva, bau, ...antigo } = jogo();
+  const { reserva, bau, descobertas, ...antigo } = jogo();
   antigo.versao = 1;
   antigo.grupo = antigo.grupo.map(({ name, aparencia, equipamento, ...m }) => ({ ...m, level: 4 }));
   const d = abrir(JSON.stringify(antigo));
   assert.equal(d.versao, 2);
-  assert.deepEqual([d.reserva, d.bau], [[], {}]);
+  assert.deepEqual([d.reserva, d.bau, d.descobertas], [[], {}, {}]);
   assert.deepEqual(d.grupo.map((m) => [m.name, m.level, m.equipamento.arma]), [['Herói', 4, 'espada'], ['Maga', 4, 'cajado']]);
 });
 

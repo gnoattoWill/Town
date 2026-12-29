@@ -36,8 +36,3 @@ export function ganhosDeNivel(antes, membro) {
     atk: membro.atk - antes.atk
   };
 }
-
-// Reparte o dano de um ataque entre os golpes, sem perder nada no arredondamento. O último é o mais forte.
-export function dividirDano(total, golpes) {
-  return Array.from({ length: golpes }, (_, i) => Math.floor((total * (i + 1)) / golpes) - Math.floor((total * i) / golpes));
-}

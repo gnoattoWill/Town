@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JANELA, avaliarDefesa, calcularToque, esperarDecisao, mereceContraAtaque, toleranciaFinal } from '../src/combat/defesa.js';
-import { ganharXp, danoRecebido, dividirDano } from '../src/combat/regras.js';
-import { GOLPES_POR_ATAQUE, RITMO_MINIMO_MS } from '../src/data/golpes.js';
+import { JANELA, avaliarDefesa, calcularToque, esperarDecisao, toleranciaFinal } from '../src/combat/defesa.js';
+import { ganharXp, danoRecebido } from '../src/combat/regras.js';
+import { RITMO_MINIMO_MS } from '../src/data/golpes.js';
 import { INIMIGOS } from '../src/data/inimigos.js';
 import { criarRelogio } from '../src/core/relogio.js';
 
@@ -105,28 +105,12 @@ test('defender reduz o dano', () => {
   assert.equal(danoRecebido(20, true), 9);
 });
 
-test('o contra-ataque só sai com parry nos 2 golpes', () => {
-  const p = 'parry';
-  assert.equal(GOLPES_POR_ATAQUE, 2);
-  assert.equal(mereceContraAtaque([p, p], 2), true);
-  for (const ruim of [[p], [], [p, 'falhou'], ['esquiva', p], [p, 'esquivaPerfeita']]) {
-    assert.equal(mereceContraAtaque(ruim, 2), false);
-  }
-});
-
-test('dividir o dano entre os golpes não muda o total', () => {
-  for (let total = 0; total <= 200; total++) {
-    const d = dividirDano(total, 3);
-    assert.equal(d.reduce((a, b) => a + b), total);
-    assert.ok(Math.max(...d) - Math.min(...d) <= 1);
-  }
-  assert.deepEqual(dividirDano(23, 3), [7, 8, 8]);
-});
-
-test('todo inimigo dá 2 golpes, com tempo para se defender de cada um', () => {
+test('inimigo fraco dá um golpe; o forte pode dar dois, com tempo para se defender de cada um', () => {
   assert.ok(RITMO_MINIMO_MS >= n.esquivaAntes + toleranciaFinal(n));
-  for (const i of INIMIGOS) {
-    assert.equal(i.golpe.ritmo.length, GOLPES_POR_ATAQUE - 1, i.name);
-    assert.ok(i.golpe.ritmo.every((ms) => ms >= RITMO_MINIMO_MS), i.name);
-  }
+  const fortes = INIMIGOS.filter((i) => i.golpe.ritmo.length > 0);
+  const fracos = INIMIGOS.filter((i) => i.golpe.ritmo.length === 0);
+  assert.ok(fortes.length > 0 && fracos.length > 0);
+  for (const i of fortes) assert.ok(i.golpe.ritmo.length === 1 && i.golpe.ritmo[0] >= RITMO_MINIMO_MS, i.name);
+  assert.ok(fracos.every((i) => i.xp <= Math.min(...fortes.map((f) => f.xp))));
+  assert.ok(INIMIGOS.filter((i) => i.bioma === 'campo').every((i) => fracos.includes(i)));
 });
