@@ -112,7 +112,7 @@ test('salvamento com pessoa desconhecida ou repetida não abre; escolha inválid
   const m = abrir(JSON.stringify(d)).grupo[0];
   assert.ok(!/[<>]/.test(m.name));
   assert.equal(m.aparencia.cabelo, 'curto');
-  assert.deepEqual(m.equipamento, { arma: 'espada', cabeca: 'elmo', corpo: null });
+  assert.deepEqual(m.equipamento, { arma: 'espada', cabeca: 'elmo', corpo: null, bracos: null, pernas: null });
 });
 
 test('do formato 2 para o 3, tudo que era do grupo fica com o primeiro e nada se perde', () => {

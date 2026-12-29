@@ -16,13 +16,8 @@ export function posarParry(mesh, casa, p) {
   const f = envelope(p, 0.14, 0.6);
   mesh.position.set(casa.x + 0.3 * f, 0, casa.z);
   mesh.rotation.z = 0;
-  const espada = mesh.getObjectByName('SlashPivot');
-  if (espada) espada.rotation.set(-1.05 * f, -0.75 * f, 0);
-  const cajado = mesh.getObjectByName('Cajado');
-  if (cajado) {
-    cajado.position.set(0.45 - 0.75 * f, 0.25 * f, 0.15 + 0.5 * f);
-    cajado.rotation.z = -0.65 * f;
-  }
+  const arma = mesh.getObjectByName('SlashPivot');
+  if (arma) arma.rotation.set(-1.05 * f, -0.75 * f, 0);
 }
 
 export function posarEsquiva(mesh, casa, p) {

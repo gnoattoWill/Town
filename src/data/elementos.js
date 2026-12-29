@@ -9,7 +9,10 @@ export const ELEMENTOS = {
   trevas: { nome: 'Trevas', icone: '🌑', cor: '#d8b4fe' }
 };
 
-// vezes: multiplica o dano. Quem não tem afinidade anotada é 'normal'.
+// Resistência das pessoas, em %: o total fica entre -maxima e maxima. Daqui para cima resiste; daqui para baixo é fraqueza.
+export const RESISTENCIA = { maxima: 75, marca: 20 };
+
+// Afinidade dos inimigos. vezes: multiplica o dano. Quem não tem afinidade anotada é 'normal'.
 export const AFINIDADES = {
   normal: { nome: '', vezes: 1 },
   fraco: { nome: 'Fraco', vezes: 1.5, aviso: 'FRAQUEZA!' },

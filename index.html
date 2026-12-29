@@ -26,14 +26,12 @@
   <!-- Barra retrátil: mochila e configurações -->
   <div id="barra-config">
     <div id="alca">
-      <button id="btn-grupo" aria-expanded="false" aria-controls="controls-panel">👥 Grupo<span id="vida-na-aba"></span></button>
-      <button id="btn-mochila" aria-haspopup="dialog">🎒 Mochila</button>
+      <button id="btn-mochila" aria-haspopup="dialog">🎒 Mochila<span id="vida-na-aba"></span></button>
       <button id="btn-toggle-controls" aria-expanded="false" aria-controls="controls-panel">⚙️ Configurações</button>
       <span id="versao"></span>
     </div>
     <div id="controls-panel" class="text-slate-800">
-      <div id="folha-grupo" class="text-xs"><div id="fichas"></div><p id="lugar"></p></div>
-      <div id="folha-config" class="colunas text-xs" hidden>
+      <div id="folha-config" class="colunas text-xs">
         <label>
           <span class="flex justify-between font-semibold"><span>Zoom da câmera</span><span id="zoom-label">2.15x</span></span>
           <input id="zoom-slider" type="range" min="0.55" max="2.15" step="0.05" value="2.15" class="w-full accent-sky-600" />

@@ -1,5 +1,7 @@
 // Monta qualquer pessoa a partir da aparência e do equipamento: grupo, recrutas e NPCs saem daqui.
-// Partes que se mexem têm nome: PernaE, PernaD, SlashPivot (arma de corte), SlashArc e Cajado.
+// O corpo é o mesmo para todos; roupa, armadura, cabelo e arma vão por cima.
+// Partes que se mexem têm nome: PernaE, PernaD, BracoE, BracoD, Guardada (arma na bainha),
+// SlashPivot (braço direito com a arma na mão) e SlashArc. Ver empunhar().
 import { EQUIPAMENTOS } from '../data/equipamentos.js';
 import { caixa, cone, juntar, materialDeCores, peca, tubo } from './pecas.js';
 import { applyRollingLogShader } from './rollingLog.js';
@@ -12,19 +14,29 @@ const ESCURO = '#1f2937';
 const joia = (cor, raio, pos) => peca(new THREE.OctahedronGeometry(raio, 0), cor, pos);
 const DEITADO = [Math.PI / 2, 0, 0];
 
-// Cabeças de altura diferente: a túnica é mais baixa que a calça
-const alturaDaCabeca = (ap) => (ap.corpo === 'tunica' ? 1.22 : 1.37);
+// Medidas do corpo padrão. A origem é o chão, entre os pés.
+const CABECA_Y = 1.37;
+const QUADRIL = { x: 0.15, y: 0.48 };
+const OMBRO = { x: 0.37, y: 1.06 };
 
-const ROUPAS = {
-  calca: (ap) => [
-    caixa(ap.corDaRoupa, [0.62, 0.68, 0.36], [0, 0.79, 0]),
-    caixa(ap.corDaRoupa, [0.2, 0.52, 0.2], [-0.42, 0.82, 0])
-  ],
-  tunica: (ap) => [
-    cone(ap.corDaRoupa, 0.45, 1.05, 6, [0, 0.525, 0]),
-    caixa(DOURADO, [0.5, 0.12, 0.5], [0, 0.62, 0])
-  ]
-};
+const tronco = (ap) => [
+  caixa(ap.corDaRoupa, [0.56, 0.62, 0.34], [0, 0.8, 0]),
+  caixa(ESCURO, [0.58, 0.09, 0.36], [0, 0.53, 0]),
+  caixa(DOURADO, [0.12, 0.09, 0.03], [0, 0.53, 0.185])
+];
+const saia = (ap) => [tubo(ap.corDaRoupa, 0.33, 0.47, 0.42, 6, [0, 0.31, 0])];
+
+// Pendurados na junta: o topo fica em y = 0
+const perna = (greva) => [
+  caixa(ESCURO, [0.23, 0.36, 0.24], [0, -0.18, 0]),
+  caixa(greva ?? '#3f2a1d', [0.25, 0.14, 0.32], [0, -0.41, 0.03]),
+  ...(greva ? [caixa(greva, [0.28, 0.24, 0.29], [0, -0.22, 0])] : [])
+];
+const braco = (ap, manopla) => [
+  caixa(ap.corDaRoupa, [0.18, 0.38, 0.2], [0, -0.17, 0]),
+  caixa(ap.pele, [0.16, 0.14, 0.17], [0, -0.43, 0]),
+  ...(manopla ? [caixa(manopla, [0.23, 0.22, 0.25], [0, -0.28, 0])] : [])
+];
 
 const CABELOS = {
   careca: () => [],
@@ -46,7 +58,7 @@ const ROSTOS = {
 
 const COSTAS = {
   nada: () => [],
-  capa: (ap) => [caixa(ap.corDoDetalhe, [0.56, 0.78, 0.08], [0, 0.72, ap.corpo === 'tunica' ? -0.32 : -0.24], [0.14, 0, 0])],
+  capa: (ap) => [caixa(ap.corDoDetalhe, [0.56, 0.78, 0.08], [0, 0.72, -0.24], [0.14, 0, 0])],
   bolsa: () => [caixa('#92400e', [0.44, 0.46, 0.24], [0, 0.8, -0.32]), caixa(DOURADO, [0.12, 0.1, 0.04], [0, 0.86, -0.45])]
 };
 
@@ -55,19 +67,18 @@ const CABECAS = {
   chapeu: (cor, y) => [tubo(cor, 0.55, 0.55, 0.08, 6, [0, y + 0.22, 0]), cone(cor, 0.32, 0.65, 6, [0, y + 0.55, 0])],
   bandana: (cor, y) => [caixa(cor, [0.54, 0.12, 0.52], [0, y + 0.17, 0]), caixa(cor, [0.1, 0.24, 0.05], [0.14, y + 0.06, -0.29], [0.2, 0, 0.3])],
   coroa: (cor, y) => [caixa(cor, [0.54, 0.1, 0.52], [0, y + 0.3, 0]), joia('#dc2626', 0.07, [0, y + 0.32, 0.27]),
-    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => cone(cor, 0.08, 0.16, 4, [a * 0.21, y + 0.42, b * 0.2]))]
+    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => cone(cor, 0.08, 0.16, 4, [a * 0.21, y + 0.42, b * 0.2]))],
+  capuz: (cor, y) => [caixa(cor, [0.56, 0.14, 0.54], [0, y + 0.27, 0]), caixa(cor, [0.56, 0.52, 0.12], [0, y, -0.25]),
+    caixa(cor, [0.07, 0.5, 0.4], [-0.27, y, -0.08]), caixa(cor, [0.07, 0.5, 0.4], [0.27, y, -0.08]), cone(cor, 0.2, 0.26, 4, [0, y + 0.42, -0.12])]
 };
 
-const peitoral = (cor, ap) => {
-  const tunica = ap.corpo === 'tunica';
-  return [
-    caixa(cor, tunica ? [0.48, 0.34, 0.42] : [0.66, 0.46, 0.42], [0, tunica ? 0.86 : 0.88, 0]),
-    caixa(cor, [0.26, 0.14, 0.32], [tunica ? -0.3 : -0.42, 1.08, 0]),
-    caixa(cor, [0.26, 0.14, 0.32], [tunica ? 0.3 : 0.42, 1.08, 0])
-  ];
-};
+const peitoral = (cor) => [
+  caixa(cor, [0.62, 0.46, 0.42], [0, 0.88, 0]),
+  caixa(cor, [0.27, 0.14, 0.3], [-OMBRO.x, 1.1, 0]),
+  caixa(cor, [0.27, 0.14, 0.3], [OMBRO.x, 1.1, 0])
+];
 
-// Armas de corte: apontam para a frente (+Z), na mão direita. Origem no ombro.
+// Armas: apontam para a frente (+Z), na mão direita.
 const X = 0.38;
 const cabo = (ate) => caixa(MADEIRA, [0.07, 0.07, ate - 0.3], [X, 0, (ate + 0.3) / 2]);
 const ARMAS = {
@@ -77,23 +88,51 @@ const ARMAS = {
     cone(cor, 0.07, 0.2, 4, [X, 0, 0.98], DEITADO)],
   lanca: (cor) => [cabo(1.75), caixa(DOURADO, [0.16, 0.12, 0.08], [X, 0, 1.7]), cone(cor, 0.13, 0.48, 4, [X, 0, 1.96], DEITADO)],
   machado: (cor) => [cabo(1.5), caixa(cor, [0.3, 0.07, 0.34], [X + 0.18, 0, 1.3]), caixa(cor, [0.14, 0.07, 0.52], [X + 0.36, 0, 1.3])],
-  martelo: (cor) => [cabo(1.2), caixa(cor, [0.52, 0.28, 0.28], [X, 0, 1.24]), caixa(DOURADO, [0.1, 0.3, 0.3], [X, 0, 1.24])]
+  martelo: (cor) => [cabo(1.2), caixa(cor, [0.52, 0.28, 0.28], [X, 0, 1.24]), caixa(DOURADO, [0.1, 0.3, 0.3], [X, 0, 1.24])],
+  cajado: (cor) => [tubo(MADEIRA, 0.05, 0.05, 1.45, 6, [X, 0, 0.72], DEITADO), joia(cor, 0.17, [X, 0, 1.52])]
 };
+const MAO_Y = 0.95; // altura do braço esticado com a arma
+
+// Como cada arma fica guardada. meio: centro dela no comprimento; ponta: para onde aponta; giro: inclinação.
+const NAS_COSTAS = { ponta: 'cima', giro: 0.5, pos: [0, 0.95, -0.3] };
+const GUARDADAS = {
+  espada: { meio: 1, ponta: 'baixo', giro: -0.6, pos: [0, 0.92, -0.3], bainha: [0.17, 0.12, 1.4, 1.18] },
+  adaga: { meio: 0.6, ponta: 'baixo', giro: 0, pos: [-0.36, 0.5, -0.02], bainha: [0.15, 0.12, 0.6, 0.82] },
+  lanca: { ...NAS_COSTAS, meio: 1.1 },
+  machado: { ...NAS_COSTAS, meio: 0.9 },
+  martelo: { ...NAS_COSTAS, meio: 0.8 },
+  cajado: { ...NAS_COSTAS, meio: 0.8 }
+};
+function guardada({ modelo, cor }, recuo) {
+  const { meio, ponta, giro, pos: [x, y, z], bainha } = GUARDADAS[modelo];
+  const pecas = ARMAS[modelo](cor);
+  if (bainha) {
+    const [l, a, comprimento, centro] = bainha;
+    pecas.push(caixa('#3f2a1d', [l, a, comprimento], [X, 0, centro]));
+  }
+  for (const p of pecas) {
+    p.geo.translate(-X, 0, -meio).rotateX(ponta === 'baixo' ? Math.PI / 2 : -Math.PI / 2).rotateZ(giro)
+      .translate(x, y, z - (modelo === 'adaga' ? 0 : recuo));
+  }
+  return pecas;
+}
+// O que está nas costas empurra a arma para trás
+const RECUO = { nada: 0, capa: 0.06, bolsa: 0.24 };
 
 function arco() {
   const geo = new THREE.RingGeometry(0.6, 2.05, 16, 1, 0, Math.PI).rotateX(Math.PI / 2);
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.72, side: THREE.DoubleSide }));
   m.name = 'SlashArc';
-  m.position.set(0, 0.82, 0.1);
+  m.position.set(0, MAO_Y - 0.03, 0.1);
   m.visible = false;
   return m;
 }
 
-// Troca o que há no grupo pela pessoa. parado: um desenho só, sem partes que se mexem, com a curva do mundo.
+// Troca o que há no grupo pela pessoa. parado: um desenho só, sem partes que se mexem, com a curva do mundo e a arma guardada.
 export function vestir(grupo, pessoa, parado = false) {
   descartar(grupo);
   grupo.clear();
-  delete grupo.userData.pernas;
+  delete grupo.userData.membros;
   if (!pessoa) return grupo;
 
   const { aparencia: ap, equipamento: eq } = pessoa;
@@ -107,15 +146,17 @@ export function vestir(grupo, pessoa, parado = false) {
     return m;
   };
 
-  const y = alturaDaCabeca(ap);
+  const y = CABECA_Y;
   const arma = EQUIPAMENTOS[eq.arma];
   const cabeca = ap.chapeu === 'mostrar' ? EQUIPAMENTOS[eq.cabeca] : null;
-  const corpo = EQUIPAMENTOS[eq.corpo];
-  const comCajado = arma?.modelo === 'cajado';
+  const armadura = EQUIPAMENTOS[eq.corpo];
+  const manopla = EQUIPAMENTOS[eq.bracos]?.cor;
+  const greva = EQUIPAMENTOS[eq.pernas]?.cor;
   // Chapéu fecha em cima: sobra só o cabelo de trás e dos lados
   const cabelo = CABELOS[ap.cabelo](ap.corDoCabelo, y);
   const pecas = [
-    ...ROUPAS[ap.corpo](ap),
+    ...tronco(ap),
+    ...(ap.corpo === 'tunica' ? saia(ap) : []),
     caixa(ap.pele, [0.48, 0.46, 0.46], [0, y, 0]),
     caixa(ESCURO, [0.07, 0.11, 0.03], [-0.12, y + 0.02, 0.23]),
     caixa(ESCURO, [0.07, 0.11, 0.03], [0.12, y + 0.02, 0.23]),
@@ -123,44 +164,43 @@ export function vestir(grupo, pessoa, parado = false) {
     ...(cabeca && ap.cabelo !== 'longo' ? cabelo.slice(1, 2) : cabeca ? cabelo.slice(1) : cabelo),
     ...COSTAS[ap.costas](ap),
     ...(cabeca ? CABECAS[cabeca.modelo](cabeca.cor ?? ap.corDoDetalhe, y) : []),
-    ...(corpo ? peitoral(corpo.cor, ap) : ap.corpo === 'calca' ? [joia('#38bdf8', 0.1, [0, 0.85, 0.2])] : [])
+    ...(armadura ? peitoral(armadura.cor) : [])
   ];
 
-  const perna = () => caixa(ESCURO, [0.24, 0.45, 0.24], [0, -0.225, 0]);
-  if (ap.corpo === 'calca') {
-    for (const [nome, x] of [['PernaE', -0.15], ['PernaD', 0.15]]) {
-      const p = perna();
-      if (!parado) por([p], nome, [x, 0.45, 0]);
-      else pecas.push({ ...p, geo: p.geo.translate(x, 0.45, 0) });
-    }
+  const membros = [
+    ['PernaE', perna(greva), [-QUADRIL.x, QUADRIL.y, 0]],
+    ['PernaD', perna(greva), [QUADRIL.x, QUADRIL.y, 0]],
+    ['BracoE', braco(ap, manopla), [-OMBRO.x, OMBRO.y, 0]],
+    ['BracoD', braco(ap, manopla), [OMBRO.x, OMBRO.y, 0]]
+  ];
+  if (arma) membros.push(['Guardada', guardada(arma, RECUO[ap.costas]), [0, 0, 0]]);
+  for (const [nome, lista, pos] of membros) {
+    if (!parado) por(lista, nome, pos);
+    else for (const p of lista) pecas.push({ ...p, geo: p.geo.translate(...pos) });
   }
 
-  if (comCajado || !arma) {
-    if (ap.corpo === 'calca') pecas.push(caixa(ap.corDaRoupa, [0.2, 0.52, 0.2], [0.42, 0.82, 0]));
-  }
-  if (comCajado) {
-    const vara = [tubo(MADEIRA, 0.05, 0.05, 1.45, 6, [0, 0.72, 0]), joia(arma.cor, 0.17, [0, 1.52, 0])];
-    if (parado) for (const p of vara) pecas.push({ ...p, geo: p.geo.translate(0.5, 0, 0.2) });
-    else {
-      // Haste e esfera no mesmo grupo, para o parry girar os dois juntos
-      const cajado = new THREE.Group();
-      cajado.name = 'Cajado';
-      cajado.position.set(0.45, 0, 0.15);
-      por(vara, '', [0, 0, 0], cajado);
-      grupo.add(cajado);
-    }
-  } else if (arma) {
-    const mao = [caixa(ap.corDaRoupa, [0.2, 0.2, 0.48], [X, 0, 0.18]), ...ARMAS[arma.modelo](arma.cor)];
-    // Parado, descansa a arma apontada para o chão
-    if (parado) for (const p of mao) pecas.push({ ...p, geo: p.geo.rotateX(0.55).translate(0, 0.98, 0) });
-    else {
-      const pivo = new THREE.Group();
-      pivo.name = 'SlashPivot';
-      pivo.position.set(0, 0.85, 0);
-      por(mao, '', [0, 0, 0], pivo);
-      grupo.add(pivo, arco());
-    }
+  if (arma && !parado) {
+    const pivo = new THREE.Group();
+    pivo.name = 'SlashPivot';
+    pivo.position.set(0, MAO_Y, 0);
+    por([
+      caixa(ap.corDaRoupa, [0.18, 0.2, 0.34], [X, 0, 0.13]),
+      caixa(ap.pele, [0.17, 0.17, 0.15], [X, 0, 0.37]),
+      ...(manopla ? [caixa(manopla, [0.24, 0.25, 0.22], [X, 0, 0.22])] : []),
+      ...ARMAS[arma.modelo](arma.cor)
+    ], '', [0, 0, 0], pivo);
+    grupo.add(pivo, arco());
   }
   por(pecas, '');
+  empunhar(grupo, false);
   return grupo;
+}
+
+// Tira a arma da bainha (sim) ou guarda. A arma fica na mão só durante o golpe e a guarda.
+export function empunhar(grupo, sim) {
+  const pivo = grupo.getObjectByName('SlashPivot');
+  if (!pivo) return;
+  pivo.visible = sim;
+  grupo.getObjectByName('Guardada').visible = !sim;
+  grupo.getObjectByName('BracoD').visible = !sim;
 }

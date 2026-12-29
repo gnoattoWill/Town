@@ -8,7 +8,7 @@ import { TOTAL_DE_INIMIGOS, inimigosDoBioma } from './data/inimigos.js';
 import { EQUIPAMENTOS } from './data/equipamentos.js';
 import { GRUPO_INICIAL, LUGARES_NO_ACAMPAMENTO, MAX_NO_GRUPO, PESSOAS, RAIO_DE_CONVERSA, VOCACOES } from './data/pessoas.js';
 import { comprar, criarMembro, equipar, limparNome, recalcular, recrutar, trocarDeLugar } from './core/personagem.js';
-import { vestir } from './render/pessoas.js';
+import { empunhar, vestir } from './render/pessoas.js';
 import { aoSoltarNaPessoa, nomesDoGrupo, painelDaLoja, painelDeAparencia, painelDeInventario, painelDeRecrutamento, vestindo } from './render/paineis.js';
 import { criarTerreno } from './render/terreno3d.js';
 import {
@@ -50,7 +50,7 @@ import { criarBrilho } from './render/brilho.js';
 import { CONTRA_ATAQUE, DESVIO_MS, GOLPE_DUPLO, JANELA_DE_ATAQUE, MP_POR_PARRY, PREPARO_DO_ATAQUE_MS } from './data/golpes.js';
 import { AFINIDADES, ELEMENTOS } from './data/elementos.js';
 import { HABILIDADES } from './data/habilidades.js';
-import { afinidadeDaPessoa, afinidadeDoInimigo, anotarDescoberta, elementoDaArma, ganhaTurno, resolverGolpe } from './combat/elementos.js';
+import { afinidadeDaPessoa, afinidadeDoInimigo, anotarDescoberta, danoNaPessoa, elementoDaArma, ganhaTurno, resolverGolpe } from './combat/elementos.js';
 import { avaliarAtaque } from './combat/ataque.js';
 import { criarMiraDeAtaque } from './render/mira.js';
 import { ESPADA, INVESTIDA_DO_GRUPO, MOVIMENTO } from './data/movimento.js';
@@ -380,7 +380,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     const party = GRUPO_INICIAL.map((id) => criarMembro(id));
 
-    // Veste todo mundo de novo e refaz as fichas. Chamar quando o grupo, a aparência ou o equipamento mudar.
+    // Veste todo mundo de novo. Chamar quando o grupo, a aparência ou o equipamento mudar.
     function montarGrupo() {
       const fila = FILAS[party.length];
       [player, ...seguidores].forEach((g, i) => vestir(g, party[i]));
@@ -524,6 +524,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
       return (async () => {
         const este = (heroMesh.userData.corte = (heroMesh.userData.corte ?? 0) + 1);
+        empunhar(heroMesh, true);
         if (arc) arc.visible = true;
         let midFired = false;
         await animar(ESPADA.giroMs, (t) => {
@@ -579,8 +580,11 @@ window.addEventListener('DOMContentLoaded', () => {
         const posar = acao === 'parry' ? posarParry : posarEsquiva;
         som.tocar(acao === 'parry' ? 'guarda' : 'esquiva');
         const esta = ++this.poseAtual; // a pose de um golpe não atrapalha a do seguinte
+        empunhar(mesh, acao === 'parry');
         animar(acao === 'parry' ? PARRY_MS : ESQUIVA_MS, (p) => {
           if (esta === this.poseAtual) posar(mesh, homePos, p);
+        }).then(() => {
+          if (esta === this.poseAtual) empunhar(mesh, false);
         });
       },
 
@@ -868,6 +872,7 @@ window.addEventListener('DOMContentLoaded', () => {
           m.mesh.position.copy(m.homePos);
           m.mesh.rotation.set(0, Math.PI / 2, 0);
           m.mesh.visible = m.hp > 0;
+          empunhar(m.mesh, false);
         });
 
         this.selectedTargetIdx = 0;
@@ -931,6 +936,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const posto = chegada.clone();
         posto.x -= 1.4;
         som.tocar('salto');
+        empunhar(mesh, true);
         await animar(INVESTIDA_DO_GRUPO.avancoMs, (p) => mesh.position.lerpVectors(casa, posto, p));
 
         const mira = criarMiraDeAtaque();
@@ -956,7 +962,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const acertou = a.toque !== null && avaliarAtaque(a.toque, JANELA_DE_ATAQUE) === 'acertou';
         const partida = mesh.position.clone();
         som.tocar('corte');
-        playSlash180Animation(mesh); // sem espada, não faz nada
+        playSlash180Animation(mesh);
         if (!acertou) {
           som.tocar('esquiva');
           desvio = animar(DESVIO_MS, (p) => posarDesvio(alvo.mesh, alvo.homePos, p));
@@ -969,6 +975,7 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         descartar(mira);
         await relogio.esperar(INVESTIDA_DO_GRUPO.pausaMs);
+        empunhar(mesh, false);
         await animar(INVESTIDA_DO_GRUPO.voltaMs, (p) => mesh.position.lerpVectors(chegada, casa, p));
         await desvio;
         this.cameraOverride = null;
@@ -1064,6 +1071,7 @@ window.addEventListener('DOMContentLoaded', () => {
           mesh.position.x = homePos.x + 0.6 * (1 - p);
           inimigo.mesh.position.x = alvoX + Math.sin(p * Math.PI) * 0.7;
         });
+        empunhar(mesh, false);
       },
 
       // Aplica um golpe do grupo em um inimigo, com o elemento. atacante: quem leva o golpe de volta, se refletir.
@@ -1239,7 +1247,7 @@ window.addEventListener('DOMContentLoaded', () => {
               } else {
                 const afinidade = afinidadeDaPessoa(victim, elemento);
                 const bruto = (en.atk + Math.floor(Math.random() * 4)) * (duplo ? GOLPE_DUPLO.poder : 1);
-                const { dano } = resolverGolpe(danoRecebido(Math.round(bruto), victim.defending), afinidade);
+                const dano = danoNaPessoa(danoRecebido(Math.round(bruto), victim.defending), victim, elemento);
                 victim.hp = Math.max(state.teste?.imortal ? 1 : 0, victim.hp - dano);
                 som.tocar('dano');
                 aviso(`-${dano}`, '#f43f5e');
@@ -1409,6 +1417,10 @@ window.addEventListener('DOMContentLoaded', () => {
       salvar();
     }
 
+    function ondeEstamos() {
+      const { icone, nome } = BIOMAS[getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome];
+      return `💎 ${state.crystals} • ${icone} ${nome}`;
+    }
     const pessoaDoPainel = () => party.find((m) => m.id === state.painel.id);
     function guardarNome() {
       const campo = document.getElementById('campo-nome');
@@ -1433,7 +1445,7 @@ window.addEventListener('DOMContentLoaded', () => {
       porId('vestindo').innerHTML = aba === 'inventario' ? vestindo(pessoaDoPainel(), inventario.escolhido) : '';
       corpoDoPainel.innerHTML = tipo === 'loja' ? painelDaLoja(state.crystals, party, todos(), state.painel.para)
         : tipo === 'recrutar' ? painelDeRecrutamento(state.crystals, party, state.reserva)
-        : aba === 'inventario' ? painelDeInventario(pessoaDoPainel(), party, inventario)
+        : aba === 'inventario' ? painelDeInventario(pessoaDoPainel(), party, inventario, ondeEstamos())
         : painelDeAparencia(pessoaDoPainel());
     }
 
@@ -1480,11 +1492,6 @@ window.addEventListener('DOMContentLoaded', () => {
       desenharPainel();
       salvar();
     });
-    porId('fichas').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-pessoa]');
-      if (b) abrirInventario(b.dataset.pessoa);
-    });
-
     // ------------------------------------------------------------
     // Inventário: arrastar até a pessoa equipa ou usa; até outro nome, passa; de volta à grade, tira
     // ------------------------------------------------------------
@@ -1497,7 +1504,28 @@ window.addEventListener('DOMContentLoaded', () => {
       limparInventario();
       abrirPainel({ tipo: 'pessoa', id, aba: 'inventario' });
     }
+    // Tocar abre; puxar para cima também
+    let puxarDe = null;
     porId('btn-mochila').addEventListener('click', () => abrirInventario(party[0].id));
+    porId('btn-mochila').addEventListener('pointerdown', (e) => {
+      puxarDe = e.clientY;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    });
+    porId('btn-mochila').addEventListener('pointermove', (e) => {
+      if (puxarDe === null || puxarDe - e.clientY < 14) return;
+      puxarDe = null;
+      abrirInventario(party[0].id);
+    });
+
+    // Arma nova sai da bainha um instante, para dar para ver
+    let vezDaArma = 0;
+    async function mostrarArma() {
+      const esta = ++vezDaArma;
+      const mesh = focoDoPainel();
+      empunhar(mesh, true);
+      await relogio.esperar(1500);
+      if (esta === vezDaArma) for (const g of [player, ...seguidores]) empunhar(g, false);
+    }
 
     const nomeDaCoisa = (id) => (ITENS[id] ?? EQUIPAMENTOS[id]).nome;
     // acao: 'usar' | 'equipar' | 'tirar' | 'passar' | 'descartar'. quem: id de quem recebe, em usar e passar
@@ -1526,6 +1554,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (foi) {
         if (acao !== 'descartar') som.tocar('cristal');
         if (acao === 'equipar' || acao === 'tirar') montarGrupo();
+        if (acao === 'equipar' && lugar === 'arma') mostrarArma();
         salvar();
       }
       const { escolhido } = inventario;
@@ -1812,8 +1841,11 @@ window.addEventListener('DOMContentLoaded', () => {
             break;
           }
         }
-      }).then(() => {
+      }).then(async () => {
         state.isOverworldAttacking = false;
+        const corte = player.userData.corte;
+        await relogio.esperar(ESPADA.guardaMs);
+        if (corte === player.userData.corte) empunhar(player, false); // atacou de novo: a arma continua na mão
       });
     }
 
@@ -1938,41 +1970,31 @@ window.addEventListener('DOMContentLoaded', () => {
     // 11. PAINEL DE CONTROLES, EXPORTAÇÃO (.HTML / .OBJ) E MAPA
     // ============================================================
     const controlsPanel = document.getElementById('controls-panel');
-    const ABAS = [
-      { botao: porId('btn-grupo'), folha: porId('folha-grupo') },
-      { botao: porId('btn-toggle-controls'), folha: porId('folha-config') }
-    ];
-    let abaAtual = ABAS[0];
-    function abrirBarra(sim, aba = abaAtual) {
-      abaAtual = aba;
+    const btnConfig = porId('btn-toggle-controls');
+    function abrirBarra(sim) {
       controlsPanel.classList.toggle('open', sim);
-      for (const a of ABAS) {
-        a.folha.hidden = a !== aba;
-        a.botao.setAttribute('aria-expanded', String(sim && a === aba));
-      }
+      btnConfig.setAttribute('aria-expanded', String(sim));
     }
     // Tocar no jogo recolhe a barra
     porId('joystick-zone').addEventListener('pointerdown', () => abrirBarra(false));
-    // Tocar em uma aba abre; tocar de novo fecha. Puxar para cima abre; para baixo, fecha
-    for (const aba of ABAS) {
-      let inicioY = null;
-      let arrastou = false; // o arraste termina com um clique, que não deve valer de novo
-      aba.botao.addEventListener('pointerdown', (e) => {
-        inicioY = e.clientY;
-        arrastou = false;
-        aba.botao.setPointerCapture(e.pointerId);
-      });
-      aba.botao.addEventListener('pointermove', (e) => {
-        if (inicioY === null || Math.abs(e.clientY - inicioY) < 14) return;
-        abrirBarra(e.clientY < inicioY, aba);
-        arrastou = true;
-        inicioY = null;
-      });
-      aba.botao.addEventListener('click', () => {
-        if (!arrastou) abrirBarra(!(controlsPanel.classList.contains('open') && abaAtual === aba), aba);
-        arrastou = false;
-      });
-    }
+    // Tocar no botão abre; tocar de novo fecha. Puxar para cima abre; para baixo, fecha
+    let inicioY = null;
+    let puxou = false; // o arraste termina com um clique, que não deve valer de novo
+    btnConfig.addEventListener('pointerdown', (e) => {
+      inicioY = e.clientY;
+      puxou = false;
+      btnConfig.setPointerCapture(e.pointerId);
+    });
+    btnConfig.addEventListener('pointermove', (e) => {
+      if (inicioY === null || Math.abs(e.clientY - inicioY) < 14) return;
+      abrirBarra(e.clientY < inicioY);
+      puxou = true;
+      inicioY = null;
+    });
+    btnConfig.addEventListener('click', () => {
+      if (!puxou) abrirBarra(!controlsPanel.classList.contains('open'));
+      puxou = false;
+    });
 
     document.getElementById('zoom-slider').addEventListener('input', (e) => {
       setZoom(parseFloat(e.target.value));
@@ -1988,7 +2010,8 @@ window.addEventListener('DOMContentLoaded', () => {
       let vOffset = 1;
       player.updateMatrixWorld(true);
       player.traverse((m) => {
-        if (!m.isMesh || !m.geometry || m.name === 'SlashArc') return;
+        const naMao = m.name === 'SlashArc' || m.parent.name === 'SlashPivot'; // vai com a arma guardada
+        if (!m.isMesh || !m.geometry || naMao) return;
         const pos = m.geometry.attributes.position;
         const v = new THREE.Vector3();
         for (let i = 0; i < pos.count; i++) {
@@ -2145,35 +2168,18 @@ window.addEventListener('DOMContentLoaded', () => {
       document.getElementById(id).style.width = largura;
     }
 
-    // Uma ficha por personagem na aba Grupo, e a vida de cada um em miniatura no botão
-    const linha = (tipo, id) => `<span id="${tipo}-${id}"></span><div class="medida ${tipo}"><i id="barra-${tipo}-${id}"></i></div>`;
+    // A vida de cada um em miniatura no botão da mochila
     function montarFichas() {
       for (const id of Object.keys(escritos)) delete escritos[id];
-      porId('fichas').innerHTML = party
-        .map(({ id }) => `<button class="ficha" data-pessoa="${id}"><b id="nome-${id}"></b>${linha('hp', id)}${linha('mp', id)}${linha('xp', id)}<em>✏️ Mudar</em></button>`)
-        .join('');
       porId('vida-na-aba').innerHTML = party.map(({ id }) => `<span class="medida hp"><i id="aba-${id}"></i></span>`).join('');
     }
 
     function updateExploreHud() {
-      for (const m of party) {
-        const vida = `${(m.hp / m.maxHp) * 100}%`;
-        medir(`aba-${m.id}`, vida);
-        escrever(`nome-${m.id}`, `${m.name} • nível ${m.level}`);
-        escrever(`hp-${m.id}`, `HP ${m.hp}/${m.maxHp}`);
-        escrever(`mp-${m.id}`, `MP ${m.mp}/${m.maxMp}`);
-        escrever(`xp-${m.id}`, `XP ${m.xp}/${m.nextXp}`);
-        medir(`barra-hp-${m.id}`, vida);
-        medir(`barra-mp-${m.id}`, `${(m.mp / m.maxMp) * 100}%`);
-        medir(`barra-xp-${m.id}`, `${(m.xp / m.nextXp) * 100}%`);
-      }
+      for (const m of party) medir(`aba-${m.id}`, `${(m.hp / m.maxHp) * 100}%`);
       btnDescansar.classList.toggle('active', fogueiraPerto() !== null);
       const morador = moradorPerto();
       btnConversar.classList.toggle('active', morador !== null);
       if (morador) escrever('btn-conversar', `💬 Falar com ${nomeDoMorador(morador)}`);
-      const info = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
-      const bioma = BIOMAS[info.biome];
-      escrever('lugar', `💎 ${state.crystals} cristais  •  ${bioma.icone} ${bioma.nome}`);
     }
 
     // ============================================================

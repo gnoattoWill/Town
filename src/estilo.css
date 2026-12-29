@@ -127,7 +127,7 @@ canvas {
 #alca {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   height: var(--altura-abas);
 }
 
@@ -166,7 +166,7 @@ canvas {
   position: absolute;
   right: 0;
   bottom: 1px;
-  width: 33.3%;
+  width: 50%;
   text-align: center;
   font-size: 9px;
   font-weight: 700;
@@ -196,7 +196,7 @@ canvas {
 }
 #controls-panel [hidden] { display: none; }
 
-/* Aba Grupo */
+/* Vida de cada um, no botão da mochila */
 #vida-na-aba {
   display: grid;
   grid-auto-flow: column;
@@ -205,24 +205,6 @@ canvas {
   width: 76px;
   margin: 3px auto 0;
 }
-#fichas {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-.ficha {
-  padding: 10px;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-}
-.ficha b, .ficha span { display: block; }
-.ficha em { display: block; margin-top: 8px; font-style: normal; font-weight: 700; color: #0369a1; }
-.ficha b { font-size: 13px; }
-.ficha span { margin-top: 6px; font-weight: 600; }
 .medida {
   display: block;
   height: 5px;
@@ -232,7 +214,6 @@ canvas {
 .medida.hp i { background: #10b981; }
 .medida.mp i { background: #0284c7; }
 .medida.xp i { background: #f59e0b; }
-#lugar { margin: 10px 0 0; font-weight: 700; text-align: center; }
 
 /* Controles deslizantes retos */
 input[type='range'] {
@@ -473,16 +454,27 @@ input[type='range']::-moz-range-thumb {
 #painel-nomes button.alvo { outline: 3px solid #facc15; background: #ca8a04; color: #ffffff; }
 #grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; align-content: start; }
 #inventario { display: grid; gap: 10px; }
+#medidas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 10px; font-size: 13px; font-weight: 700; }
+#painel-corpo .ficha { display: flex; flex-wrap: wrap; justify-content: space-between; margin-bottom: 4px; }
+#painel-nomes .mp { height: 3px; margin-top: 2px; }
+#painel-nomes .hp { margin-top: 2px; }
+#resistencias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; font-size: 13px; text-align: center; }
+#resistencias span { padding: 4px 0; background: #e2e8f0; }
+#resistencias b { display: block; }
+#resistencias .boa { background: #bbf7d0; }
+#resistencias .ruim { background: #fecaca; }
 #painel-pessoas .casa { position: relative; display: block; height: 56px; padding: 0; border: 2px solid #cbd5e1; background: #f1f5f9; }
-#painel-pessoas button.casa { border-color: #64748b; background: #ffffff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* A faixa de baixo tem a cor da peça, para separar as de mesmo desenho */
+#painel-pessoas button.casa { border-color: #64748b; background: #ffffff; box-shadow: inset 0 -5px var(--cor); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #painel-pessoas .casa[aria-pressed='true'] { border-color: #0f172a; background: #fef08a; }
 .casa i { font-style: normal; font-size: 26px; }
 .casa b { position: absolute; right: 4px; bottom: 1px; font-size: 13px; }
-#vestindo { position: absolute; left: 10px; bottom: calc(100% + 12px); display: grid; gap: 6px; }
+#vestindo { position: absolute; left: 10px; right: 10px; bottom: calc(100% + 12px); display: grid; grid-template-rows: repeat(3, 62px); grid-auto-flow: column; justify-content: space-between; gap: 6px; pointer-events: none; }
+#vestindo > * { pointer-events: auto; }
 #vestindo:empty { display: none; }
 #painel-pessoas .vaga { width: 62px; height: 62px; text-align: center; background: rgba(248, 250, 252, 0.9); }
-.vaga small { position: absolute; left: 0; right: 0; bottom: 1px; font-size: 12px; font-weight: 700; color: #334155; }
-#painel-pessoas .vaga i { position: relative; top: -7px; }
+.vaga small { position: absolute; left: 0; right: 0; bottom: 6px; font-size: 12px; font-weight: 700; color: #334155; }
+#painel-pessoas .vaga i { position: relative; top: -10px; font-size: 24px; }
 #detalhe { font-size: 13px; }
 #detalhe .dados b, #detalhe .dados span { display: block; }
 #detalhe .dados b { font-size: 16px; }
@@ -514,8 +506,8 @@ input[type='range']::-moz-range-thumb {
   #grade .casa i { position: relative; left: -5px; top: -4px; }
   #detalhe .botoes { flex-wrap: wrap; }
   #detalhe .botoes button { flex: 1 0 auto; }
-  #detalhe .botoes span { flex-basis: 100%; }
-  #vestindo { position: fixed; bottom: 12px; }
+  #detalhe .botoes span, #detalhe .botoes [data-equipar] { flex: 1 1 100%; }
+  #vestindo { position: fixed; right: calc(52% + 10px); bottom: 12px; }
   .arrastando #soltar-aqui { inset: 0 52% 0 0; }
 }
 

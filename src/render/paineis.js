@@ -1,24 +1,30 @@
 // Conteúdo dos painéis de personagem, loja e recrutamento. Só monta o texto da página; quem liga os botões é o main.js.
 import { APARENCIA, MAX_DO_NOME } from '../data/aparencia.js';
 import { EQUIPAMENTOS, LUGARES } from '../data/equipamentos.js';
-import { AFINIDADES, ELEMENTOS } from '../data/elementos.js';
+import { ELEMENTOS, RESISTENCIA } from '../data/elementos.js';
 import { HABILIDADES } from '../data/habilidades.js';
-import { afinidadeDaPessoa } from '../combat/elementos.js';
+import { compararResistencias, resistencia } from '../combat/elementos.js';
 import { ITENS } from '../data/itens.js';
 import { podeUsar } from '../combat/mochila.js';
 import { compararPeca } from '../core/personagem.js';
 import { MAX_NO_GRUPO, PESSOAS, RECRUTAVEIS, VOCACOES } from '../data/pessoas.js';
 
 const ATRIBUTOS = [['atk', 'ATQ'], ['vida', 'vida'], ['mp', 'MP']];
+const comSinal = (n) => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
+const resistencias = (res) => Object.entries(res).map(([e, n]) => `${ELEMENTOS[e].icone}${comSinal(n)}`).join(' ');
 const bonus = (e) =>
   [
     ...ATRIBUTOS.filter(([k]) => e[k]).map(([k, n]) => `+${e[k]} ${n}`),
     ...(e.elemento ? [`Golpe de ${ELEMENTOS[e.elemento].nome} ${ELEMENTOS[e.elemento].icone}`] : []),
-    ...(e.resiste ? [`Resiste a ${ELEMENTOS[e.resiste].nome} ${ELEMENTOS[e.resiste].icone}`] : [])
+    ...(e.res ? [resistencias(e.res)] : [])
   ].join(' • ') || 'Sem bônus';
-const afinidades = (m) =>
-  Object.entries(ELEMENTOS).map(([e, { icone, nome }]) => [afinidadeDaPessoa(m, e), `${icone} ${nome}`])
-    .filter(([a]) => a !== 'normal').map(([a, texto]) => `${AFINIDADES[a].nome}: ${texto}`).join(' • ');
+// A soma da pessoa com tudo que ela veste
+const tabelaDeResistencias = (m) =>
+  Object.entries(ELEMENTOS).map(([e, { icone, nome }]) => {
+    const r = resistencia(m, e);
+    const tipo = r >= RESISTENCIA.marca ? 'boa' : r <= -RESISTENCIA.marca ? 'ruim' : '';
+    return `<span class="${tipo}" aria-label="${nome}: ${r}">${icone}<b>${r ? comSinal(r) : 0}</b></span>`;
+  }).join('');
 const nomesDasHabilidades = (vocacao) =>
   VOCACOES[vocacao].habilidades.map((id) => `${ELEMENTOS[HABILIDADES[id].elemento]?.icone ?? '💚'} ${HABILIDADES[id].nome}`).join(' • ');
 
@@ -66,20 +72,23 @@ export function painelDeRecrutamento(cristais, grupo, reserva) {
 // ------------------------------------------------------------
 const coisa = (id) => ITENS[id] ?? EQUIPAMENTOS[id];
 
+const medida = (tipo, tem, cheio) => `<span class="medida ${tipo}"><i style="width:${(tem / cheio) * 100}%"></i></span>`;
+
 // Nomes do grupo no topo: tocar troca de pessoa, soltar um ícone em cima passa para ela
 export const nomesDoGrupo = (grupo, id) =>
-  grupo.map((m) => `<button data-ver="${m.id}" aria-pressed="${m.id === id}">${m.name}<span class="medida hp"><i style="width:${(m.hp / m.maxHp) * 100}%"></i></span></button>`).join('');
+  grupo.map((m) => `<button data-ver="${m.id}" aria-pressed="${m.id === id}">${m.name}${medida('hp', m.hp, m.maxHp)}${medida('mp', m.mp, m.maxMp)}</button>`).join('');
 
-// O que a pessoa veste, ao lado dela
+// O que a pessoa veste, dos dois lados dela
 export const vestindo = (m, escolhido) =>
-  Object.entries(LUGARES).map(([lugar, nome]) => {
+  ['cabeca', 'corpo', 'bracos', 'arma', 'pernas'].map((lugar) => {
+    const nome = LUGARES[lugar];
     const id = m.equipamento[lugar];
     if (!id) return `<span class="casa vaga"><small>${nome}</small></span>`;
-    return `<button class="casa vaga" data-de="corpo" data-id="${id}" aria-label="${nome}: ${coisa(id).nome}" aria-pressed="${escolhido?.de === 'corpo' && escolhido.id === id}"><i>${coisa(id).icone}</i><small>${nome}</small></button>`;
+    return `<button class="casa vaga" data-de="corpo" data-id="${id}" aria-label="${nome}: ${coisa(id).nome}" style="--cor:${coisa(id).cor ?? 'transparent'}" aria-pressed="${escolhido?.de === 'corpo' && escolhido.id === id}"><i>${coisa(id).icone}</i><small>${nome}</small></button>`;
   }).join('');
 
 const diferenca = (d) =>
-  ATRIBUTOS.filter(([k]) => d[k]).map(([k, n]) => `${d[k] > 0 ? '+' : '−'}${Math.abs(d[k])} ${n}`).join(' ') || 'Mesmos números';
+  [...ATRIBUTOS.filter(([k]) => d[k]).map(([k, n]) => `${comSinal(d[k])} ${n}`), resistencias(d.res)].filter(Boolean).join(' ') || 'Mesmos números';
 const medidor = (m, item) => (item.mp ? `MP ${m.mp}/${m.maxMp}` : `HP ${m.hp}/${m.maxHp}`);
 
 // O que acontece ao soltar em cima da pessoa: { serve, texto }
@@ -87,14 +96,14 @@ export function aoSoltarNaPessoa(m, id) {
   const e = EQUIPAMENTOS[id];
   if (!e) return podeUsar(m.mochila, id, m) ? { serve: true, texto: `Usar • ${medidor(m, ITENS[id])}` } : { serve: false, texto: 'Não faria efeito agora' };
   if (m.equipamento[e.lugar] === id) return { serve: false, texto: 'Já está usando um igual' };
-  return { serve: true, texto: `Equipar • ${diferenca(compararPeca(m, id))}` };
+  return { serve: true, texto: `Equipar • ${diferenca({ ...compararPeca(m, id), res: compararResistencias(m, id) })}` };
 }
 
 const CASAS_POR_LINHA = 5;
 const MINIMO_DE_CASAS = 10;
 function grade(m, escolhido) {
   const ids = [...Object.keys(ITENS), ...Object.keys(EQUIPAMENTOS)].filter((id) => m.mochila[id] > 0);
-  const cheias = ids.map((id) => `<button class="casa" data-de="mochila" data-id="${id}" aria-label="${coisa(id).nome}, ${m.mochila[id]}" aria-pressed="${escolhido?.de === 'mochila' && escolhido.id === id}"><i>${coisa(id).icone}</i><b>${m.mochila[id]}</b></button>`);
+  const cheias = ids.map((id) => `<button class="casa" data-de="mochila" data-id="${id}" aria-label="${coisa(id).nome}, ${m.mochila[id]}" style="--cor:${coisa(id).cor ?? 'transparent'}" aria-pressed="${escolhido?.de === 'mochila' && escolhido.id === id}"><i>${coisa(id).icone}</i><b>${m.mochila[id]}</b></button>`);
   const total = Math.max(MINIMO_DE_CASAS, Math.ceil(ids.length / CASAS_POR_LINHA) * CASAS_POR_LINHA);
   return cheias.join('') + '<span class="casa"></span>'.repeat(total - ids.length);
 }
@@ -117,10 +126,14 @@ function detalhe(m, grupo, escolhido, confirmando) {
     ${outros ? '<h3>Passar 1 para</h3>' : ''}<div class="botoes">${outros}<button data-descartar="perguntar" class="cinza">🗑️ Descartar</button></div>`;
 }
 
-// escolhido: { id, de: 'mochila' | 'corpo' } ou null. recado: resultado da última ação
-export function painelDeInventario(m, grupo, { escolhido, confirmando, recado }) {
-  return `<p class="resumo">❤️ ${m.hp}/${m.maxHp} • 💧 ${m.mp}/${m.maxMp} • ⚔️ ${m.atk} ATQ</p>
+const valor = (tipo, sigla, tem, cheio) => `<div>${sigla} ${tem}/${cheio}${medida(tipo, tem, cheio)}</div>`;
+
+// onde: cristais e lugar do mundo. escolhido: { id, de: 'mochila' | 'corpo' } ou null. recado: resultado da última ação
+export function painelDeInventario(m, grupo, { escolhido, confirmando, recado }, onde) {
+  return `<p class="resumo ficha"><span>${VOCACOES[m.vocacao].nome} • nível ${m.level} • ⚔️ ${m.atk} ATQ</span><span>${onde}</span></p>
+    <div id="medidas">${valor('hp', 'HP', m.hp, m.maxHp)}${valor('mp', 'MP', m.mp, m.maxMp)}${valor('xp', 'XP', m.xp, m.nextXp)}</div>
     <div id="inventario"><div id="grade">${grade(m, escolhido)}</div>
     <div id="detalhe"><p id="recado" role="status">${recado}</p>${detalhe(m, grupo, escolhido, confirmando)}</div></div>
-    <p class="resumo sobre">${VOCACOES[m.vocacao].nome} • nível ${m.level}<br>${afinidades(m)}<br>${nomesDasHabilidades(m.vocacao)}</p>`;
+    <h3>Resistências (%)</h3><div id="resistencias">${tabelaDeResistencias(m)}</div>
+    <p class="resumo sobre">${nomesDasHabilidades(m.vocacao)}</p>`;
 }

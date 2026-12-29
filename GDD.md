@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.21 (inventário por pessoa) |
+| Versão | 0.22 (armaduras com resistências) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -93,7 +93,8 @@ Cidade → preparar grupo → explorar área → batalha → recompensa → melh
 
 - O turno extra vale uma vez por pessoa em cada rodada.
 - Atacar usa o elemento da arma; sem elemento, é físico. Nenhum inimigo anula, absorve ou reflete físico, para nunca travar uma luta.
-- O golpe do inimigo também tem elemento, e cada pessoa tem uma fraqueza e uma resistência. Roupa que resiste cobre a fraqueza. Inimigo não ganha turno extra.
+- O golpe do inimigo também tem elemento. Inimigo não ganha turno extra.
+- **Resistência das pessoas**, no estilo de Monster Hunter: um número em % para cada elemento, que soma o da pessoa (uma resistência de +30, ou +20 em físico, e uma fraqueza de −30) com o de **cada peça** de armadura. +30 corta 30% do dano; −30 aumenta 30%. O total fica entre −75 e +75. De +20 para cima a tela diz "Resistiu"; de −20 para baixo, "Fraqueza".
 - A lista de habilidades mostra `?` até o jogador acertar aquele elemento naquele inimigo. O que foi descoberto fica salvo, e as fraquezas aparecem ao lado do nome do alvo.
 - Valores em `src/data/elementos.js`, `habilidades.js`, `inimigos.js`, `pessoas.js` e `equipamentos.js`; regra em `src/combat/elementos.js`.
 
@@ -253,7 +254,7 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 
 - Experiência por batalha; nível máximo 20 na versão 1.0 `[PROPOSTA]`.
 - Cada personagem tem de 6 a 8 habilidades e equipa 4.
-- Equipamentos: arma, cabeça e corpo, comprados no ferreiro (ver abaixo). `[JÁ EXISTE]`
+- Equipamentos: arma, cabeça, tronco, braços e pernas, comprados no ferreiro (ver abaixo). `[JÁ EXISTE]`
 - `[PROPOSTA]` 2 amuletos, além do equipamento. Amuletos mudam o estilo de jogo (ex.: "parry cura 5% da vida").
 - Uma única moeda, ganha jogando.
 - Cristais: 80 espalhados pelo mapa, que não voltam, e mais os de cada inimigo vencido (seção 6). Fugir não dá cristais. `[JÁ EXISTE]`
@@ -273,7 +274,18 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 Grupo, recrutas e NPCs usam **o mesmo formato de dados** (`src/data/pessoas.js`): aparência, equipamento e, para quem luta, vocação e atributos de base. Um só código monta o modelo de todos (`src/render/pessoas.js`).
 
 - **Aparência** (`src/data/aparencia.js`): pele, cabelo e cor, rosto, roupa e cor, costas, cor da capa e do chapéu, mostrar ou esconder o chapéu. Também dá para trocar o nome. O jogo novo começa criando o Herói; depois, muda-se tudo na aba Aparência do inventário.
-- **Equipamento** (`src/data/equipamentos.js`): arma, cabeça e corpo. Soma ATQ, vida e MP e aparece no modelo. Qualquer pessoa usa qualquer peça. A arma se troca, mas não se tira.
+- **Corpo padrão:** as medidas são iguais para todos. Roupa, armadura, cabelo e arma vão por cima.
+- **Equipamento** (`src/data/equipamentos.js`): arma, cabeça, tronco, braços e pernas. Soma ATQ, vida e MP e aparece no modelo. Qualquer pessoa usa qualquer peça. A arma se troca, mas não se tira.
+- **Tipos de armadura:** cada um cobre o corpo todo, e as peças se misturam. Toda armadura à venda tem um ponto fraco.
+
+| Tipo | Segura | Piora |
+|---|---|---|
+| Couro | Raio | Fogo |
+| Runas | Gelo e trevas | Físico |
+| Ferro | Físico e fogo | Raio |
+| Ouro | Trevas e luz | Gelo |
+
+- **Arma na bainha:** fica nas costas (a adaga, na cintura) e só vai para a mão no ataque, no parry e no contra-ataque. Ao equipar uma arma, ela aparece na mão por um instante.
 - **Vocações:** Combate (Golpe Feroz), Magia (Raio e Cura de 34), Astúcia (Punhalada, ATQ × 2,1) e Cura (Luz e Cura de 55). Todas podem Defender e Fugir.
 - **Atributos** saem sempre da mesma conta: base da pessoa + nível + equipamento.
 - **Rosa** recruta e troca quem vai no grupo. **Tião** vende equipamento. Os dois ficam no acampamento.
@@ -349,7 +361,7 @@ Para a 1.0, este é o **único** mapa grande. A cidade e as três áreas ficam d
 
 - Orientação: em pé, jogável com uma mão `[PROPOSTA]`. O protótipo já foi desenhado assim; deitado também funciona.
 - Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom, tocar no minimapa abre o mapa grande. `[JÁ EXISTE]`
-- Vida, MP, nível, cristais e bioma ficam na aba Grupo da barra de baixo. O botão da aba mostra a vida de cada um em miniatura. `[JÁ EXISTE]`
+- Vida, MP, XP, nível, resistências, cristais e bioma ficam na Mochila, na barra de baixo. O botão mostra a vida de cada um em miniatura. `[JÁ EXISTE]`
 - **Mira:** a até 6 passos de um inimigo que dá para alcançar, o Herói passa a olhar para ele, mesmo andando para outro lado, e um losango vermelho marca o alvo. Solta a 7,5 passos ou quando outro chega bem mais perto. Números em `src/data/movimento.js`. `[JÁ EXISTE]`
 - A interface não usa cantos arredondados; só o joystick é redondo.
 - Gestos de defesa não devem começar nas bordas usadas pelo Android.

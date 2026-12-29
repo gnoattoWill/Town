@@ -5,8 +5,9 @@ export const MOVIMENTO = { velocidade: 11, arranque: 16, freio: 22, giro: 20, no
 // outro inimigo precisa estar para roubar a mira (0,6 = 60% da distância).
 export const MIRA = { prende: 6, solta: 7.5, troca: 0.6 };
 
-// Golpe da espada, no mapa e na batalha. acertoEm: parte do giro em que o golpe pega.
-export const ESPADA = { giroMs: 150, acertoEm: 0.4, seguraMs: 50 };
+// Golpe da arma, no mapa e na batalha. acertoEm: parte do giro em que o golpe pega.
+// guardaMs: no mapa, quanto a arma fica na mão depois do golpe, antes de voltar para a bainha.
+export const ESPADA = { giroMs: 150, acertoEm: 0.4, seguraMs: 50, guardaMs: 350 };
 
 // Ataque do grupo na batalha: corrida até o inimigo, pausa no impacto e volta
 export const INVESTIDA_DO_GRUPO = { avancoMs: 170, pausaMs: 160, voltaMs: 280 };

@@ -1,14 +1,29 @@
 // Regras puras dos elementos: afinidade de cada alvo e o que ela faz com o dano.
-import { AFINIDADES } from '../data/elementos.js';
+import { AFINIDADES, ELEMENTOS, RESISTENCIA } from '../data/elementos.js';
 import { EQUIPAMENTOS } from '../data/equipamentos.js';
 import { PESSOAS } from '../data/pessoas.js';
 
 export const afinidadeDoInimigo = (tipo, elemento) => tipo.afinidades[elemento] ?? 'normal';
 
-// Roupa que resiste a um elemento vale mais que a fraqueza da pessoa.
+// Resistência da pessoa a um elemento, em %: a dela mais a de cada peça. Negativa é fraqueza.
+export function resistencia(m, elemento) {
+  const pecas = Object.values(m.equipamento).reduce((s, id) => s + (EQUIPAMENTOS[id]?.res?.[elemento] ?? 0), 0);
+  const total = (PESSOAS[m.id].resistencias[elemento] ?? 0) + pecas;
+  return Math.max(-RESISTENCIA.maxima, Math.min(RESISTENCIA.maxima, total));
+}
+
+// Só o nome, para o aviso na tela. O dano usa o número exato.
 export function afinidadeDaPessoa(m, elemento) {
-  const protegida = Object.values(m.equipamento).some((id) => EQUIPAMENTOS[id]?.resiste === elemento);
-  return protegida ? 'resiste' : PESSOAS[m.id].afinidades[elemento] ?? 'normal';
+  const r = resistencia(m, elemento);
+  return r >= RESISTENCIA.marca ? 'resiste' : r <= -RESISTENCIA.marca ? 'fraco' : 'normal';
+}
+
+export const danoNaPessoa = (dano, m, elemento) => Math.max(1, Math.round(dano * (1 - resistencia(m, elemento) / 100)));
+
+// Quanto cada resistência mudaria ao usar a peça: { elemento: diferença }, só o que muda.
+export function compararResistencias(m, id) {
+  const novo = { ...m, equipamento: { ...m.equipamento, [EQUIPAMENTOS[id].lugar]: id } };
+  return Object.fromEntries(Object.keys(ELEMENTOS).map((e) => [e, resistencia(novo, e) - resistencia(m, e)]).filter(([, d]) => d));
 }
 
 export const elementoDaArma = (m) => EQUIPAMENTOS[m.equipamento.arma].elemento ?? 'fisico';
