@@ -4,7 +4,7 @@ import { ATLAS, PAREDES, montarPedaco } from '../world/blocos.js';
 import { ALTURA_NIVEL, FOLGA_AGUA, GRADE, HALF_WORLD, NIVEL_MAR_FUNDO } from '../world/terreno.js';
 const THREE = globalThis.THREE;
 
-const MAR_ATE = 330; // bem além do horizonte
+const MAR_ATE = 390; // bem além do horizonte
 const PASSO_MAR = 3; // faixas estreitas, para o mar acompanhar a curva
 
 // Cor da parede e da faixa de cima, que continua a cor do topo do bloco
@@ -13,7 +13,10 @@ const CORES = {
   arenito: ['#c08a4a', '#e0bd72'],
   barro: ['#5f4327', '#1f6b34'],
   pedra: ['#6b7482', '#8d96a3'],
-  fundo: ['#7d7a5c', '#8f8c6a']
+  fundo: ['#7d7a5c', '#8f8c6a'],
+  neve: ['#8fa6bb', '#c3d3e0'],
+  basalto: ['#3b3034', '#51434a'],
+  lava: ['#e2571a', '#ff9a2e']
 };
 
 function criarAtlas(mapa) {
@@ -21,12 +24,12 @@ function criarAtlas(mapa) {
   canvas.width = ATLAS.largura;
   canvas.height = ATLAS.altura;
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(mapa, 0, 0, 512, 512);
+  ctx.drawImage(mapa, 0, 0, ATLAS.mapa, ATLAS.mapa);
   const T = ATLAS.ladrilho;
   PAREDES.forEach((nome, linha) => {
     const [parede, faixa] = CORES[nome];
     for (const coluna of [0, 1]) {
-      const x = 512 + coluna * T;
+      const x = ATLAS.mapa + coluna * T;
       const y = linha * T;
       ctx.fillStyle = parede;
       ctx.fillRect(x, y, T, T);
@@ -86,7 +89,7 @@ export function criarTerreno(mapa) {
   const matFundo = applyRollingLogShader(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const matAgua = applyRollingLogShader(
     new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false }),
-    { neblina: 0.95 }
+    { neblina: 0.94 }
   );
   const { chao, agua } = montarPedaco(0, 0, GRADE);
   const solo = new THREE.Mesh(geometria(chao.posicoes, chao.uvs, 'uv', 2), matChao);

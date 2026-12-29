@@ -1,20 +1,32 @@
-// Atmosfera: céu em degradê e o ar azulado que clareia o que está longe.
+// Atmosfera: a cor do bioma toma conta do céu e do que está longe, que vira silhueta em camadas.
+import { BIOMAS } from '../data/biomas.js';
 import { rollingLogUniforms } from './rollingLog.js';
 const THREE = globalThis.THREE;
 
 const cor = (hex) => ({ value: new THREE.Color(hex) });
 export const ATMOSFERA = {
-  uCorAr: cor(0xc4e6fb), // horizonte
-  uCorMeio: cor(0x5fb2ee),
-  uCorAlto: cor(0x1f6fd0),
-  uCorSol: cor(0xfff1cf)
+  uCorCeu: cor(BIOMAS.campo.ceu),
+  uCorAr: cor(BIOMAS.campo.ar), // um pouco mais escura que o céu, para a silhueta aparecer contra ele
+  uCorAlto: cor(BIOMAS.campo.alto),
+  uForcaAr: { value: 1 } // 0 na sala de batalha
 };
 
-// O ar só aparece depois de INICIO e cresce devagar: objetos distantes continuam nítidos.
+// Passa aos poucos para as cores do bioma em que o grupo está.
+const alvo = new THREE.Color();
+export function mudarAtmosfera(bioma, dt, luz) {
+  const passo = 1 - Math.exp(-1.6 * dt);
+  const b = BIOMAS[bioma];
+  ATMOSFERA.uCorCeu.value.lerp(alvo.setHex(b.ceu), passo);
+  ATMOSFERA.uCorAr.value.lerp(alvo.setHex(b.ar), passo);
+  ATMOSFERA.uCorAlto.value.lerp(alvo.setHex(b.alto), passo);
+  luz.color.lerp(alvo.setHex(b.luz), passo);
+  luz.groundColor.lerp(alvo.setHex(b.luzDeBaixo), passo);
+}
+
 export const NEBLINA_GLSL = {
-  declaracoes: 'uniform vec3 uCorAr;\nuniform float uNeblina;\nvarying float vDistancia;\n',
+  declaracoes: 'uniform vec3 uCorAr;\nuniform float uNeblina;\nuniform float uForcaAr;\nvarying float vDistancia;\n',
   aplicar: `
-    float ar = (1.0 - exp(-max(vDistancia - 34.0, 0.0) / 32.0)) * uNeblina;
+    float ar = (1.0 - exp(-max(vDistancia - 12.0, 0.0) / 17.0)) * uNeblina * uForcaAr;
     gl_FragColor.rgb = mix(gl_FragColor.rgb, uCorAr, ar);
     gl_FragColor.a = mix(gl_FragColor.a, 1.0, ar * step(gl_FragColor.a, 0.99));
   `
@@ -36,10 +48,8 @@ export function criarCeu() {
       }
     `,
     fragmentShader: `
-      uniform vec3 uCorAr;
-      uniform vec3 uCorMeio;
+      uniform vec3 uCorCeu;
       uniform vec3 uCorAlto;
-      uniform vec3 uCorSol;
       uniform float uCurve;
       varying vec3 vDirecao;
       void main() {
@@ -47,11 +57,7 @@ export function criarCeu() {
         // Quanto mais curvo o mundo, mais baixo fica o horizonte na tela
         float horizonte = -0.12 - 0.28 * smoothstep(0.0, 0.012, uCurve);
         float t = d.y - horizonte;
-        vec3 c = mix(uCorAr, uCorMeio, smoothstep(0.0, 0.17, t));
-        c = mix(c, uCorAlto, smoothstep(0.1, 0.5, t));
-        // Clarão quente rente ao horizonte, mais forte à direita, de onde vem o sol
-        float lado = smoothstep(-0.7, 0.8, d.x);
-        c = mix(c, uCorSol, 0.55 * lado * exp(-abs(t - 0.03) * 13.0));
+        vec3 c = mix(uCorCeu, uCorAlto, smoothstep(0.08, 0.5, t));
         gl_FragColor = vec4(c, 1.0);
       }
     `

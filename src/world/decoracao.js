@@ -1,9 +1,7 @@
 // Onde ficam árvores e cactos. Sempre nos mesmos lugares, no meio de blocos planos.
+import { BIOMAS } from '../data/biomas.js';
 import { CELULA, GRADE, HALF_WORLD, alturaDoChao, celulaEm, distanciaNoMundo } from './terreno.js';
 
-// Chance de um bloco plano ter uma planta, por bioma
-const CHANCE = { campo: 0.1, floresta: 0.3, deserto: 0.09 };
-const TIPO = { campo: 'arvore', floresta: 'pinheiro', deserto: 'cacto' };
 export const CLAREIRA = 13; // em volta do ponto inicial e da fogueira
 
 function sorteio(cx, cz, semente) {
@@ -15,12 +13,12 @@ export const DECORACOES = [];
 for (let cz = 0; cz < GRADE; cz++) {
   for (let cx = 0; cx < GRADE; cx++) {
     const c = celulaEm(cx, cz);
-    if (c.type !== 'land' || c.rampa || c.praia || sorteio(cx, cz, 1) >= CHANCE[c.biome]) continue;
+    if (c.type !== 'land' || c.rampa || c.praia || c.congelado || sorteio(cx, cz, 1) >= BIOMAS[c.biome].chance) continue;
     const x = (cx + 0.5) * CELULA - HALF_WORLD;
     const z = (cz + 0.5) * CELULA - HALF_WORLD;
     if (distanciaNoMundo(x, z, 0, 0) < CLAREIRA) continue;
     DECORACOES.push({
-      tipo: TIPO[c.biome],
+      tipo: BIOMAS[c.biome].planta,
       x,
       z,
       y: alturaDoChao(x, z),

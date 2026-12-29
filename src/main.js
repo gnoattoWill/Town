@@ -9,6 +9,7 @@ import { PARTY_INICIAL } from './data/party.js';
 import { criarTerreno } from './render/terreno3d.js';
 import {
   ALTURA_NIVEL,
+  GRADE,
   CELULA,
   acessivel,
   acompanharChao,
@@ -23,10 +24,12 @@ import {
   getTerrainInfoAt,
   createBiomeColor
 } from './world/terreno.js';
+import { ATLAS } from './world/blocos.js';
 import { CURVATURA_PADRAO } from './world/curvatura.js';
-import { criarCeu } from './render/atmosfera.js';
+import { ATMOSFERA, criarCeu, mudarAtmosfera } from './render/atmosfera.js';
+import { BIOMAS } from './data/biomas.js';
 import { criarDecoracao } from './render/decoracao.js';
-import { apareceNaTela, applyRollingLogShader, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
+import { apareceNaTela, detalheSoPerto, applyRollingLogShader, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
 import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarEsquiva, posarParry } from './render/animDefesa.js';
 import { buildHeroMesh, buildMageMesh, buildSlimeMesh, buildFogueiraMesh, descartar } from './render/modelos.js';
 
@@ -123,12 +126,12 @@ window.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     // 4. TERRENO EM BLOCOS
     // ============================================================
-    // Gera textura procedural periódica 512x512 em blocos (estilo Minecraft)
+    // Gera textura procedural em blocos (estilo Minecraft)
     const mapCanvas = document.createElement('canvas');
-    mapCanvas.width = 512;
-    mapCanvas.height = 512;
+    mapCanvas.width = ATLAS.mapa;
+    mapCanvas.height = ATLAS.mapa;
     const mapCtx = mapCanvas.getContext('2d');
-    const GRID_CELLS = 64;
+    const GRID_CELLS = GRADE;
     const CELL_PX = mapCanvas.width / GRID_CELLS;
 
     for (let gy = 0; gy < GRID_CELLS; gy++) {
@@ -196,12 +199,12 @@ window.addEventListener('DOMContentLoaded', () => {
     const crystalGeo = new THREE.OctahedronGeometry(0.42, 0);
     const crystalMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
 
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 48; i++) {
       let cx = 0;
       let cz = 0;
-      for (let tries = 0; tries < 20; tries++) {
-        const tx = (Math.random() - 0.5) * 120;
-        const tz = (Math.random() - 0.5) * 120;
+      for (let tries = 0; tries < 40; tries++) {
+        const tx = (Math.random() - 0.5) * WORLD_SIZE * 0.86;
+        const tz = (Math.random() - 0.5) * WORLD_SIZE * 0.86;
         if (Math.hypot(tx, tz) > 7 && acessivel(tx, tz)) {
           cx = tx;
           cz = tz;
@@ -229,13 +232,13 @@ window.addEventListener('DOMContentLoaded', () => {
     // 7. SLIMES COLORIDOS (corpo + olhos + indicador com Rolling Log)
     // ============================================================
     const enemies = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 32; i++) {
       const tpl = SLIMES[i % SLIMES.length];
       let ex = 12;
       let ez = 0;
-      for (let tries = 0; tries < 25; tries++) {
-        const tx = (Math.random() - 0.5) * 120;
-        const tz = (Math.random() - 0.5) * 120;
+      for (let tries = 0; tries < 40; tries++) {
+        const tx = (Math.random() - 0.5) * WORLD_SIZE * 0.86;
+        const tz = (Math.random() - 0.5) * WORLD_SIZE * 0.86;
         if (Math.hypot(tx, tz) > 10 && longeDasFogueiras(tx, tz) && acessivel(tx, tz)) {
           ex = tx;
           ez = tz;
@@ -269,7 +272,7 @@ window.addEventListener('DOMContentLoaded', () => {
       c.width = 256;
       c.height = 256;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = biome === 'deserto' ? '#ecc978' : biome === 'floresta' ? '#257039' : '#5cb852';
+      ctx.fillStyle = BIOMAS[biome].arena;
       ctx.fillRect(0, 0, 256, 256);
       ctx.fillStyle = 'rgba(255,255,255,0.08)';
       for (let i = 0; i < 40; i++) {
@@ -552,6 +555,7 @@ window.addEventListener('DOMContentLoaded', () => {
         overworldGroup.visible = false;
         battleRoom.visible = true;
         rollingLogUniforms.uCurve.value = 0;
+        ATMOSFERA.uForcaAr.value = 0;
 
         document.getElementById('top-hud').style.display = 'none';
         document.getElementById('minimap-wrapper').style.display = 'none';
@@ -946,6 +950,7 @@ window.addEventListener('DOMContentLoaded', () => {
         battleRoom.visible = false;
         overworldGroup.visible = true;
         rollingLogUniforms.uCurve.value = state.curveStrength;
+        ATMOSFERA.uForcaAr.value = 1;
 
         battleHud.classList.remove('active');
         document.getElementById('top-hud').style.display = 'flex';
@@ -1233,21 +1238,33 @@ window.addEventListener('DOMContentLoaded', () => {
     const worldmapCanvas = document.getElementById('worldmap-canvas');
     const worldmapCtx = worldmapCanvas.getContext('2d');
 
-    function drawFogueirasOnMap(ctx, size) {
+    // vista: pedaço quadrado do mundo mostrado no mapa, com o canto e o lado em unidades do mundo
+    const ILHA_TODA = { x: -HALF_WORLD, z: -HALF_WORLD, lado: WORLD_SIZE };
+    const LADO_MINIMAPA = 105;
+
+    function drawTerrainOnMap(ctx, size, vista) {
+      const escala = size / vista.lado;
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#0a3a9c'; // mar aberto, fora da ilha
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(mapCanvas, (-HALF_WORLD - vista.x) * escala, (-HALF_WORLD - vista.z) * escala, WORLD_SIZE * escala, WORLD_SIZE * escala);
+    }
+
+    function drawFogueirasOnMap(ctx, size, vista) {
       ctx.fillStyle = '#f97316';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.5;
       for (const p of PONTOS_DE_DESCANSO) {
         ctx.beginPath();
-        ctx.arc(((p.x + HALF_WORLD) / WORLD_SIZE) * size, ((p.z + HALF_WORLD) / WORLD_SIZE) * size, size * 0.026, 0, Math.PI * 2);
+        ctx.arc(((p.x - vista.x) / vista.lado) * size, ((p.z - vista.z) / vista.lado) * size, size * 0.026, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
     }
 
-    function drawPlayerArrowOnMap(ctx, size) {
-      const px = ((state.playerPos.x + HALF_WORLD) / WORLD_SIZE) * size;
-      const py = ((state.playerPos.z + HALF_WORLD) / WORLD_SIZE) * size;
+    function drawPlayerArrowOnMap(ctx, size, vista) {
+      const px = ((state.playerPos.x - vista.x) / vista.lado) * size;
+      const py = ((state.playerPos.z - vista.z) / vista.lado) * size;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(Math.atan2(Math.sin(state.playerAngle), -Math.cos(state.playerAngle)));
@@ -1265,17 +1282,16 @@ window.addEventListener('DOMContentLoaded', () => {
       ctx.restore();
     }
 
+    function drawMap(ctx, size, vista) {
+      drawTerrainOnMap(ctx, size, vista);
+      drawFogueirasOnMap(ctx, size, vista);
+      drawPlayerArrowOnMap(ctx, size, vista);
+    }
+
     function renderMaps() {
-      minimapCtx.imageSmoothingEnabled = false;
-      minimapCtx.drawImage(mapCanvas, 0, 0, 92, 92);
-      drawFogueirasOnMap(minimapCtx, 92);
-      drawPlayerArrowOnMap(minimapCtx, 92);
-      if (state.worldMapOpen) {
-        worldmapCtx.imageSmoothingEnabled = false;
-        worldmapCtx.drawImage(mapCanvas, 0, 0, 320, 320);
-        drawFogueirasOnMap(worldmapCtx, 320);
-        drawPlayerArrowOnMap(worldmapCtx, 320);
-      }
+      const meio = LADO_MINIMAPA / 2;
+      drawMap(minimapCtx, 92, { x: state.playerPos.x - meio, z: state.playerPos.z - meio, lado: LADO_MINIMAPA });
+      if (state.worldMapOpen) drawMap(worldmapCtx, 320, ILHA_TODA);
     }
 
     function openWorldMap() {
@@ -1300,9 +1316,8 @@ window.addEventListener('DOMContentLoaded', () => {
       btnDescansar.classList.toggle('active', fogueiraPerto() !== null);
       const info = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
       const biomeEl = document.getElementById('hud-biome');
-      if (info.biome === 'deserto') biomeEl.textContent = '🏜️ Deserto';
-      else if (info.biome === 'floresta') biomeEl.textContent = '🌲 Floresta';
-      else biomeEl.textContent = '🌿 Campo';
+      const bioma = BIOMAS[info.biome];
+      biomeEl.textContent = `${bioma.icone} ${bioma.nome}`;
     }
 
     // ============================================================
@@ -1373,6 +1388,7 @@ window.addEventListener('DOMContentLoaded', () => {
           mageFollower.rotation.y = state.playerAngle;
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
+          mudarAtmosfera(getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome, dt, hemiLight);
 
           const effZoom = Math.max(0.55, state.zoomLevel + state.battleTransitionZoomOffset);
           // A câmera sobe devagar, sem copiar cada pulinho
@@ -1396,6 +1412,7 @@ window.addEventListener('DOMContentLoaded', () => {
           mirar(camera);
 
           for (const f of fogueiras) {
+            detalheSoPerto(f.mesh);
             f.mesh.visible = apareceNaTela(f.mesh.position.x, 1, f.mesh.position.z, 4);
             f.chama.scale.y = 1 + Math.sin(elapsedTotal * 9) * 0.12;
             f.chama.rotation.y = elapsedTotal * 1.5;
@@ -1459,6 +1476,7 @@ window.addEventListener('DOMContentLoaded', () => {
               acompanharChao(en.passo, alturaDoChao(en.baseX, en.baseZ), dt),
               en.baseZ
             );
+            detalheSoPerto(en.mesh);
             en.mesh.visible = apareceNaTela(en.mesh.position.x, en.mesh.position.y + 0.8, en.mesh.position.z, 1.6);
           }
 

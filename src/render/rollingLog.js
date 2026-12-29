@@ -8,8 +8,8 @@ export const rollingLogUniforms = {
   uCurve: { value: CURVATURA_PADRAO }
 };
 
-// neblina: quanto do ar aparece por cima do objeto distante, de 0 a 1.
-export function applyRollingLogShader(material, { neblina = 0.35 } = {}) {
+// neblina: quanto da cor do ar cobre o objeto mais distante, de 0 a 1. Nunca 1 em terra: a silhueta tem de aparecer.
+export function applyRollingLogShader(material, { neblina = 0.84 } = {}) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPlayerPos = rollingLogUniforms.uPlayerPos;
     shader.uniforms.uCurve = rollingLogUniforms.uCurve;
@@ -26,11 +26,12 @@ export function applyRollingLogShader(material, { neblina = 0.35 } = {}) {
       float dz = rlWorldPos.z - uPlayerPos.z;
       rlWorldPos.y -= dz * dz * uCurve;
       gl_Position = projectionMatrix * viewMatrix * rlWorldPos;
-      // Pela viewMatrix: nesta versão, cameraPosition não é atualizada neste tipo de material
-      vDistancia = length((viewMatrix * rlWorldPos).xyz);
+      // Conta a partir do grupo e só para a frente: perto dele tudo fica nítido, com qualquer zoom
+      vDistancia = length(vec2((rlWorldPos.x - uPlayerPos.x) * 0.7, min(dz, 0.0)));
       `
     );
     shader.uniforms.uCorAr = ATMOSFERA.uCorAr;
+    shader.uniforms.uForcaAr = ATMOSFERA.uForcaAr;
     shader.uniforms.uNeblina = { value: neblina };
     shader.fragmentShader = NEBLINA_GLSL.declaracoes + shader.fragmentShader.replace(
       '#include <fog_fragment>',
@@ -57,6 +58,20 @@ export function apareceNaTela(x, y, z, raio) {
   esfera.center.set(x, y - queda(dz, rollingLogUniforms.uCurve.value), z);
   esfera.radius = raio;
   return visao.intersectsSphere(esfera);
+}
+
+// Longe do grupo a sombra cai fora da área iluminada e os detalhes somem na silhueta: desligar poupa desenhos.
+const ALCANCE_DOS_DETALHES = 32;
+export function detalheSoPerto(objeto) {
+  const p = rollingLogUniforms.uPlayerPos.value;
+  const perto = Math.hypot(objeto.position.x - p.x, objeto.position.z - p.z) < ALCANCE_DOS_DETALHES;
+  if (objeto.userData.perto === perto) return;
+  objeto.userData.perto = perto;
+  objeto.traverse((o) => {
+    o.userData.fazSombra ??= o.castShadow;
+    o.castShadow = perto && o.userData.fazSombra;
+    if (o.name === 'Detalhe' || o.name === 'Indicator') o.visible = perto;
+  });
 }
 
 // Para objetos cuja visibilidade é decidida por apareceNaTela().

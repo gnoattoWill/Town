@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { BIOMAS } from '../src/data/biomas.js';
 import { CLAREIRA, DECORACOES } from '../src/world/decoracao.js';
 import { CURVATURA_PADRAO, horizonte, queda } from '../src/world/curvatura.js';
 import { HALF_WORLD, alturaDoChao, distanciaNoMundo, getTerrainInfoAt } from '../src/world/terreno.js';
 import { readFileSync } from 'node:fs';
 
 test('cada bioma tem a sua planta, em bloco plano e longe do acampamento', () => {
-  const tipos = { campo: 'arvore', floresta: 'pinheiro', deserto: 'cacto' };
-  for (const tipo of Object.values(tipos)) assert.ok(DECORACOES.filter((d) => d.tipo === tipo).length > 15, tipo);
+  for (const { planta: tipo } of Object.values(BIOMAS)) assert.ok(DECORACOES.filter((d) => d.tipo === tipo).length > 15, tipo);
   for (const d of DECORACOES) {
     const c = getTerrainInfoAt(d.x, d.z);
     assert.ok(c.type === 'land' && !c.rampa);
-    assert.equal(tipos[c.biome], d.tipo);
+    assert.equal(BIOMAS[c.biome].planta, d.tipo);
     assert.equal(d.y, alturaDoChao(d.x, d.z));
     assert.ok(distanciaNoMundo(d.x, d.z, 0, 0) >= CLAREIRA);
   }
@@ -27,4 +27,12 @@ test('a curvatura calculada é a mesma do desenho', () => {
   const shader = readFileSync(new URL('../src/render/rollingLog.js', import.meta.url), 'utf8');
   assert.ok(shader.includes('dz * dz * uCurve'));
   assert.equal(queda(10, 0.01), 1);
+});
+
+test('objetos distantes viram silhueta, mas nunca somem na cor do céu', () => {
+  const canais = (c) => [c >> 16, (c >> 8) & 255, c & 255];
+  for (const [nome, b] of Object.entries(BIOMAS)) {
+    const [ar, ceu] = [canais(b.ar), canais(b.ceu)];
+    assert.ok(ceu.every((v, i) => v > ar[i]), `${nome}: o ar tem de ser mais escuro que o céu`);
+  }
 });

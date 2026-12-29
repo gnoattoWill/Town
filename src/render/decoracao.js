@@ -22,6 +22,18 @@ const MODELOS = {
     peca(new THREE.CylinderGeometry(0.28, 0.32, 2.4, 6), 0x4d7c0f, 0, 1.2),
     peca(new THREE.CylinderGeometry(0.15, 0.17, 0.95, 5), 0x4d7c0f, 0.55, 1.3, 0, -0.75),
     peca(new THREE.CylinderGeometry(0.15, 0.17, 0.95, 5), 0x4d7c0f, -0.55, 1.05, 0, 0.75)
+  ],
+  pinheiroNevado: () => [
+    peca(new THREE.CylinderGeometry(0.2, 0.28, 1.1, 5), 0x4a3426, 0, 0.55),
+    peca(new THREE.ConeGeometry(1.15, 1.9, 6), 0x2c6b6a, 0, 1.85),
+    peca(new THREE.ConeGeometry(0.95, 1.6, 6), 0x9fb9c9, 0, 3),
+    peca(new THREE.ConeGeometry(0.62, 1.5, 6), 0xb4c6d4, 0, 4.1)
+  ],
+  arvoreSeca: () => [
+    peca(new THREE.CylinderGeometry(0.1, 0.3, 2.9, 5), 0x2b2022, 0, 1.45),
+    peca(new THREE.CylinderGeometry(0.05, 0.13, 1.5, 4), 0x33272a, 0.5, 2.1, 0, -0.8),
+    peca(new THREE.CylinderGeometry(0.05, 0.12, 1.2, 4), 0x33272a, -0.42, 1.75, 0, 0.85),
+    peca(new THREE.CylinderGeometry(0.03, 0.08, 0.9, 4), 0x33272a, -0.2, 2.9, 0, 0.5)
   ]
 };
 

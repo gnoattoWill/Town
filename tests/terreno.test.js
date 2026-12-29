@@ -5,6 +5,7 @@ import {
   acessivel, acompanharChao, alturaDoChao, celulaEm, criarPasso, inclinacaoParaVer, getTerrainInfoAt, podePassar
 } from '../src/world/terreno.js';
 import { montarPedaco } from '../src/world/blocos.js';
+import { BIOMAS } from '../src/data/biomas.js';
 import { PONTOS_DE_DESCANSO } from '../src/data/descanso.js';
 
 const todas = [];
@@ -37,8 +38,23 @@ test('degrau de um nível passa, paredão de dois não, e vale nos dois sentidos
   assert.ok(degraus > 0 && paredoes > 0);
 });
 
-test('mar e montanha bloqueiam a passagem', () => {
-  for (const c of todas.filter((c) => c.type === 'ocean' || c.type === 'mountain')) {
+test('todo bioma ocupa uma boa parte da ilha e se chega nele a pé', () => {
+  for (const nome of Object.keys(BIOMAS)) {
+    const chao = todas.filter((c) => c.biome === nome && c.walkable && acessivel(...centro(c)));
+    assert.ok(chao.length > 350, `${nome}: ${chao.length}`);
+  }
+});
+
+test('no gelo a água interna congela e dá para andar; no vulcão vira lava', () => {
+  const gelo = todas.filter((c) => c.congelado);
+  assert.ok(gelo.length > 40, String(gelo.length));
+  for (const c of gelo) assert.ok(c.biome === 'gelo' && c.walkable && !c.rampa);
+  assert.ok(todas.filter((c) => c.type === 'lava').length > 40);
+  assert.ok(!todas.some((c) => c.type === 'river' && (c.biome === 'gelo' || c.biome === 'vulcao')));
+});
+
+test('mar, montanha e lava bloqueiam a passagem', () => {
+  for (const c of todas.filter((c) => ['ocean', 'mountain', 'lava'].includes(c.type))) {
     const [x, z] = centro(c);
     assert.equal(podePassar(x, z, x + 0.01, z), false);
     assert.equal(acessivel(x, z), false);

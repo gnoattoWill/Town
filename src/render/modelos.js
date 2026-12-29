@@ -151,6 +151,19 @@ export function buildMageMesh() {
   return mage;
 }
 
+// Várias cópias de uma peça em um desenho só. posicionar(objeto, i) coloca cada uma.
+function copias(geo, material, quantas, posicionar) {
+  const mesh = new THREE.InstancedMesh(geo, material, quantas);
+  const o = new THREE.Object3D();
+  for (let i = 0; i < quantas; i++) {
+    posicionar(o, i);
+    o.updateMatrix();
+    mesh.setMatrixAt(i, o.matrix);
+  }
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 export function buildSlimeMesh(color, applyShader = true) {
   const group = new THREE.Group();
   const bodyMat = new THREE.MeshLambertMaterial({
@@ -176,13 +189,11 @@ export function buildSlimeMesh(color, applyShader = true) {
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
   if (applyShader) applyRollingLogShader(eyeMat);
 
-  const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.08), eyeMat);
-  leftEye.position.set(-0.2, 0.45, 0.56);
-  body.add(leftEye);
-
-  const rightEye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.08), eyeMat);
-  rightEye.position.set(0.2, 0.45, 0.56);
-  body.add(rightEye);
+  const olhos = copias(new THREE.BoxGeometry(0.11, 0.18, 0.08), eyeMat, 2, (o, i) => {
+    o.position.set(i ? 0.2 : -0.2, 0.45, 0.56);
+  });
+  olhos.name = 'Detalhe';
+  body.add(olhos);
 
   group.add(body);
 
@@ -204,13 +215,11 @@ export function buildFogueiraMesh() {
 
   const pedraGeo = new THREE.BoxGeometry(0.34, 0.26, 0.34);
   const pedraMat = lambert(0x64748b);
-  for (let i = 0; i < 8; i++) {
+  grupo.add(copias(pedraGeo, pedraMat, 8, (o, i) => {
     const a = (i / 8) * Math.PI * 2;
-    const pedra = new THREE.Mesh(pedraGeo, pedraMat);
-    pedra.position.set(Math.cos(a) * 0.85, 0.13, Math.sin(a) * 0.85);
-    pedra.rotation.y = -a;
-    grupo.add(pedra);
-  }
+    o.position.set(Math.cos(a) * 0.85, 0.13, Math.sin(a) * 0.85);
+    o.rotation.y = -a;
+  }));
 
   const lenhaGeo = new THREE.BoxGeometry(1.2, 0.18, 0.2);
   const lenhaMat = lambert(0x78350f);

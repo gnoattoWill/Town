@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.8 (ilha e atmosfera) |
+| Versão | 0.9 (gelo, vulcão e mapa maior) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -242,7 +242,7 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 
 **Tamanho da versão 1.0** `[PROPOSTA]`: 1 cidade, 3 áreas, 3 personagens, 10 a 12 inimigos, 3 chefes, 3 a 5 horas.
 
-**Exploração** `[JÁ EXISTE]`: uma ilha dentro de um quadrado de 150 × 150, cercada de mar até o horizonte, com curvatura ("rolling log"). O mundo não se repete: o mar é o limite. Tem campo, deserto, floresta, rios, mar e montanhas, além de minimapa e mapa-múndi. Essa curvatura é uma boa marca visual do jogo.
+**Exploração** `[JÁ EXISTE]`: uma ilha dentro de um quadrado de 262 × 262, cercada de mar até o horizonte, com curvatura ("rolling log"). O mundo não se repete: o mar é o limite. Tem campo no centro e no sul, deserto a oeste, floresta a leste, gelo ao norte e vulcão a nordeste, com rios, mar e montanhas. O minimapa mostra os arredores do grupo; o mapa-múndi, a ilha toda. Essa curvatura é uma boa marca visual do jogo.
 
 **Relevo em blocos** `[JÁ EXISTE]`: o mundo é uma grade de 64 × 64 blocos com níveis de altura, no estilo dos RPGs táticos.
 
@@ -258,8 +258,11 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 - Cristais e slimes só nascem onde se chega a pé.
 - O acampamento e o ponto inicial são planos.
 - A câmera sobe sozinha quando um bloco esconderia o grupo.
-- Árvores no campo, pinheiros na floresta e cactos no deserto, sempre nos mesmos lugares. São só visuais: não bloqueiam a passagem.
-- Atmosfera: céu em degradê, clarão quente no horizonte e um leve azulado no que está longe, no máximo 35% em terra. Não esconde objetos distantes.
+- Gelo: rios e lagos congelam e viram caminho. Vulcão: viram lava, que bloqueia a passagem, com trechos endurecidos para atravessar. A montanha com cratera também bloqueia.
+- Os biomas mudam só o cenário e a passagem. Lava não tira vida e gelo não escorrega.
+- São 32 slimes e 48 cristais na ilha.
+- Cada bioma tem a sua planta (`src/data/biomas.js`), sempre nos mesmos lugares. São só visuais: não bloqueiam a passagem.
+- Atmosfera: a cor do bioma toma o céu e o que está longe, que vira silhueta em camadas. Em terra cobre no máximo 84%, e o ar é sempre mais escuro que o céu, para a silhueta nunca sumir. A cor muda aos poucos ao trocar de bioma.
 - A curvatura padrão é 0,0035, com o horizonte a cerca de 47 unidades; objetos altos aparecem além dele.
 - O terreno é uma peça única, sempre desenhada inteira, para nenhum pedaço sumir.
 - A batalha ainda acontece em chão plano, e a altura não muda o dano.
@@ -332,8 +335,8 @@ Sem Vite por enquanto: o jogo roda direto no GitHub Pages, sem compilar nada. At
 | Item | Meta |
 |---|---|
 | Quadros por segundo | 60, com opção de 30 (falta medir no seu celular) |
-| Chamadas de desenho | até 100 (hoje: até 79 em pé e 119 deitado, no navegador de teste: **acima da meta deitado**) |
-| Triângulos em cena | até 100 mil (hoje: pico de 32 mil) |
+| Chamadas de desenho | até 100 (hoje: até 72 em pé e 108 deitado, no navegador de teste: **acima da meta deitado**) |
+| Triângulos em cena | até 100 mil (hoje: pico de 81 mil) |
 | Resolução (`pixelRatio`) | limitada a 1,5; 2 no modo alto (hoje: 2) |
 | Texturas | até 1024 px |
 | Primeira carga | até 5 s |

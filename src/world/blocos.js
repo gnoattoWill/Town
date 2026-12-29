@@ -1,13 +1,16 @@
 // Transforma a grade de células em triângulos: topos, paredes e água. Funções puras, sem Three.js.
 import { ALTURA_NIVEL, CELULA, FOLGA_AGUA, GRADE, celulaEm, diagonalNoroeste, temAgua } from './terreno.js';
 
-// A textura tem o mapa na metade esquerda e, na direita, um quadradinho por tipo de parede.
-export const ATLAS = { largura: 1024, altura: 512, ladrilho: 64 };
-export const PAREDES = ['terra', 'arenito', 'barro', 'pedra', 'fundo'];
+// A textura tem o mapa à esquerda (8 pixels por bloco) e, à direita, um quadradinho por tipo de parede.
+export const ATLAS = { mapa: GRADE * 8, largura: GRADE * 8 + 128, altura: GRADE * 8, ladrilho: 64 };
+export const PAREDES = ['terra', 'arenito', 'barro', 'pedra', 'fundo', 'neve', 'basalto', 'lava'];
 
 function materialDaParede(c) {
-  if (c.type === 'mountain') return 'pedra';
+  if (c.type === 'lava') return 'lava';
   if (c.type === 'ocean') return 'fundo';
+  if (c.biome === 'vulcao') return 'basalto';
+  if (c.type === 'mountain') return 'pedra';
+  if (c.biome === 'gelo') return 'neve';
   if (c.praia || c.biome === 'deserto') return 'arenito';
   return c.biome === 'floresta' ? 'barro' : 'terra';
 }
@@ -39,8 +42,8 @@ export function montarPedaco(cx0, cz0, tamanho) {
       const cantoX = [x0, x0 + CELULA, x0 + CELULA, x0];
       const cantoZ = [z0, z0, z0 + CELULA, z0 + CELULA];
 
-      const u0 = c.cx / GRADE / 2;
-      const u1 = (c.cx + 1) / GRADE / 2;
+      const u0 = (c.cx * 8) / ATLAS.largura;
+      const u1 = ((c.cx + 1) * 8) / ATLAS.largura;
       const v0 = 1 - c.cz / GRADE;
       const v1 = 1 - (c.cz + 1) / GRADE;
       const cantoU = [u0, u1, u1, u0];
@@ -76,7 +79,7 @@ export function montarPedaco(cx0, cz0, tamanho) {
               const [canto, nivel] = f[n];
               chao.posicoes.push(cantoX[canto], nivel * ALTURA_NIVEL, cantoZ[canto]);
               // Meio pixel de margem, para um ladrilho não vazar no outro
-              const px = 512 + eTopo * ATLAS.ladrilho + (n < 2 ? 0.5 : ATLAS.ladrilho - 0.5);
+              const px = ATLAS.mapa + eTopo * ATLAS.ladrilho + (n < 2 ? 0.5 : ATLAS.ladrilho - 0.5);
               const py = linha * ATLAS.ladrilho + limitar((k + 1 - nivel) * ATLAS.ladrilho, 0.5, ATLAS.ladrilho - 0.5);
               chao.uvs.push(px / ATLAS.largura, 1 - py / ATLAS.altura);
             }
@@ -92,11 +95,11 @@ export function montarPedaco(cx0, cz0, tamanho) {
           agua.posicoes.push(cantoX[k], y, cantoZ[k]);
           agua.cores.push(...cor);
         }
-        // Queda d'água onde o trecho seguinte do rio fica mais baixo
+        // Queda d'água onde o rio, ou a lava ao lado, fica mais baixo
         for (const l of LADOS) {
           const viz = celulaEm(c.cx + l.dx, c.cz + l.dz);
-          const yViz = ((viz.nivel < 0 ? 0 : viz.nivel + 1) - FOLGA_AGUA) * ALTURA_NIVEL;
-          if (!temAgua(viz) || yViz >= y) continue;
+          const yViz = (temAgua(viz) ? (viz.nivel < 0 ? 0 : viz.nivel + 1) - FOLGA_AGUA : viz.nivel) * ALTURA_NIVEL;
+          if (yViz >= y) continue;
           for (const [k, h] of [[l.esq, y], [l.esq, yViz], [l.dir, yViz], [l.esq, y], [l.dir, yViz], [l.dir, y]]) {
             agua.posicoes.push(cantoX[k] + l.dx * 0.03, h, cantoZ[k] + l.dz * 0.03);
             agua.cores.push(0.75, 0.92, 1);
