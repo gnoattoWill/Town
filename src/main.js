@@ -9,6 +9,7 @@ import { PARTY_INICIAL } from './data/party.js';
 import { criarTerreno } from './render/terreno3d.js';
 import {
   ALTURA_NIVEL,
+  TOPO_DA_ILHA,
   GRADE,
   CELULA,
   acessivel,
@@ -30,6 +31,9 @@ import { ATLAS } from './world/blocos.js';
 import { CURVATURA_PADRAO } from './world/curvatura.js';
 import { ATMOSFERA, criarCeu, mudarAtmosfera } from './render/atmosfera.js';
 import { BIOMAS } from './data/biomas.js';
+import { criarRecorte } from './render/recorte.js';
+import { criarAjusteDeResolucao, criarMedidor } from './core/medidor.js';
+import { VERSAO } from './versao.js';
 import { criarDecoracao } from './render/decoracao.js';
 import { apareceNaTela, detalheSoPerto, applyRollingLogShader, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
 import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarEsquiva, posarParry } from './render/animDefesa.js';
@@ -94,10 +98,13 @@ window.addEventListener('DOMContentLoaded', () => {
     const baseCameraOffset = new THREE.Vector3(0, 7.6, 12.2);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const ajusteDeResolucao = criarAjusteDeResolucao();
+    const usarResolucao = (r) => renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, r));
+    usarResolucao(ajusteDeResolucao.atual());
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.BasicShadowMap; // borda seca: suavizar custava metade do tempo de desenho
+    renderer.shadowMap.autoUpdate = false; // refeita um quadro sim, um não
     container.appendChild(renderer.domElement);
 
     const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x65a30d, 0.92);
@@ -181,7 +188,9 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     // Chão, paredes e água em blocos
-    overworldGroup.add(criarTerreno(mapCanvas));
+    const terreno = criarTerreno(mapCanvas);
+    overworldGroup.add(terreno.grupo);
+    const recorte = criarRecorte(TOPO_DA_ILHA + 6.5);
 
     // Árvores e cactos
     const decoracao = criarDecoracao();
@@ -586,6 +595,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         document.getElementById('top-hud').style.display = 'none';
         document.getElementById('minimap-wrapper').style.display = 'none';
+        document.getElementById('barra-config').style.display = 'none';
         mostrarTestes(false);
         document.getElementById('controls-panel').classList.remove('open');
         btnDescansar.classList.remove('active');
@@ -995,6 +1005,7 @@ window.addEventListener('DOMContentLoaded', () => {
         battleHud.classList.remove('active');
         document.getElementById('top-hud').style.display = 'flex';
         document.getElementById('minimap-wrapper').style.display = 'block';
+        document.getElementById('barra-config').style.display = '';
         mostrarTestes(state.teste !== null);
         state.mode = 'EXPLORE';
         som.musica('mapa');
@@ -1337,12 +1348,25 @@ window.addEventListener('DOMContentLoaded', () => {
     // 11. PAINEL DE CONTROLES, EXPORTAÇÃO (.HTML / .OBJ) E MAPA
     // ============================================================
     const controlsPanel = document.getElementById('controls-panel');
+    let arrastou = false; // o arraste termina com um clique, que não deve valer de novo
     document.getElementById('btn-toggle-controls').addEventListener('click', () => {
-      controlsPanel.classList.toggle('open');
+      if (!arrastou) controlsPanel.classList.toggle('open');
+      arrastou = false;
     });
-    document.getElementById('btn-close-controls').addEventListener('click', () => {
-      controlsPanel.classList.remove('open');
-    });
+    // Tocar no jogo recolhe a barra
+    document.getElementById('joystick-zone').addEventListener('pointerdown', () => controlsPanel.classList.remove('open'));
+    // Puxar a alça para cima abre; para baixo, fecha
+    {
+      const alca = document.getElementById('btn-toggle-controls');
+      let inicioY = null;
+      alca.addEventListener('pointerdown', (e) => { inicioY = e.clientY; alca.setPointerCapture(e.pointerId); });
+      alca.addEventListener('pointermove', (e) => {
+        if (inicioY === null || Math.abs(e.clientY - inicioY) < 14) return;
+        controlsPanel.classList.toggle('open', e.clientY < inicioY);
+        arrastou = true;
+        inicioY = null;
+      });
+    }
 
     document.getElementById('zoom-slider').addEventListener('input', (e) => {
       setZoom(parseFloat(e.target.value));
@@ -1399,7 +1423,18 @@ window.addEventListener('DOMContentLoaded', () => {
       ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = '#0a3a9c'; // mar aberto, fora da ilha
       ctx.fillRect(0, 0, size, size);
-      ctx.drawImage(mapCanvas, (-HALF_WORLD - vista.x) * escala, (-HALF_WORLD - vista.z) * escala, WORLD_SIZE * escala, WORLD_SIZE * escala);
+      // Só o trecho à vista, dentro dos limites do mapa
+      const pxPorUnidade = CELL_PX / CELULA;
+      const x0 = Math.max(-HALF_WORLD, vista.x);
+      const z0 = Math.max(-HALF_WORLD, vista.z);
+      const larg = Math.min(HALF_WORLD, vista.x + vista.lado) - x0;
+      const alt = Math.min(HALF_WORLD, vista.z + vista.lado) - z0;
+      if (larg > 0 && alt > 0) {
+        ctx.drawImage(
+          mapCanvas, (x0 + HALF_WORLD) * pxPorUnidade, (z0 + HALF_WORLD) * pxPorUnidade, larg * pxPorUnidade, alt * pxPorUnidade,
+          (x0 - vista.x) * escala, (z0 - vista.z) * escala, larg * escala, alt * escala
+        );
+      }
       if (state.teste) return;
       // Fora do modo de testes, cobre a sala com um trecho igual de mar, do canto sudoeste
       const lado = SALA.planta.length;
@@ -1447,7 +1482,14 @@ window.addEventListener('DOMContentLoaded', () => {
       drawPlayerArrowOnMap(ctx, size, vista);
     }
 
+    // O minimapa muda devagar: só é refeito quando o grupo andou ou virou, e no máximo 8 vezes por segundo
+    let ultimoMapa = '';
+    let quandoMapa = 0;
     function renderMaps() {
+      const pose = [state.playerPos.x.toFixed(1), state.playerPos.z.toFixed(1), state.playerAngle.toFixed(1), state.worldMapOpen, !!state.teste].join();
+      if (pose === ultimoMapa || (elapsedTotal - quandoMapa < 0.125 && elapsedTotal > quandoMapa)) return;
+      ultimoMapa = pose;
+      quandoMapa = elapsedTotal;
       const meio = LADO_MINIMAPA / 2;
       drawMap(minimapCtx, 92, { x: state.playerPos.x - meio, z: state.playerPos.z - meio, lado: LADO_MINIMAPA });
       if (state.worldMapOpen) drawMap(worldmapCtx, 320, ILHA_TODA);
@@ -1456,6 +1498,8 @@ window.addEventListener('DOMContentLoaded', () => {
     function openWorldMap() {
       state.worldMapOpen = true;
       worldMapModal.classList.add('open');
+      ultimoMapa = '';
+      quandoMapa = 0;
       renderMaps();
     }
 
@@ -1466,23 +1510,37 @@ window.addEventListener('DOMContentLoaded', () => {
       worldMapModal.classList.remove('open');
     });
 
+    // Quem não aparece sai da cena, para o motor nem calcular a posição dele
+    function mostrarNoMundo(mesh, sim) {
+      mesh.visible = sim;
+      if (sim && !mesh.parent) overworldGroup.add(mesh);
+      else if (!sim && mesh.parent) overworldGroup.remove(mesh);
+    }
+
+    // Só mexe na página quando o texto muda
+    const escritos = {};
+    function escrever(id, texto) {
+      if (escritos[id] === texto) return;
+      escritos[id] = texto;
+      document.getElementById(id).textContent = texto;
+    }
+
     function updateExploreHud() {
-      document.getElementById('crystal-count').textContent = String(state.crystals);
+      escrever('crystal-count', String(state.crystals));
       for (const m of party) {
-        document.getElementById(`hud-${m.id}`).textContent =
-          `${m.name} NV ${m.level} • HP ${m.hp}/${m.maxHp} • MP ${m.mp}/${m.maxMp}`;
+        escrever(`hud-${m.id}`, `${m.name} NV ${m.level} • HP ${m.hp}/${m.maxHp} • MP ${m.mp}/${m.maxMp}`);
       }
       btnDescansar.classList.toggle('active', fogueiraPerto() !== null);
       const info = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
-      const biomeEl = document.getElementById('hud-biome');
       const bioma = BIOMAS[info.biome];
-      biomeEl.textContent = `${bioma.icone} ${bioma.nome}`;
+      escrever('hud-biome', `${bioma.icone} ${bioma.nome}`);
     }
 
     // ============================================================
     // 12. LOOP PRINCIPAL
     // ============================================================
     let elapsedTotal = 0;
+    let vezDaSombra = false;
     const passoJogador = criarPasso();
     const passoMaga = criarPasso();
     let alturaCamera = 0;
@@ -1500,6 +1558,8 @@ window.addEventListener('DOMContentLoaded', () => {
           return;
         }
         elapsedTotal += dt;
+        vezDaSombra = !vezDaSombra;
+        renderer.shadowMap.needsUpdate = vezDaSombra;
 
         if (state.mode === 'EXPLORE') {
           let mx = state.moveInput.x;
@@ -1547,7 +1607,6 @@ window.addEventListener('DOMContentLoaded', () => {
           mageFollower.rotation.y = state.playerAngle;
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
-          decoracao.atualizar(state.playerPos.x, state.playerPos.z);
           mudarAtmosfera(getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome, dt, hemiLight);
 
           const effZoom = Math.max(0.55, state.zoomLevel + state.battleTransitionZoomOffset);
@@ -1570,10 +1629,14 @@ window.addEventListener('DOMContentLoaded', () => {
           sunLight.position.set(state.playerPos.x + 16, alturaCamera + 26, state.playerPos.z + 14);
           sunLight.target.position.set(state.playerPos.x, alturaCamera, state.playerPos.z);
           mirar(camera);
+          if (recorte.atualizar(camera, state.playerPos, state.curveStrength)) {
+            terreno.recortar(recorte);
+            decoracao.recortar(recorte, state.playerPos.x, state.playerPos.z);
+          }
 
           for (const f of fogueiras) {
             detalheSoPerto(f.mesh);
-            f.mesh.visible = apareceNaTela(f.mesh.position.x, 1, f.mesh.position.z, 4);
+            mostrarNoMundo(f.mesh, apareceNaTela(f.mesh.position.x, f.mesh.position.y + 1, f.mesh.position.z, 4));
             f.chama.scale.y = 1 + Math.sin(elapsedTotal * 9) * 0.12;
             f.chama.rotation.y = elapsedTotal * 1.5;
           }
@@ -1599,8 +1662,16 @@ window.addEventListener('DOMContentLoaded', () => {
           crystalMesh.instanceMatrix.needsUpdate = true;
 
           for (const en of enemies) {
-            if (en.defeated) continue;
-            const ind = en.mesh.getObjectByName('Indicator');
+            if (en.defeated) {
+              if (en.mesh.parent) mostrarNoMundo(en.mesh, false);
+              continue;
+            }
+            // Longe demais para aparecer ou perseguir
+            if (Math.abs(en.baseX - state.playerPos.x) > 170 || Math.abs(en.baseZ - state.playerPos.z) > 170) {
+              if (en.mesh.parent) mostrarNoMundo(en.mesh, false);
+              continue;
+            }
+            const ind = en.mesh.children[1];
             if (en.mesh.visible) animarMob(en.mesh, en.template, elapsedTotal + en.phase);
             if (ind) {
               ind.rotation.y += dt * 2.5;
@@ -1636,7 +1707,7 @@ window.addEventListener('DOMContentLoaded', () => {
               en.baseZ
             );
             detalheSoPerto(en.mesh);
-            en.mesh.visible = apareceNaTela(en.mesh.position.x, en.mesh.position.y + 1, en.mesh.position.z, 1.9);
+            mostrarNoMundo(en.mesh, apareceNaTela(en.mesh.position.x, en.mesh.position.y + 1, en.mesh.position.z, 1.9));
           }
 
           updateExploreHud();
@@ -1712,13 +1783,14 @@ window.addEventListener('DOMContentLoaded', () => {
       if (e.target.closest('button') && e.target.id !== 'btn-descansar') som.tocar('botao');
     });
 
-    // Escolhas de som, lembradas neste aparelho
-    function botaoDeSom(id, chave, ligado, desligado, aplicar) {
+    // Escolhas de ligar e desligar, lembradas neste aparelho
+    function botaoDeEscolha(id, chave, ligado, desligado, aplicar, padrao = true) {
       const botao = document.getElementById(id);
-      let valor = true;
+      let valor = padrao;
       try {
-        valor = localStorage.getItem(chave) !== 'nao';
-      } catch (e) { /* sem armazenamento: começa ligado */ }
+        const salvo = localStorage.getItem(chave);
+        if (salvo) valor = salvo === 'sim';
+      } catch (e) { /* sem armazenamento: vale o padrão */ }
       const mostrar = () => {
         aplicar(valor);
         botao.textContent = valor ? ligado : desligado;
@@ -1732,27 +1804,51 @@ window.addEventListener('DOMContentLoaded', () => {
       });
       mostrar();
     }
-    botaoDeSom('btn-musica', 'town-musica', 'Música: ligada', 'Música: desligada', som.ligarMusica);
-    botaoDeSom('btn-sons', 'town-sons', 'Sons: ligados', 'Sons: desligados', som.ligarSons);
+    botaoDeEscolha('btn-musica', 'town-musica', 'Música: ligada', 'Música: desligada', som.ligarMusica);
+    botaoDeEscolha('btn-sons', 'town-sons', 'Sons: ligados', 'Sons: desligados', som.ligarSons);
 
-    // Medidor de desempenho, ligado no painel de Controles
+    document.getElementById('versao').textContent = `v${VERSAO}`;
+
+    // Medidor de desempenho, ligado na barra de configurações
     const debugEl = document.getElementById('debug');
+    const medidor = criarMedidor();
     let debugAtivo = false;
-    document.getElementById('btn-debug').addEventListener('click', () => {
-      debugAtivo = !debugAtivo;
-      debugEl.style.display = debugAtivo ? 'block' : 'none';
+    botaoDeEscolha('btn-debug', 'town-fps', 'Medidor de FPS: ligado', 'Medidor de FPS: desligado', (sim) => {
+      debugAtivo = sim;
+      debugEl.style.display = sim ? 'block' : 'none';
+    }, false);
+
+    // Resolução: automática (baixa se o jogo ficar lento) ou fixa na mais alta
+    let resolucaoAutomatica = true;
+    botaoDeEscolha('btn-resolucao', 'town-resolucao', 'Resolução: automática', 'Resolução: alta', (sim) => {
+      resolucaoAutomatica = sim;
+      usarResolucao(sim ? ajusteDeResolucao.atual() : 2);
     });
-    let quadros = 0;
-    let inicioContagem = 0;
+
+    let ultimaLeitura = 0;
+    let inicioDoJogo = null;
+    let medindo = false;
     function atualizarDebug(now) {
+      // O começo é lento por causa do carregamento e estragaria o mínimo
+      inicioDoJogo ??= now;
+      if (!medindo && now - inicioDoJogo > 4000) {
+        medindo = true;
+        medidor.zerar();
+      }
+      medidor.quadro(now);
+      if (now - ultimaLeitura < 500) return;
+      ultimaLeitura = now;
+      const { fps, media, minimo } = medidor.ler();
+      if (resolucaoAutomatica && medindo) {
+        const nova = ajusteDeResolucao.avaliar(fps, now);
+        if (nova) usarResolucao(nova);
+      }
       if (!debugAtivo) return;
-      quadros++;
-      if (now - inicioContagem < 500) return;
-      const fps = Math.round((quadros * 1000) / (now - inicioContagem));
       const i = renderer.info;
-      debugEl.textContent = `${fps} fps | ${i.render.calls} desenhos | ${i.render.triangles} tri | geo ${i.memory.geometries} | toque ${state.ultimoToque ?? '-'} ms`;
-      quadros = 0;
-      inicioContagem = now;
+      debugEl.textContent =
+        `${fps} FPS\nmínimo ${minimo} • média ${media}\n` +
+        `${i.render.calls} desenhos • ${(i.render.triangles / 1000).toFixed(1)} mil tri\n` +
+        `resolução ${renderer.getPixelRatio()} • toque ${state.ultimoToque ?? '-'} ms`;
     }
 
     window.addEventListener('resize', () => {

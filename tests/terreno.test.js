@@ -4,7 +4,7 @@ import {
   ALTURA_NIVEL, CELULA, GRADE, HALF_WORLD, NIVEL_MAR_FUNDO, WORLD_SIZE,
   acessivel, acompanharChao, alturaDoChao, celulaEm, criarPasso, inclinacaoParaVer, getTerrainInfoAt, podePassar
 } from '../src/world/terreno.js';
-import { ehMarFundo, faixasDeMarFundo, montarPedaco } from '../src/world/blocos.js';
+import { ehMarFundo, faixasDeMarFundo, montarPedaco, fundoVisivel } from '../src/world/blocos.js';
 import { BIOMAS } from '../src/data/biomas.js';
 import { PONTOS_DE_DESCANSO } from '../src/data/descanso.js';
 
@@ -147,5 +147,25 @@ test('toda célula é desenhada uma vez: ou como bloco, ou nas faixas do mar fun
   assert.ok(Math.abs(area / CELULA ** 2 - todas.filter(ehMarFundo).length) < 1e-6);
   for (const [x0, x1, z0, z1] of faixasDeMarFundo()) {
     for (let x = x0 + CELULA / 2; x < x1; x += CELULA) assert.ok(ehMarFundo(getTerrainInfoAt(x, (z0 + z1) / 2)));
+  }
+});
+
+test('pela água rasa nunca se vê um buraco: o fundo do mar existe logo ao norte dela', () => {
+  for (const c of todas) {
+    if (ehMarFundo(c)) continue;
+    for (let j = 1; j <= 3; j++) {
+      const viz = celulaEm(c.cx, c.cz - j);
+      if (ehMarFundo(viz)) assert.ok(fundoVisivel(viz), `${viz.cx},${viz.cz}`);
+    }
+  }
+});
+
+test('nenhuma parede virada para o norte é criada: a câmera nunca as vê', () => {
+  const { chao } = montarPedaco(64, 64, 32);
+  for (let i = 0; i < chao.posicoes.length; i += 9) {
+    const p = chao.posicoes.slice(i, i + 9);
+    if (p[2] !== p[5] || p[5] !== p[8]) continue; // só paredes paralelas à tela
+    const giro = (p[3] - p[0]) * (p[7] - p[1]) - (p[4] - p[1]) * (p[6] - p[0]);
+    assert.ok(giro > 0);
   }
 });

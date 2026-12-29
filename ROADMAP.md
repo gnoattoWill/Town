@@ -28,7 +28,7 @@ Atualizado em 29/12/2026. Acompanha o `GDD.md`.
 - [x] Primeira divisão do código em módulos
 - [x] `GDD.md`, `ROADMAP.md`, `README.md`, `CLAUDE.md`, `CREDITS.md` e `.gitignore`
 - [x] Testes automáticos das regras de combate
-- [x] Medidor de FPS e tempo de toque (Controles → Medidor de FPS)
+- [x] Medidor de FPS e tempo de toque (Configurações → Medidor de FPS), com mínimo e média
 - [x] Enviar tudo para o repositório
 - [ ] Ligar o GitHub Pages: Settings → Pages → Deploy from a branch → `main` / root
 - [ ] Anotar o FPS do seu celular no mapa e na batalha
@@ -56,7 +56,8 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Uma fogueira em cada bioma
 - [x] Sala de testes com todos os inimigos e tipos de terreno
 - [x] Primeiros inimigos próprios de cada bioma (12 no total) e ilha com o dobro da área
-- [ ] Reduzir os triângulos em cena (pico de 107 mil; meta: 100 mil)
+- [x] Reduzir os triângulos em cena (de 107 mil para até 37 mil; meta: 100 mil)
+- [x] Versão no canto da tela e barra retrátil de configurações
 - [x] Reduzir os desenhos por quadro com o celular deitado (meta: 100)
 - [x] Janelas de parry e esquiva mais largas e sem indicador de tempo na tela
 - [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi

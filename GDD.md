@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.11 (sala de testes) |
+| Versão | 0.12 (desempenho e barra de configurações) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -280,7 +280,7 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 - O terreno é uma peça única, sempre desenhada inteira, para nenhum pedaço sumir.
 - A batalha ainda acontece em chão plano, e a altura não muda o dano.
 
-**Sala de testes** `[JÁ EXISTE]`: ferramenta de desenvolvimento, em Controles → Sala de testes. É uma ilhota fora do alcance a pé e escondida no mapa.
+**Sala de testes** `[JÁ EXISTE]`: ferramenta de desenvolvimento, na barra Configurações → Sala de testes. É uma ilhota fora do alcance a pé e escondida no mapa.
 
 - Tem um inimigo de cada, parado até o grupo encostar ou atacar, e faixas dos cinco biomas com rampa, degrau, paredão, montanha e água, lava ou gelo.
 - Uma ficha mostra os números do inimigo próximo e do chão. O painel cura, sobe nível, escolhe quantos inimigos vêm, impede o grupo de cair e leva a cada bioma.
@@ -321,7 +321,7 @@ O som pode sair atrasado no Android, principalmente com fone Bluetooth. O jogo p
 - Modelos feitos em código, com meta de até 256 triângulos por personagem. Dispensa programa 3D e computador, o que resolve a maior dificuldade do projeto.
 - `.glb` só se um chefe pedir algo que o código não consiga fazer bem.
 - Falta: animação de andar, de levar dano e de cair. Hoje os personagens deslizam.
-- Som provisório `[JÁ EXISTE]`: 18 efeitos, 1 música de exploração e 1 de batalha, gerados por código, sem nenhum arquivo. Música e sons desligam separadamente em Controles.
+- Som provisório `[JÁ EXISTE]`: 18 efeitos, 1 música de exploração e 1 de batalha, gerados por código, sem nenhum arquivo. Música e sons desligam separadamente na barra Configurações.
 - Falta: trilha e efeitos definitivos.
 - Animações mínimas por inimigo: parado, cada ataque, dano, postura quebrada, morte.
 - Som: 1 música da cidade, 1 de exploração, 2 de combate, 1 de chefe. O som do parry merece mais capricho que todos os outros.
@@ -356,11 +356,20 @@ Sem Vite por enquanto: o jogo roda direto no GitHub Pages, sem compilar nada. At
 |---|---|
 | Quadros por segundo | 60, com opção de 30 (falta medir no seu celular) |
 | Chamadas de desenho | até 100 (hoje: até 57 em pé e 93 deitado, no navegador de teste) |
-| Triângulos em cena | até 100 mil (hoje: de 81 a 107 mil, **no limite da meta**) |
+| Triângulos em cena | até 100 mil (hoje: até 14 mil em pé e 37 mil deitado) |
 | Resolução (`pixelRatio`) | limitada a 1,5; 2 no modo alto (hoje: 2) |
 | Texturas | até 1024 px (hoje: a do mapa tem 1408 × 1280) |
 | Primeira carga | até 5 s |
 | Download total | até 150 MB |
+
+`[JÁ EXISTE]` Como o jogo fica leve:
+
+- Só vai para a tela o que está na frente da câmera e antes do horizonte (`src/render/recorte.js`). Paredes viradas para o norte não existem, porque a câmera nunca as vê.
+- Sombra de borda seca, refeita um quadro sim, um não. Suavizar a borda custava metade do tempo de desenho.
+- Resolução automática: baixa aos poucos se o jogo ficar abaixo de 50 quadros por segundo e volta se baixar não ajudar. Em Configurações dá para fixar na alta.
+- O medidor mostra FPS atual, mínimo (quadro mais lento) e média dos últimos 10 segundos.
+
+A versão aparece no canto da tela e fica em `src/versao.js`. Subir a cada entrega.
 
 Sombras: uma luz só, ou sombra falsa em círculo. Pós-processamento desligado por padrão. Liberar geometrias, materiais e texturas (`dispose()`) ao trocar de cena.
 

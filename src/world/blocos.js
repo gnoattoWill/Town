@@ -15,6 +15,7 @@ function materialDaParede(c) {
   return c.biome === 'floresta' ? 'barro' : 'terra';
 }
 
+// A câmera olha sempre para o norte, então as paredes viradas para lá nunca aparecem e não são criadas.
 // Lados do bloco vistos de fora: cantos da esquerda e da direita, e os cantos da vizinha que encostam neles.
 const NO = 0;
 const NE = 1;
@@ -23,7 +24,6 @@ const SO = 3;
 const LADOS = [
   { dx: 0, dz: 1, esq: SO, dir: SE, vizEsq: NO, vizDir: NE },
   { dx: 1, dz: 0, esq: SE, dir: NE, vizEsq: SO, vizDir: NO },
-  { dx: 0, dz: -1, esq: NE, dir: NO, vizEsq: SE, vizDir: SO },
   { dx: -1, dz: 0, esq: NO, dir: SO, vizEsq: NE, vizDir: SE }
 ];
 const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -32,7 +32,7 @@ const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
 export const ehMarFundo = (c) => c.type === 'ocean' && c.nivel === NIVEL_MAR_FUNDO;
 
 // Faixas [x0, x1, z0, z1] do mar fundo dentro da grade, uma ou mais por fileira de blocos.
-export function faixasDeMarFundo() {
+export function faixasDeMarFundo(maximo = GRADE) {
   const faixas = [];
   const borda = (i) => i * CELULA - HALF_WORLD;
   for (let cz = 0; cz < GRADE; cz++) {
@@ -40,13 +40,24 @@ export function faixasDeMarFundo() {
     for (let cx = 0; cx <= GRADE; cx++) {
       const mar = cx < GRADE && ehMarFundo(celulaEm(cx, cz));
       if (mar && inicio < 0) inicio = cx;
-      if (!mar && inicio >= 0) {
+      if (inicio >= 0 && (!mar || cx - inicio === maximo)) {
         faixas.push([borda(inicio), borda(cx), borda(cz), borda(cz + 1)]);
-        inicio = -1;
+        inicio = mar ? cx : -1;
       }
     }
   }
   return faixas;
+}
+
+// Pela água rasa dá para ver, em diagonal, o fundo do mar que começa logo ao norte: só ali ele precisa existir.
+const VISTA_SUBMERSA = 3;
+export function fundoVisivel(c) {
+  for (let j = 1; j <= VISTA_SUBMERSA; j++) {
+    for (let i = -VISTA_SUBMERSA; i <= VISTA_SUBMERSA; i++) {
+      if (!ehMarFundo(celulaEm(c.cx + i, c.cz + j))) return true;
+    }
+  }
+  return false;
 }
 
 // Monta um pedaço quadrado do mundo, sem o mar fundo. As posições são relativas ao centro do pedaço.
@@ -58,7 +69,8 @@ export function montarPedaco(cx0, cz0, tamanho) {
   for (let j = 0; j < tamanho; j++) {
     for (let i = 0; i < tamanho; i++) {
       const c = celulaEm(cx0 + i, cz0 + j);
-      if (ehMarFundo(c)) continue;
+      const fundo = ehMarFundo(c);
+      if (fundo && !fundoVisivel(c)) continue;
       const x0 = i * CELULA - meio;
       const z0 = j * CELULA - meio;
       const cantoX = [x0, x0 + CELULA, x0 + CELULA, x0];
@@ -75,6 +87,8 @@ export function montarPedaco(cx0, cz0, tamanho) {
         chao.posicoes.push(cantoX[k], c.cantos[k] * ALTURA_NIVEL, cantoZ[k]);
         chao.uvs.push(cantoU[k], cantoV[k]);
       }
+
+      if (fundo) continue; // a superfície vem de faixasDeMarFundo()
 
       const linha = PAREDES.indexOf(materialDaParede(c));
       for (const l of LADOS) {

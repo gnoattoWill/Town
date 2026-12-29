@@ -32,19 +32,19 @@ export const NEBLINA_GLSL = {
   `
 };
 
-// Esfera desenhada antes de tudo, sempre centrada na câmera.
+// Esfera sempre centrada na câmera, no fundo de tudo. Desenhada depois do chão, só onde sobrou céu.
 export function criarCeu() {
   const uniforms = { ...ATMOSFERA, uCurve: rollingLogUniforms.uCurve };
   const material = new THREE.ShaderMaterial({
     uniforms,
     side: THREE.BackSide,
-    depthTest: false,
     depthWrite: false,
     vertexShader: `
       varying vec3 vDirecao;
       void main() {
         vDirecao = position;
         gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+        gl_Position.z = gl_Position.w * 0.99999;
       }
     `,
     fragmentShader: `
@@ -64,6 +64,6 @@ export function criarCeu() {
   });
   const ceu = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), material);
   ceu.frustumCulled = false;
-  ceu.renderOrder = -10;
+  ceu.renderOrder = 10;
   return ceu;
 }

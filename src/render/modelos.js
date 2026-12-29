@@ -1,3 +1,4 @@
+import { caixa, cone, fundir, juntar, tubo, materialDeCores } from './pecas.js';
 import { applyRollingLogShader } from './rollingLog.js';
 const THREE = globalThis.THREE;
 
@@ -101,6 +102,9 @@ export function buildHeroMesh() {
   });
   document.getElementById('tri-count').textContent = `Tri: ${Math.round(triCount)} / 256`;
 
+  const material = materialDeCores();
+  fundir(slashPivot, material);
+  fundir(hero, material);
   return hero;
 }
 
@@ -148,109 +152,37 @@ export function buildMageMesh() {
   orb.position.y = 1.52;
   cajado.add(orb);
 
+  const material = materialDeCores();
+  fundir(cajado, material);
+  fundir(mage, material);
   return mage;
-}
-
-// Várias cópias de uma peça em um desenho só. posicionar(objeto, i) coloca cada uma.
-function copias(geo, material, quantas, posicionar) {
-  const mesh = new THREE.InstancedMesh(geo, material, quantas);
-  const o = new THREE.Object3D();
-  for (let i = 0; i < quantas; i++) {
-    posicionar(o, i);
-    o.updateMatrix();
-    mesh.setMatrixAt(i, o.matrix);
-  }
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
-export function buildSlimeMesh(color, applyShader = true) {
-  const group = new THREE.Group();
-  const bodyMat = new THREE.MeshLambertMaterial({
-    color,
-    transparent: true,
-    opacity: 0.86
-  });
-  if (applyShader) applyRollingLogShader(bodyMat);
-
-  const body = new THREE.Group();
-  body.name = 'Corpo';
-
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.68), bodyMat);
-  dome.position.y = 0.28;
-  dome.scale.set(1.15, 0.92, 1.05);
-  dome.castShadow = true;
-  body.add(dome);
-
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.72, 0.26, 10), bodyMat);
-  base.position.y = 0.13;
-  body.add(base);
-
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-  if (applyShader) applyRollingLogShader(eyeMat);
-
-  const olhos = copias(new THREE.BoxGeometry(0.11, 0.18, 0.08), eyeMat, 2, (o, i) => {
-    o.position.set(i ? 0.2 : -0.2, 0.45, 0.56);
-  });
-  olhos.name = 'Detalhe';
-  body.add(olhos);
-
-  group.add(body);
-
-  const indMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-  if (applyShader) applyRollingLogShader(indMat);
-  const ind = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), indMat);
-  ind.name = 'Indicator';
-  ind.position.y = 1.55;
-  group.add(ind);
-
-  return group;
 }
 
 // Ponto de descanso: fogueira com pedras em volta e uma barraca atrás.
 export function buildFogueiraMesh() {
   const grupo = new THREE.Group();
-  const lambert = (color) => applyRollingLogShader(new THREE.MeshLambertMaterial({ color }));
-  const basico = (color) => applyRollingLogShader(new THREE.MeshBasicMaterial({ color }));
-
-  const pedraGeo = new THREE.BoxGeometry(0.34, 0.26, 0.34);
-  const pedraMat = lambert(0x64748b);
-  grupo.add(copias(pedraGeo, pedraMat, 8, (o, i) => {
+  const pedras = Array.from({ length: 8 }, (_, i) => {
     const a = (i / 8) * Math.PI * 2;
-    o.position.set(Math.cos(a) * 0.85, 0.13, Math.sin(a) * 0.85);
-    o.rotation.y = -a;
-  }));
+    return caixa(0x64748b, [0.34, 0.26, 0.34], [Math.cos(a) * 0.85, 0.13, Math.sin(a) * 0.85], [0, -a, 0]);
+  });
+  const lenha = [0.5, 2.1].map((giro) => caixa(0x78350f, [1.2, 0.18, 0.2], [0, 0.16, 0], [0, giro, 0]));
+  const barraca = cone(0xb45309, 1.5, 2, 4, [2.3, 1, -1.4], [0, Math.PI / 4, 0]);
+  const porta = cone(0x451a03, 0.5, 1.1, 3, [0, 0, 0]);
+  porta.geo.scale(1, 1, 0.3).translate(2.3, 0.55, -0.55);
+  const base = new THREE.Mesh(
+    juntar([...pedras, ...lenha, barraca, porta]),
+    applyRollingLogShader(materialDeCores())
+  );
+  base.castShadow = true;
+  grupo.add(base);
 
-  const lenhaGeo = new THREE.BoxGeometry(1.2, 0.18, 0.2);
-  const lenhaMat = lambert(0x78350f);
-  for (const giro of [0.5, 2.1]) {
-    const lenha = new THREE.Mesh(lenhaGeo, lenhaMat);
-    lenha.position.y = 0.16;
-    lenha.rotation.y = giro;
-    grupo.add(lenha);
-  }
-
-  const chama = new THREE.Group();
+  const chama = new THREE.Mesh(
+    juntar([tubo(0xf97316, 0, 0.48, 1.4, 5, [0, 0.7, 0]), tubo(0xfde047, 0, 0.28, 0.8, 5, [0, 0.42, 0.26])]),
+    applyRollingLogShader(new THREE.MeshBasicMaterial({ vertexColors: true }))
+  );
   chama.name = 'Chama';
   chama.position.y = 0.2;
-  const fora = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.4, 5), basico(0xf97316));
-  fora.position.y = 0.7;
-  chama.add(fora);
-  const dentro = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 5), basico(0xfde047));
-  dentro.position.set(0, 0.42, 0.26);
-  chama.add(dentro);
   grupo.add(chama);
-
-  const barraca = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2, 4), lambert(0xb45309));
-  barraca.position.set(2.3, 1, -1.4);
-  barraca.rotation.y = Math.PI / 4;
-  barraca.castShadow = true;
-  grupo.add(barraca);
-  const porta = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.1, 3), lambert(0x451a03));
-  porta.scale.z = 0.3;
-  porta.position.set(2.3, 0.55, -0.55);
-  grupo.add(porta);
-
   return grupo;
 }
 

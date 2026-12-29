@@ -289,3 +289,6 @@ export function createBiomeColor(info, gx, gy) {
   if (info.biome === 'floresta') return cor(26, 110, 48);
   return cor(72, 154, 62);
 }
+
+// Topo mais alto da ilha, com uma planta em cima: o que ainda pode aparecer além do horizonte
+export const TOPO_DA_ILHA = celulas.reduce((m, c) => Math.max(m, c.nivel + (c.rampa ? 1 : 0)), 0) * ALTURA_NIVEL + 1;

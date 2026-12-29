@@ -1,7 +1,7 @@
 // Árvores e cactos. Cada tipo é desenhado de uma vez só, com todas as suas cópias.
 import { applyRollingLogShader } from './rollingLog.js';
-import { juntar, peca as pecaSolta } from './pecas.js';
-import { DECORACOES, plantasEmVolta } from '../world/decoracao.js';
+import { juntar, materialDeCores, peca as pecaSolta } from './pecas.js';
+import { DECORACOES } from '../world/decoracao.js';
 const THREE = globalThis.THREE;
 
 const peca = (geo, cor, x, y, z = 0, giro = 0) => pecaSolta(geo, cor, [x, y, z], [0, 0, giro]);
@@ -38,11 +38,12 @@ const MODELOS = {
   ]
 };
 
-// Devolve { grupo, atualizar(px, pz) }. Chamar atualizar a cada quadro: só refaz a lista depois de alguns passos.
-const PASSO_PARA_REFAZER = 5;
+// Devolve { grupo, recortar(recorte, px, pz) }: mostra só as plantas à vista, com sombra só nas de perto.
+const ALCANCE_SOMBRA = 30;
+const SOMBRA = 5; // a sombra de uma planta fora da tela ainda pode aparecer
 export function criarDecoracao() {
   const grupo = new THREE.Group();
-  const material = applyRollingLogShader(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const material = applyRollingLogShader(materialDeCores());
   const boneco = new THREE.Object3D();
   const matrizes = new Map(DECORACOES.map((d) => {
     boneco.position.set(d.x, d.y, d.z);
@@ -66,24 +67,19 @@ export function criarDecoracao() {
     tipos[tipo] = { perto: criar(geo, quantas, true), longe: criar(geo, quantas, false) };
   }
 
-  let ultimoX = Infinity;
-  let ultimoZ = Infinity;
-  function atualizar(px, pz) {
-    if (Math.hypot(px - ultimoX, pz - ultimoZ) < PASSO_PARA_REFAZER) return;
-    ultimoX = px;
-    ultimoZ = pz;
-    const plantas = plantasEmVolta(px, pz);
-    for (const faixa of ['perto', 'longe']) {
-      for (const t of Object.values(tipos)) t[faixa].count = 0;
-      for (const d of plantas[faixa]) {
-        const mesh = tipos[d.tipo][faixa];
-        mesh.setMatrixAt(mesh.count++, matrizes.get(d));
-      }
-      for (const t of Object.values(tipos)) {
-        t[faixa].visible = t[faixa].count > 0;
-        t[faixa].instanceMatrix.needsUpdate = true;
+  function recortar(recorte, px, pz) {
+    for (const t of Object.values(tipos)) t.perto.count = t.longe.count = 0;
+    for (const d of DECORACOES) {
+      if (!recorte.aparece(d.x - SOMBRA, d.x + 2, d.y, d.y + 6.5, d.z - SOMBRA, d.z + 2)) continue;
+      const mesh = tipos[d.tipo][Math.hypot(d.x - px, d.z - pz) < ALCANCE_SOMBRA ? 'perto' : 'longe'];
+      mesh.setMatrixAt(mesh.count++, matrizes.get(d));
+    }
+    for (const t of Object.values(tipos)) {
+      for (const mesh of [t.perto, t.longe]) {
+        mesh.visible = mesh.count > 0;
+        mesh.instanceMatrix.needsUpdate = true;
       }
     }
   }
-  return { grupo, atualizar };
+  return { grupo, recortar };
 }

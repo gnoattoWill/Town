@@ -40,9 +40,6 @@
       <button id="btn-open-map" class="glass-pill rounded-full px-2.5 py-1.5 text-[11px] font-bold text-slate-800 active:scale-95 transition whitespace-nowrap">
         🗺️ Mapa
       </button>
-      <button id="btn-toggle-controls" class="glass-pill rounded-full px-2.5 py-1.5 text-[11px] font-bold text-slate-800 active:scale-95 transition whitespace-nowrap">
-        ⚙️ Controles
-      </button>
     </div>
   </div>
 
@@ -55,45 +52,29 @@
   <div id="aviso-mapa" class="glass-pill"></div>
   <button id="btn-descansar">🔥 Descansar</button>
 
-  <!-- Painel de Controles e Exportação -->
-  <div id="controls-panel" class="glass-pill text-slate-800">
-    <div class="flex items-center justify-between mb-2">
-      <span class="text-xs font-extrabold uppercase tracking-wide text-slate-600">Controles da Engine</span>
-      <button id="btn-close-controls" class="text-xs font-bold text-slate-500 px-2 py-0.5 rounded hover:bg-slate-200/70">✕</button>
-    </div>
-
-    <div class="space-y-3 text-xs">
-      <div>
-        <div class="flex justify-between font-semibold mb-1">
-          <span>Zoom da Câmera</span>
-          <span id="zoom-label">2.15x</span>
-        </div>
-        <input id="zoom-slider" type="range" min="0.55" max="2.15" step="0.05" value="2.15" class="w-full accent-sky-600" />
-      </div>
-
-      <div>
-        <div class="flex justify-between font-semibold mb-1">
-          <span>Curvatura Rolling Log</span>
-          <span id="curve-label">0.0035</span>
-        </div>
-        <input id="curve-slider" type="range" min="0.002" max="0.03" step="0.0005" value="0.0035" class="w-full accent-emerald-600" />
-      </div>
-
-      <div class="grid gap-2 pt-1">
-        <button id="btn-musica" class="bg-sky-600 text-white font-bold py-2 rounded-xl active:scale-95 transition">Música: ligada</button>
-        <button id="btn-sons" class="bg-sky-600 text-white font-bold py-2 rounded-xl active:scale-95 transition">Sons: ligados</button>
-        <button id="btn-debug" class="bg-slate-700 text-white font-bold py-2 rounded-xl active:scale-95 transition">
-          Medidor de FPS
-        </button>
-        <button id="btn-sala-testes" class="bg-amber-500 text-white font-bold py-2 rounded-xl active:scale-95 transition">
-          🧪 Sala de testes
-        </button>
-        <button id="btn-export-obj" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-xl active:scale-95 transition">
-          Exportar .OBJ
-        </button>
+  <!-- Barra retrátil de configurações -->
+  <div id="barra-config">
+    <button id="btn-toggle-controls" class="glass-pill" aria-label="Abrir ou fechar as configurações"><i></i>⚙️ Configurações</button>
+    <div id="controls-panel" class="glass-pill text-slate-800">
+      <div class="colunas text-xs">
+        <label>
+          <span class="flex justify-between font-semibold"><span>Zoom da câmera</span><span id="zoom-label">2.15x</span></span>
+          <input id="zoom-slider" type="range" min="0.55" max="2.15" step="0.05" value="2.15" class="w-full accent-sky-600" />
+        </label>
+        <label>
+          <span class="flex justify-between font-semibold"><span>Curvatura do mundo</span><span id="curve-label">0.0035</span></span>
+          <input id="curve-slider" type="range" min="0.002" max="0.03" step="0.0005" value="0.0035" class="w-full accent-emerald-600" />
+        </label>
+        <button id="btn-musica" class="bg-sky-600 text-white font-bold py-2 rounded-xl"></button>
+        <button id="btn-sons" class="bg-sky-600 text-white font-bold py-2 rounded-xl"></button>
+        <button id="btn-debug" class="bg-slate-700 text-white font-bold py-2 rounded-xl"></button>
+        <button id="btn-resolucao" class="bg-slate-700 text-white font-bold py-2 rounded-xl"></button>
+        <button id="btn-sala-testes" class="bg-amber-500 text-white font-bold py-2 rounded-xl">🧪 Sala de testes</button>
+        <button id="btn-export-obj" class="bg-emerald-600 text-white font-bold py-2 rounded-xl">Exportar .OBJ</button>
       </div>
     </div>
   </div>
+  <div id="versao"></div>
 
   <!-- Modo de testes: só aparece dentro dele -->
   <div id="teste-ui">

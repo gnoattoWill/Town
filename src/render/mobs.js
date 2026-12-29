@@ -1,6 +1,5 @@
 // Desenho e movimento dos inimigos. Todos olham para +z. Os dados de batalha ficam em src/data/inimigos.js.
-import { buildSlimeMesh } from './modelos.js';
-import { bola, caixa, cone, juntar, tubo } from './pecas.js';
+import { bola, caixa, cone, juntar, peca, tubo, materialDeCores } from './pecas.js';
 import { applyRollingLogShader } from './rollingLog.js';
 const THREE = globalThis.THREE;
 
@@ -10,6 +9,16 @@ const dosDoisLados = (f) => [...f(-1), ...f(1)];
 
 // altura: onde ficam a barra de vida e o indicador. jeito: como se mexe parado. asas: peça que bate.
 export const MODELOS_DE_MOB = {
+  slime: {
+    altura: 1,
+    jeito: 'pula',
+    pecas: (cor) => [
+      peca(new THREE.SphereGeometry(0.62, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.68).scale(1.15, 0.92, 1.05), cor, [0, 0.28, 0]),
+      tubo(cor, 0.7, 0.72, 0.26, 10, [0, 0.13, 0]),
+      caixa(PRETO, [0.11, 0.18, 0.08], [-0.2, 0.45, 0.6]),
+      caixa(PRETO, [0.11, 0.18, 0.08], [0.2, 0.45, 0.6])
+    ]
+  },
   javali: {
     altura: 1.05,
     jeito: 'anda',
@@ -181,15 +190,13 @@ function geometriaDe(chave, pecas) {
   return geometrias.get(chave);
 }
 
-const ALTURA_SLIME = 1;
-export const alturaDoMob = (tpl) => (tpl.modelo === 'slime' ? ALTURA_SLIME : MODELOS_DE_MOB[tpl.modelo].altura);
+export const alturaDoMob = (tpl) => MODELOS_DE_MOB[tpl.modelo].altura;
 
 // noMapa: com a curvatura do mundo e o indicador amarelo em cima.
 export function criarMob(tpl, noMapa) {
-  if (tpl.modelo === 'slime') return buildSlimeMesh(tpl.color, noMapa);
   const modelo = MODELOS_DE_MOB[tpl.modelo];
-  material ??= applyRollingLogShader(new THREE.MeshLambertMaterial({ vertexColors: true }));
-  const peca = (chave, pecas) => {
+  material ??= applyRollingLogShader(materialDeCores());
+  const parte = (chave, pecas) => {
     const m = new THREE.Mesh(geometriaDe(chave, pecas), material);
     m.castShadow = true;
     m.userData.compartilhado = true;
@@ -198,9 +205,9 @@ export function criarMob(tpl, noMapa) {
   const grupo = new THREE.Group();
   const corpo = new THREE.Group();
   corpo.name = 'Corpo';
-  corpo.add(peca(tpl.modelo, modelo.pecas));
+  corpo.add(parte(`${tpl.modelo}-${tpl.color ?? ''}`, () => modelo.pecas(tpl.color)));
   if (modelo.asas) {
-    const asas = peca(`${tpl.modelo}-asas`, modelo.asas);
+    const asas = parte(`${tpl.modelo}-asas`, modelo.asas);
     asas.name = 'Asas';
     asas.position.y = 0.66;
     corpo.add(asas);
@@ -219,8 +226,8 @@ export function criarMob(tpl, noMapa) {
 
 // Movimento de quem está parado ou perseguindo. t em segundos.
 export function animarMob(mesh, tpl, t) {
-  const corpo = mesh.getObjectByName('Corpo');
-  const jeito = tpl.modelo === 'slime' ? 'pula' : MODELOS_DE_MOB[tpl.modelo].jeito;
+  const corpo = mesh.children[0];
+  const { jeito } = MODELOS_DE_MOB[tpl.modelo];
   if (jeito === 'pula') {
     const pulo = Math.max(0, Math.sin(t * 4.2));
     const sy = 0.9 + pulo * 0.22;
@@ -228,7 +235,7 @@ export function animarMob(mesh, tpl, t) {
     corpo.position.y = pulo * 0.22;
   } else if (jeito === 'voa') {
     corpo.position.y = 0.45 + Math.sin(t * 3) * 0.12;
-    corpo.getObjectByName('Asas').scale.y = Math.sin(t * 13);
+    corpo.children[1].scale.y = Math.sin(t * 13);
   } else {
     corpo.rotation.z = Math.sin(t * 5) * 0.05;
     corpo.position.y = Math.abs(Math.sin(t * 5)) * 0.06;

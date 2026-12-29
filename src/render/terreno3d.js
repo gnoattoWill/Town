@@ -1,11 +1,12 @@
-// Desenha a ilha de blocos em uma peça só, fixa, e o mar aberto em volta até o horizonte.
+// Desenha a ilha de blocos e o mar em volta até o horizonte. Só os pedaços à vista vão para a tela.
 import { applyRollingLogShader } from './rollingLog.js';
+import { malhaRecortada } from './recorte.js';
 import { ATLAS, PAREDES, faixasDeMarFundo, montarPedaco } from '../world/blocos.js';
-import { ALTURA_NIVEL, FOLGA_AGUA, GRADE, HALF_WORLD, NIVEL_MAR_FUNDO } from '../world/terreno.js';
+import { ALTURA_NIVEL, CELULA, FOLGA_AGUA, GRADE, HALF_WORLD } from '../world/terreno.js';
 const THREE = globalThis.THREE;
 
 const MAR_ATE = 450; // bem além do horizonte
-const PASSO_MAR = 3; // faixas estreitas, para o mar acompanhar a curva
+const PASSO_MAR = 3.75; // faixas estreitas, para o mar acompanhar a curva
 
 // Cor da parede e da faixa de cima, que continua a cor do topo do bloco
 const CORES = {
@@ -55,59 +56,60 @@ function criarAtlas(mapa) {
   return tex;
 }
 
-function geometria(posicoes, extra, nome, tamanho) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(posicoes, 3));
-  g.setAttribute(nome, new THREE.Float32BufferAttribute(extra, tamanho));
-  g.computeVertexNormals(); // sem índices: cada face fica com a sua própria luz
-  return g;
+const PEDACO = 8; // blocos por lado de cada pedaço
+const Y_AGUA = -FOLGA_AGUA * ALTURA_NIVEL;
+// O mar fundo é uma camada só: a cor da água já misturada com a do fundo
+const COR_AGUA = [0.1, 0.36, 0.85];
+const COR_FUNDO = [0, 0.2, 0.6];
+const OPACIDADE = 0.62;
+const COR_MAR = COR_AGUA.map((c, i) => c * OPACIDADE + COR_FUNDO[i] * (1 - OPACIDADE));
+
+function retangulo([x0, x1, z0, z1]) {
+  const posicoes = [x0, Y_AGUA, z0, x0, Y_AGUA, z1, x1, Y_AGUA, z1, x0, Y_AGUA, z0, x1, Y_AGUA, z1, x1, Y_AGUA, z0];
+  return { posicoes, extra: [0, 1, 2, 3, 4, 5].flatMap(() => COR_MAR) };
 }
 
-// Um plano feito de faixas: o mar fundo da grade e o mar aberto em volta dela.
-function planoDoMar(y, cor) {
-  const posicoes = [];
-  const cores = [];
-  const faixa = (x0, x1, z0, z1) => {
-    posicoes.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0);
-    for (let i = 0; i < 6; i++) cores.push(...cor);
-  };
+// Mar em volta da ilha, até além do horizonte. Faixas estreitas em z, para acompanhar a curva.
+function marEmVolta() {
+  const faixas = [];
   for (let z = -MAR_ATE; z < MAR_ATE; z += PASSO_MAR) {
     const z1 = z + PASSO_MAR;
-    if (z1 <= -HALF_WORLD || z >= HALF_WORLD) {
-      faixa(-MAR_ATE, MAR_ATE, z, z1);
-    } else {
-      faixa(-MAR_ATE, -HALF_WORLD, z, z1);
-      faixa(HALF_WORLD, MAR_ATE, z, z1);
-    }
+    if (z1 <= -HALF_WORLD || z >= HALF_WORLD) faixas.push([-MAR_ATE, 0, z, z1], [0, MAR_ATE, z, z1]);
+    else faixas.push([-MAR_ATE, -HALF_WORLD, z, z1], [HALF_WORLD, MAR_ATE, z, z1]);
   }
-  for (const f of faixasDeMarFundo()) faixa(...f);
-  return { posicoes, cores };
+  return faixas;
 }
 
+// Devolve { grupo, recortar(recorte) }.
 export function criarTerreno(mapa) {
-  const grupo = new THREE.Group();
   const matChao = applyRollingLogShader(new THREE.MeshLambertMaterial({ map: criarAtlas(mapa) }));
-  const matFundo = applyRollingLogShader(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const matMar = applyRollingLogShader(new THREE.MeshLambertMaterial({ vertexColors: true }), { neblina: 0.94 });
   const matAgua = applyRollingLogShader(
-    new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false }),
+    new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: OPACIDADE, depthWrite: false }),
     { neblina: 0.94 }
   );
-  const { chao, agua } = montarPedaco(0, 0, GRADE);
-  const solo = new THREE.Mesh(geometria(chao.posicoes, chao.uvs, 'uv', 2), matChao);
+  const chaos = [];
+  const aguas = [];
+  const mover = (posicoes, dx, dz) => posicoes.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 2 ? v + dz : v));
+  for (let cz = 0; cz < GRADE; cz += PEDACO) {
+    for (let cx = 0; cx < GRADE; cx += PEDACO) {
+      const { chao, agua } = montarPedaco(cx, cz, PEDACO);
+      const dx = (cx + PEDACO / 2) * CELULA - HALF_WORLD;
+      const dz = (cz + PEDACO / 2) * CELULA - HALF_WORLD;
+      chaos.push({ posicoes: mover(chao.posicoes, dx, dz), extra: chao.uvs });
+      aguas.push({ posicoes: mover(agua.posicoes, dx, dz), extra: agua.cores });
+    }
+  }
+  const solo = malhaRecortada(chaos, 'uv', 2, matChao);
   solo.receiveShadow = true;
-
-  const fundo = planoDoMar(NIVEL_MAR_FUNDO * ALTURA_NIVEL, [0, 0.2, 0.6]);
-  const aberto = planoDoMar(-FOLGA_AGUA * ALTURA_NIVEL, [0.1, 0.36, 0.85]);
-  // A água da ilha e a do mar aberto ficam juntas, para não aparecer emenda.
-  // concat, e não push(...): são valores demais para passar como argumentos.
-  const posicoes = agua.posicoes.concat(aberto.posicoes);
-  const cores = agua.cores.concat(aberto.cores);
-  grupo.add(
-    solo,
-    new THREE.Mesh(geometria(fundo.posicoes, fundo.cores, 'color', 3), matFundo),
-    new THREE.Mesh(geometria(posicoes, cores, 'color', 3), matAgua)
-  );
-  // Sempre desenhado inteiro: nenhum pedaço da ilha pode sumir
-  for (const m of grupo.children) m.frustumCulled = false;
-  return grupo;
+  const mar = malhaRecortada([...faixasDeMarFundo(40), ...marEmVolta()].map(retangulo), 'color', 3, matMar);
+  const agua = malhaRecortada(aguas, 'color', 3, matAgua);
+  const grupo = new THREE.Group();
+  grupo.add(solo, mar, agua);
+  return {
+    grupo,
+    recortar(recorte) {
+      for (const m of grupo.children) m.userData.recortar(recorte);
+    }
+  };
 }
