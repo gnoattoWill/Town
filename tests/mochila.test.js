@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { descartarUm } from '../src/combat/mochila.js';
+import { compararPeca, criarMembro } from '../src/core/personagem.js';
 import { CHANCE_DE_ITEM, ITENS, MAX_POR_ITEM, MOCHILA_INICIAL } from '../src/data/itens.js';
 import { criarMochila, guardarAchados, podeUsar, usarItem } from '../src/combat/mochila.js';
 import { devolverProgresso, guardarProgresso } from '../src/combat/teste.js';
@@ -49,4 +51,23 @@ test('itens gastos ou ganhos no modo de testes não valem no jogo', () => {
   delete b.pena;
   devolverProgresso(guardado, [], [], [], b);
   assert.deepEqual(b, MOCHILA_INICIAL);
+});
+
+test('descartar tira uma unidade por vez e nunca passa de zero', () => {
+  const mochila = { erva: 2 };
+  assert.deepEqual([1, 2, 3].map(() => descartarUm(mochila, 'erva')), [true, true, false]);
+  assert.equal(mochila.erva, 0);
+  assert.equal(descartarUm(mochila, 'constructor'), false);
+});
+
+test('comparar peça mostra a diferença para a que está em uso, sem trocar nada', () => {
+  const m = criarMembro('hero');
+  m.hp = 5;
+  const antes = structuredClone(m);
+  assert.deepEqual(compararPeca(m, 'machado'), { atk: 7, vida: 0, mp: 0 });
+  assert.deepEqual(compararPeca(m, 'malha'), { atk: 0, vida: 32, mp: 0 });
+  assert.deepEqual(m, antes);
+  m.equipamento.arma = 'machado';
+  m.atk += 7;
+  assert.deepEqual(compararPeca(m, 'cajadoDeGelo'), { atk: -4, vida: 0, mp: 10 });
 });

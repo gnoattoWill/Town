@@ -9,7 +9,7 @@ import { EQUIPAMENTOS } from './data/equipamentos.js';
 import { GRUPO_INICIAL, LUGARES_NO_ACAMPAMENTO, MAX_NO_GRUPO, PESSOAS, RAIO_DE_CONVERSA, VOCACOES } from './data/pessoas.js';
 import { comprar, criarMembro, equipar, limparNome, recalcular, recrutar, trocarDeLugar } from './core/personagem.js';
 import { vestir } from './render/pessoas.js';
-import { painelDaLoja, painelDeAparencia, painelDeEquipamento, painelDeRecrutamento } from './render/paineis.js';
+import { conteudoDaMochila, detalheDaMochila, gradeDaMochila, painelDaLoja, painelDeAparencia, painelDeEquipamento, painelDeRecrutamento } from './render/paineis.js';
 import { criarTerreno } from './render/terreno3d.js';
 import {
   ALTURA_NIVEL,
@@ -39,7 +39,7 @@ import { criarRecorte } from './render/recorte.js';
 import { criarAjusteDeResolucao, criarMedidor } from './core/medidor.js';
 import { VERSAO } from './versao.js';
 import { ITENS } from './data/itens.js';
-import { criarMochila, guardarAchados, podeUsar, usarItem } from './combat/mochila.js';
+import { criarMochila, guardarAchados, descartarUm, usarItem } from './combat/mochila.js';
 import { mapaReduzido } from './world/mapa.js';
 import { criarSorteio } from './core/sorteio.js';
 import { ESPACOS, MUNDO, criarArmazem, empacotar } from './core/salvamento.js';
@@ -1809,30 +1809,49 @@ window.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // Mochila: refeita só quando está aberta e algo mudou
-    const listaMochila = porId('lista-mochila');
+    // Mochila em grade: refeita só quando está aberta e algo mudou
+    let casaEscolhida = null; // { tipo, id }
+    let confirmandoDescarte = false;
     let mochilaMostrada = '';
+    const coisaEscolhida = (coisas) => coisas.find((c) => c.id === casaEscolhida?.id && c.tipo === casaEscolhida.tipo);
     function atualizarMochila() {
-      if (abaAtual.folha.id !== 'folha-mochila' || !controlsPanel.classList.contains('open')) return;
-      const agora = JSON.stringify([state.mochila, party.map((m) => [m.name, m.hp, m.maxHp, m.mp, m.maxMp])]);
+      if (abaAtual.folha.id !== 'folha-mochila' || !controlsPanel.classList.contains('open')) {
+        confirmandoDescarte = false;
+        return;
+      }
+      const agora = JSON.stringify([state.mochila, state.bau, casaEscolhida, confirmandoDescarte,
+        party.map((m) => [m.name, m.hp, m.maxHp, m.mp, m.maxMp, m.atk, m.equipamento])]);
       if (agora === mochilaMostrada) return;
       mochilaMostrada = agora;
-      const donos = Object.keys(ITENS).filter((id) => state.mochila[id] > 0);
-      listaMochila.innerHTML = donos.map((id) => {
-        const { nome, icone, texto, mp } = ITENS[id];
-        const botoes = party.map((m, i) => `
-          <button data-item="${id}" data-membro="${i}" ${podeUsar(state.mochila, id, m) ? '' : 'disabled'}>
-            ${m.name}<small>${mp ? `MP ${m.mp}/${m.maxMp}` : `HP ${m.hp}/${m.maxHp}`}</small>
-          </button>`).join('');
-        return `<div class="item"><b class="icone">${icone}</b><div class="dados"><b>${nome} × ${state.mochila[id]}</b><span>${texto}</span></div><div class="usar">${botoes}</div></div>`;
-      }).join('') || '<p>A mochila está vazia. Inimigos vencidos às vezes deixam itens.</p>';
+      const coisas = conteudoDaMochila(state.mochila, state.bau);
+      const escolhida = coisaEscolhida(coisas);
+      porId('grade-mochila').innerHTML = gradeDaMochila(coisas, escolhida);
+      porId('detalhe-mochila').innerHTML = detalheDaMochila(escolhida, state.mochila, party, confirmandoDescarte);
     }
-    listaMochila.addEventListener('click', (e) => {
+    porId('folha-mochila').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b || state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
-      if (usarItem(state.mochila, b.dataset.item, party[b.dataset.membro])) {
-        som.tocar('cristal');
-        salvar();
+      const { tipo, id, usar, descartar } = b.dataset;
+      if (tipo) {
+        casaEscolhida = { tipo, id };
+        confirmandoDescarte = false;
+      } else if (descartar === 'perguntar' || descartar === 'nao') {
+        confirmandoDescarte = descartar === 'perguntar';
+      } else {
+        const c = casaEscolhida;
+        const peca = c.tipo === 'peca';
+        // No modo de testes, só os itens voltam ao sair: equipamento fica como está
+        if (peca && state.teste) return avisarNoMapa('Saia dos testes para mexer no equipamento');
+        confirmandoDescarte = false;
+        let mudou;
+        if (descartar) mudou = descartarUm(peca ? state.bau : state.mochila, c.id);
+        else if (peca) mudou = equipar(state.bau, party[usar], EQUIPAMENTOS[c.id].lugar, c.id);
+        else mudou = usarItem(state.mochila, c.id, party[usar]);
+        if (mudou) {
+          if (!descartar) som.tocar('cristal');
+          if (peca && !descartar) montarGrupo();
+          salvar();
+        }
       }
       atualizarMochila();
     });

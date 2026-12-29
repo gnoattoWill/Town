@@ -256,41 +256,46 @@ input[type='range']::-moz-range-thumb {
   background: #334155;
 }
 
-#lista-mochila {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 10px;
+/* Mochila: grade em cima, descrição embaixo; lado a lado com o celular deitado */
+#folha-mochila { display: grid; gap: 12px; }
+#grade-mochila { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; align-content: start; }
+.casa {
+  position: relative;
+  height: 58px;
+  padding: 0;
+  border: 2px solid #cbd5e1;
+  background: #f1f5f9;
 }
-
-.item {
-  display: grid;
-  grid-template-columns: 34px 1fr;
-  align-items: center;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-}
-.item .icone { font-size: 24px; }
-.item .dados b, .item .dados span { display: block; }
-.item .dados b { font-size: 13px; }
-.item .dados span { color: #475569; }
-.item .usar {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
-  gap: 8px;
-}
-.item button {
+button.casa { background: #ffffff; border-color: #64748b; }
+.casa[aria-pressed='true'] { border-color: #0f172a; background: #fef08a; }
+.casa i { font-style: normal; font-size: 26px; }
+.casa b { position: absolute; right: 4px; bottom: 1px; font-size: 13px; }
+#detalhe-mochila { font-size: 13px; }
+#detalhe-mochila p { margin: 0; color: #475569; }
+#detalhe-mochila .dados b, #detalhe-mochila .dados span { display: block; }
+#detalhe-mochila .dados b { font-size: 16px; }
+#detalhe-mochila .dados span { margin-top: 2px; color: #334155; }
+#detalhe-mochila h3 { margin: 10px 0 6px; font-size: 12px; font-weight: 800; color: #475569; }
+#detalhe-mochila button {
   min-height: 44px;
+  padding: 4px 10px;
   border: none;
   background: #047857;
   color: #ffffff;
   font: inherit;
   font-weight: 700;
 }
-.item button small { display: block; font-weight: 600; }
-.item button:disabled { background: #e2e8f0; color: #64748b; }
+#detalhe-mochila button small { display: block; font-weight: 600; }
+#detalhe-mochila button:disabled { background: #e2e8f0; color: #64748b; }
+#detalhe-mochila .usar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+#detalhe-mochila .descartar { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+#detalhe-mochila .descartar span { flex: 1; font-weight: 700; }
+#detalhe-mochila .descartar button { background: #475569; }
+#detalhe-mochila .descartar .perigo { background: #b91c1c; }
+@media (orientation: landscape) {
+  #folha-mochila { grid-template-columns: 1fr 1fr; gap: 18px; }
+  .casa { height: 50px; }
+}
 
 #world-map-modal {
   position: fixed;

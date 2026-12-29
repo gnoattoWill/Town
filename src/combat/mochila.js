@@ -23,6 +23,13 @@ export function usarItem(mochila, id, membro) {
   return true;
 }
 
+// Joga fora uma unidade. Serve para a mochila e para o baú de equipamentos. Devolve false se não tem.
+export function descartarUm(estoque, id) {
+  if (!Object.hasOwn(estoque, id) || !(estoque[id] > 0)) return false;
+  estoque[id]--;
+  return true;
+}
+
 // Sorteia o que cada inimigo vencido deixou e guarda na mochila. Devolve os ids ganhos.
 export function guardarAchados(mochila, vencidos, sorteio = Math.random) {
   const ganhos = [];

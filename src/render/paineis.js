@@ -1,10 +1,14 @@
 // Conteúdo dos painéis de personagem, loja e recrutamento. Só monta o texto da página; quem liga os botões é o main.js.
 import { APARENCIA, MAX_DO_NOME } from '../data/aparencia.js';
 import { EQUIPAMENTOS, LUGARES } from '../data/equipamentos.js';
+import { ITENS } from '../data/itens.js';
+import { podeUsar } from '../combat/mochila.js';
+import { compararPeca } from '../core/personagem.js';
 import { MAX_NO_GRUPO, PESSOAS, RECRUTAVEIS, VOCACOES } from '../data/pessoas.js';
 
+const ATRIBUTOS = [['atk', 'ATQ'], ['vida', 'vida'], ['mp', 'MP']];
 const bonus = (e) =>
-  [['atk', 'ATQ'], ['vida', 'vida'], ['mp', 'MP']].filter(([k]) => e[k]).map(([k, n]) => `+${e[k]} ${n}`).join(' • ') || 'Sem bônus';
+  ATRIBUTOS.filter(([k]) => e[k]).map(([k, n]) => `+${e[k]} ${n}`).join(' • ') || 'Sem bônus';
 const atributos = (m) => `❤️ ${m.maxHp} vida • 💧 ${m.maxMp} MP • ⚔️ ${m.atk} ATQ`;
 
 export function painelDeAparencia(m) {
@@ -57,4 +61,36 @@ export function painelDeRecrutamento(cristais, grupo, reserva) {
     return `<button class="linha" data-recrutar="${id}" ${cristais < p.custo ? 'disabled' : ''}><i>👤</i><span>${p.nome} • ${v.nome}<small>${p.texto}<br>${v.habilidade.nome}${cura}</small></span><em>${p.custo} 💎</em></button>`;
   });
   return `<h3>Seu grupo (${grupo.length} de ${MAX_NO_GRUPO})</h3>${meus.join('')}${cheio ? '<p>Grupo cheio: para levar outra pessoa, deixe alguém aqui antes. Quem for recrutado agora espera no acampamento.</p>' : ''}<h3>Para recrutar</h3>${novos.join('') || '<p>Todos já estão com você!</p>'}`;
+}
+
+// Tudo que há para mostrar na grade: itens primeiro, depois equipamentos guardados
+export const conteudoDaMochila = (mochila, bau) => [
+  ...Object.keys(ITENS).filter((id) => mochila[id] > 0).map((id) => ({ tipo: 'item', id, quantos: mochila[id], ...ITENS[id] })),
+  ...Object.keys(EQUIPAMENTOS).filter((id) => bau[id] > 0).map((id) => ({ tipo: 'peca', id, quantos: bau[id], ...EQUIPAMENTOS[id] }))
+];
+
+const MINIMO_DE_CASAS = 15;
+export function gradeDaMochila(coisas, escolhida) {
+  const cheias = coisas.map((c) => `<button class="casa" data-tipo="${c.tipo}" data-id="${c.id}" aria-label="${c.nome}, ${c.quantos}" aria-pressed="${c === escolhida}"><i>${c.icone}</i><b>${c.quantos}</b></button>`);
+  const total = Math.max(MINIMO_DE_CASAS, Math.ceil(coisas.length / 5) * 5);
+  return cheias.join('') + '<span class="casa"></span>'.repeat(total - coisas.length);
+}
+
+const diferenca = (d) =>
+  ATRIBUTOS.filter(([k]) => d[k]).map(([k, n]) => `${d[k] > 0 ? '+' : '−'}${Math.abs(d[k])} ${n}`).join(' ') || 'Igual';
+
+// Descrição, em quem usar e descartar. confirmando: já tocou em Descartar uma vez
+export function detalheDaMochila(c, mochila, grupo, confirmando) {
+  if (!c) return '<p>Toque em uma casa para ver o que é.</p>';
+  const pessoas = grupo.map((m, i) => {
+    const usando = c.tipo === 'peca' && m.equipamento[c.lugar] === c.id;
+    const serve = c.tipo === 'item' ? podeUsar(mochila, c.id, m) : !usando;
+    const texto = usando ? 'Já usa' : c.tipo === 'peca' ? diferenca(compararPeca(m, c.id)) : c.mp ? `MP ${m.mp}/${m.maxMp}` : `HP ${m.hp}/${m.maxHp}`;
+    return `<button data-usar="${i}" ${serve ? '' : 'disabled'}>${m.name}<small>${texto}</small></button>`;
+  });
+  const descartar = confirmando
+    ? '<div class="descartar"><span>Jogar 1 fora?</span><button data-descartar="sim" class="perigo">Descartar</button><button data-descartar="nao">Não</button></div>'
+    : '<div class="descartar"><button data-descartar="perguntar">🗑️ Descartar</button></div>';
+  return `<div class="dados"><b>${c.icone} ${c.nome} × ${c.quantos}</b><span>${c.texto ?? `${LUGARES[c.lugar]} • ${bonus(c)}`}</span></div>
+    <h3>${c.tipo === 'peca' ? 'Equipar em' : 'Usar em'}</h3><div class="usar">${pessoas.join('')}</div>${descartar}`;
 }

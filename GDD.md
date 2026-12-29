@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.18 (personagens, equipamento e recrutamento) |
+| Versão | 0.19 (mochila em grade) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -242,6 +242,7 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 - Cristais servem para comprar equipamento e recrutar. `[JÁ EXISTE]`
 - **Mochila** `[JÁ EXISTE]`: fica na barra de baixo e se usa fora da batalha. Começa com 3 Ervas Verdes (40 de vida), 2 Gotas Azuis (20 de MP) e 1 Pena Dourada (levanta quem caiu, com metade da vida).
 - Cada inimigo vencido pode deixar um item: 20% Erva, 12% Gota, 3% Pena. Item que não faria efeito não é gasto, e perder uma batalha não tira itens. Os números ficam em `src/data/itens.js`.
+- A mochila é uma grade com itens e equipamentos guardados. Tocar em uma casa mostra a descrição, em quem usar (ou equipar, com a diferença de atributos) e Descartar, que joga fora 1 unidade depois de confirmar. O que está em uso por alguém não aparece ali. `[JÁ EXISTE]`
 - `[DECIDIR]` Usar itens também na batalha, gastando o turno.
 - Evolução ajuda, mas não substitui habilidade: evitar exigir repetição de batalhas.
 

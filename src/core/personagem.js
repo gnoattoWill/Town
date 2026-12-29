@@ -41,6 +41,13 @@ export function equipar(bau, m, lugar, id) {
   return true;
 }
 
+// Quanto cada atributo mudaria ao usar a peça, sem mexer em ninguém.
+export function compararPeca(m, id) {
+  const { lugar } = EQUIPAMENTOS[id];
+  const novo = recalcular({ ...m, equipamento: { ...m.equipamento, [lugar]: id } });
+  return { atk: novo.atk - m.atk, vida: novo.maxHp - m.maxHp, mp: novo.maxMp - m.maxMp };
+}
+
 // Devolve quantos cristais sobram, ou null se não dá para comprar.
 export function comprar(bau, cristais, id) {
   const preco = EQUIPAMENTOS[id]?.preco;
