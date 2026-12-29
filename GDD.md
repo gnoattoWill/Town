@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.17 (ataque com tempo certo) |
+| Versão | 0.18 (personagens, equipamento e recrutamento) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -59,7 +59,7 @@ Cidade → preparar grupo → explorar área → batalha → recompensa → melh
 
 `[JÁ EXISTE]` O grupo age primeiro, um personagem por vez; depois cada inimigo vivo ataca. Se um slime encostar no jogador no mapa, é emboscada e os inimigos começam. Se o jogador acertar primeiro, o grupo começa.
 
-- **Turno do jogador:** Atacar, Habilidade (custa MP), Defender ou Fugir. A Maga troca Defender por Cura.
+- **Turno do jogador:** Atacar, Habilidade (custa MP), Defender ou Fugir. Quem tem vocação de Magia ou Cura ganha também o botão Cura.
 - **Sequência:** todo ataque, do grupo ou do inimigo, tem **2 golpes** no mesmo alvo. O dano do ataque é repartido entre eles. Se o alvo cai, a sequência acaba. `[JÁ EXISTE]` Meta: sequências de 1 a 5 golpes.
 - **Meta:** ordem definida pela Velocidade e visível na tela `[PROPOSTA]`.
 - Vitória quando todos os inimigos caem; derrota quando o grupo inteiro cai.
@@ -235,14 +235,28 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 
 - Experiência por batalha; nível máximo 20 na versão 1.0 `[PROPOSTA]`.
 - Cada personagem tem de 6 a 8 habilidades e equipa 4.
-- Equipamentos: arma e 2 amuletos. Amuletos mudam o estilo de jogo (ex.: "parry cura 5% da vida").
+- Equipamentos: arma, cabeça e corpo, comprados no ferreiro (ver abaixo). `[JÁ EXISTE]`
+- `[PROPOSTA]` 2 amuletos, além do equipamento. Amuletos mudam o estilo de jogo (ex.: "parry cura 5% da vida").
 - Uma única moeda, ganha jogando.
 - Cristais: 80 espalhados pelo mapa, que não voltam, e mais os de cada inimigo vencido (seção 6). Fugir não dá cristais. `[JÁ EXISTE]`
-- `[DECIDIR]` Em que gastar os cristais: hoje só se acumulam e se perdem na derrota.
+- Cristais servem para comprar equipamento e recrutar. `[JÁ EXISTE]`
 - **Mochila** `[JÁ EXISTE]`: fica na barra de baixo e se usa fora da batalha. Começa com 3 Ervas Verdes (40 de vida), 2 Gotas Azuis (20 de MP) e 1 Pena Dourada (levanta quem caiu, com metade da vida).
 - Cada inimigo vencido pode deixar um item: 20% Erva, 12% Gota, 3% Pena. Item que não faria efeito não é gasto, e perder uma batalha não tira itens. Os números ficam em `src/data/itens.js`.
 - `[DECIDIR]` Usar itens também na batalha, gastando o turno.
 - Evolução ajuda, mas não substitui habilidade: evitar exigir repetição de batalhas.
+
+### Pessoas, equipamento e recrutamento `[JÁ EXISTE]`
+
+Grupo, recrutas e NPCs usam **o mesmo formato de dados** (`src/data/pessoas.js`): aparência, equipamento e, para quem luta, vocação e atributos de base. Um só código monta o modelo de todos (`src/render/pessoas.js`).
+
+- **Aparência** (`src/data/aparencia.js`): pele, cabelo e cor, rosto, roupa e cor, costas, cor da capa e do chapéu, mostrar ou esconder o chapéu. Também dá para trocar o nome. O jogo novo começa criando o Herói; depois, muda-se tudo na aba Grupo.
+- **Equipamento** (`src/data/equipamentos.js`): arma, cabeça e corpo. Soma ATQ, vida e MP e aparece no modelo. Qualquer pessoa usa qualquer peça. A arma se troca, mas não se tira.
+- **Vocações:** Combate (Golpe Feroz), Magia (Raio e Cura de 34), Astúcia (Punhalada, ATQ × 2,1) e Cura (Luz e Cura de 55). Todas podem Defender e Fugir.
+- **Atributos** saem sempre da mesma conta: base da pessoa + nível + equipamento.
+- **Rosa** recruta e troca quem vai no grupo. **Tião** vende equipamento. Os dois ficam no acampamento.
+- Recrutas: Bento (8 💎), Téo (14), Iara (18) e Nina (24). Chegam no nível do Herói.
+- O grupo tem até **3** pessoas; o Herói nunca sai. Os outros esperam no acampamento, ganham a mesma experiência e são curados no descanso.
+- No modo de testes não dá para comprar, recrutar nem mudar ninguém.
 
 ### Descanso e derrota `[JÁ EXISTE]`
 
@@ -312,7 +326,7 @@ Para a 1.0, este é o **único** mapa grande. A cidade e as três áreas ficam d
 
 - Orientação: em pé, jogável com uma mão `[PROPOSTA]`. O protótipo já foi desenhado assim; deitado também funciona.
 - Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom, tocar no minimapa abre o mapa grande. `[JÁ EXISTE]`
-- Vida, MP, nível, cristais e bioma ficam na aba Grupo da barra de baixo. O botão da aba mostra a vida dos dois em miniatura. `[JÁ EXISTE]`
+- Vida, MP, nível, cristais e bioma ficam na aba Grupo da barra de baixo. O botão da aba mostra a vida de cada um em miniatura. `[JÁ EXISTE]`
 - **Mira:** a até 6 passos de um inimigo que dá para alcançar, o Herói passa a olhar para ele, mesmo andando para outro lado, e um losango vermelho marca o alvo. Solta a 7,5 passos ou quando outro chega bem mais perto. Números em `src/data/movimento.js`. `[JÁ EXISTE]`
 - A interface não usa cantos arredondados; só o joystick é redondo.
 - Gestos de defesa não devem começar nas bordas usadas pelo Android.
@@ -435,7 +449,7 @@ Mais urgente, porque trava o equilíbrio do jogo:
 - [x] Como curar e recuperar MP fora da batalha (seções 4.6 e 7)
 - [x] O que acontece ao perder (seção 7)
 - [x] Quando os inimigos reaparecem (seção 7)
-- [ ] Em que gastar os cristais (seção 7)
+- [x] Em que gastar os cristais: equipamento e recrutamento (seção 7)
 
 Depois:
 

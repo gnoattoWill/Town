@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { MUNDO, abrir, criarArmazem, empacotar } from '../src/core/salvamento.js';
 import { criarSorteio } from '../src/core/sorteio.js';
 import { ganharXp, ganhosDeNivel } from '../src/combat/regras.js';
-import { PARTY_INICIAL } from '../src/data/party.js';
+import { criarMembro } from '../src/core/personagem.js';
+
+const PARTY_INICIAL = ['hero', 'mage'].map((id) => criarMembro(id));
 import { LETRAS, TITULOS } from '../src/data/letras.js';
 
 const jogo = (extra = {}) => empacotar({
-  grupo: PARTY_INICIAL.map((m) => ({ ...m, mesh: {}, hp: 0 })), cristais: 7, mochila: { erva: 2 },
+  grupo: PARTY_INICIAL.map((m) => ({ ...m, mesh: {}, hp: 0 })), reserva: [criarMembro('teo', 3)], bau: { lanca: 1 }, cristais: 7, mochila: { erva: 2 },
   coletados: [true, false, true], vencidos: [false, true], descanso: 'gelo', posicao: [1.234, 5, 0.5],
   tempo: 61.4, quando: 1000, bioma: 'gelo', ...extra
 });
@@ -18,7 +20,9 @@ function guardaFalsa() {
 
 test('salvar e abrir devolve o mesmo jogo, sem levar modelos 3D junto', () => {
   const d = jogo();
-  assert.deepEqual(abrir(JSON.stringify(d)), d);
+  const aberto = abrir(JSON.stringify(d));
+  for (const m of [...aberto.grupo, ...aberto.reserva]) delete m.vocacao; // vem dos dados da pessoa
+  assert.deepEqual(aberto, d);
   assert.deepEqual(d.coletados, [0, 2]);
   assert.deepEqual(d.vencidos, [1]);
   assert.equal(d.grupo[0].mesh, undefined);
@@ -86,4 +90,27 @@ test('os ganhos de nível somam tudo, mesmo subindo dois de uma vez', () => {
 test('todas as letras dos títulos existem e têm 8 linhas iguais', () => {
   for (const t of Object.values(TITULOS)) for (const c of t) assert.ok(LETRAS[c], `${c} em ${t}`);
   for (const l of Object.values(LETRAS)) assert.ok(l.length === 8 && l.every((x) => x.length === l[0].length));
+});
+
+test('salvamento da versão antiga abre com aparência e equipamento padrão', () => {
+  const { reserva, bau, ...antigo } = jogo();
+  antigo.versao = 1;
+  antigo.grupo = antigo.grupo.map(({ name, aparencia, equipamento, ...m }) => ({ ...m, level: 4 }));
+  const d = abrir(JSON.stringify(antigo));
+  assert.equal(d.versao, 2);
+  assert.deepEqual([d.reserva, d.bau], [[], {}]);
+  assert.deepEqual(d.grupo.map((m) => [m.name, m.level, m.equipamento.arma]), [['Herói', 4, 'espada'], ['Maga', 4, 'cajado']]);
+});
+
+test('salvamento com pessoa desconhecida ou repetida não abre; escolha inválida volta ao padrão', () => {
+  const d = jogo();
+  assert.equal(abrir(JSON.stringify({ ...d, grupo: [{ ...d.grupo[0], id: 'constructor' }] })), null);
+  assert.equal(abrir(JSON.stringify({ ...d, reserva: [d.grupo[0]] })), null);
+  d.grupo[0].name = '<img src=x>';
+  d.grupo[0].aparencia.cabelo = 'xyz';
+  d.grupo[0].equipamento = { arma: 'elmo', cabeca: 'sumiu', corpo: null };
+  const m = abrir(JSON.stringify(d)).grupo[0];
+  assert.ok(!/[<>]/.test(m.name));
+  assert.equal(m.aparencia.cabelo, 'curto');
+  assert.deepEqual(m.equipamento, { arma: 'espada', cabeca: 'elmo', corpo: null });
 });

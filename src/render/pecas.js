@@ -48,21 +48,3 @@ export function juntar(pecas) {
   junta.computeVertexNormals();
   return junta;
 }
-
-// Troca as peças soltas de um grupo por uma só, com a mesma aparência. Grupos e peças com nome ficam de fora:
-// são as partes que se mexem sozinhas.
-export function fundir(grupo, material) {
-  const soltas = grupo.children.filter((m) => m.isMesh && !m.name);
-  const pecas = soltas.map((m) => {
-    m.updateMatrix();
-    return { geo: m.geometry.applyMatrix4(m.matrix), cor: m.material.color.getHex() };
-  });
-  for (const m of soltas) {
-    grupo.remove(m);
-    m.material.dispose();
-  }
-  const mesh = new THREE.Mesh(juntar(pecas), material);
-  mesh.castShadow = true;
-  grupo.add(mesh);
-  return mesh;
-}

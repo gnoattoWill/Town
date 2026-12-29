@@ -5,7 +5,11 @@ import { danoRecebido, ganharXp, ganhosDeNivel, dividirDano } from './combat/reg
 import { criarRelogio } from './core/relogio.js';
 import { DISTANCIA_SEGURA, MP_ATAQUE_BASICO, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from './data/descanso.js';
 import { TOTAL_DE_INIMIGOS, inimigosDoBioma } from './data/inimigos.js';
-import { PARTY_INICIAL } from './data/party.js';
+import { EQUIPAMENTOS } from './data/equipamentos.js';
+import { GRUPO_INICIAL, LUGARES_NO_ACAMPAMENTO, MAX_NO_GRUPO, PESSOAS, RAIO_DE_CONVERSA, VOCACOES } from './data/pessoas.js';
+import { comprar, criarMembro, equipar, limparNome, recalcular, recrutar, trocarDeLugar } from './core/personagem.js';
+import { vestir } from './render/pessoas.js';
+import { painelDaLoja, painelDeAparencia, painelDeEquipamento, painelDeRecrutamento } from './render/paineis.js';
 import { criarTerreno } from './render/terreno3d.js';
 import {
   ALTURA_NIVEL,
@@ -52,7 +56,7 @@ import { animarAndar } from './render/animAndar.js';
 import { criarDecoracao } from './render/decoracao.js';
 import { apareceNaTela, detalheSoPerto, applyRollingLogShader, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
 import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarDesvio, posarEsquiva, posarParry } from './render/animDefesa.js';
-import { buildHeroMesh, buildMageMesh, buildFogueiraMesh, buildMiraMesh, descartar } from './render/modelos.js';
+import { buildFogueiraMesh, buildMiraMesh, descartar } from './render/modelos.js';
 import { alturaDoMob, animarMob, criarMob } from './render/mobs.js';
 
 const THREE = globalThis.THREE;
@@ -95,6 +99,9 @@ window.addEventListener('DOMContentLoaded', () => {
       curveStrength: CURVATURA_PADRAO,
       crystals: 0,
       mochila: criarMochila(),
+      bau: {}, // equipamentos guardados: { id: quantos }
+      reserva: [], // recrutados que esperam no acampamento
+      painel: null, // painel aberto: { tipo: 'pessoa' | 'loja' | 'recrutar', ... }
       ultimoDescanso: PONTOS_DE_DESCANSO[0],
       teste: null, // modo de testes: { guardado, posicao, descanso, quantos, imortal }
       moveInput: new THREE.Vector2(0, 0),
@@ -219,12 +226,23 @@ window.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     // 5. PERSONAGEM PRINCIPAL (Herói <= 256 tri) + MAGA (Party)
     // ============================================================
-    const player = buildHeroMesh();
+    // Cada lugar do grupo é um grupo vazio que veste a pessoa da vez (montarGrupo)
+    const player = new THREE.Group();
     overworldGroup.add(player);
+    const seguidores = Array.from({ length: MAX_NO_GRUPO - 1 }, () => new THREE.Group());
+    overworldGroup.add(...seguidores);
+    function juntarSeguidores(x, z) {
+      seguidores.forEach((s, i) => s.position.set(x - 1.2 - i * 0.9, 0, z + 0.8 - i * 1.4));
+    }
 
-    const mageFollower = buildMageMesh();
-    mageFollower.position.set(0, 0, -1.6);
-    overworldGroup.add(mageFollower);
+    // Quem fica no acampamento: NPCs, quem dá para recrutar e quem ficou de fora do grupo
+    const moradores = Object.entries(LUGARES_NO_ACAMPAMENTO).map(([id, [x, z]]) => {
+      const mesh = semCorteAutomatico(new THREE.Group());
+      mesh.position.set(x, alturaDoChao(x, z), z);
+      mesh.rotation.y = Math.atan2(PONTOS_DE_DESCANSO[0].x - x, 1.5 - z); // de frente para quem chega
+      overworldGroup.add(mesh);
+      return { id, mesh, x, z, aqui: true };
+    });
 
     const mira = buildMiraMesh();
     overworldGroup.add(mira);
@@ -347,26 +365,40 @@ window.addEventListener('DOMContentLoaded', () => {
     battleGround.receiveShadow = true;
     battleRoom.add(battleGround);
 
-    const battleHero = buildHeroMesh();
-    battleHero.position.set(-4.2, 0, -1.2);
-    battleHero.rotation.y = Math.PI / 2;
-    battleRoom.add(battleHero);
-
-    const battleMage = buildMageMesh();
-    battleMage.position.set(-4.2, 0, 1.2);
-    battleMage.rotation.y = Math.PI / 2;
-    battleRoom.add(battleMage);
+    const lutadores = Array.from({ length: MAX_NO_GRUPO }, () => {
+      const g = new THREE.Group();
+      battleRoom.add(g);
+      return g;
+    });
+    // Lugares na batalha, conforme quantos são
+    const FILAS = [[], [[-4.2, 0]], [[-4.2, -1.2], [-4.2, 1.2]], [[-3.7, -1.3], [-2.5, 0.25], [-3.9, 1.7]]];
 
     // ============================================================
     // 9. PARTY E SISTEMA DE BATALHA JRPG (Multi-inimigo + Câmera 2 Fases)
     // ============================================================
-    const partyMeshes = { hero: battleHero, mage: battleMage };
-    const party = PARTY_INICIAL.map((dados) => ({
-      ...dados,
-      defending: false,
-      mesh: partyMeshes[dados.id],
-      homePos: partyMeshes[dados.id].position.clone()
-    }));
+    const party = GRUPO_INICIAL.map((id) => criarMembro(id));
+
+    // Veste todo mundo de novo e refaz as fichas. Chamar quando o grupo, a aparência ou o equipamento mudar.
+    function montarGrupo() {
+      const fila = FILAS[party.length];
+      [player, ...seguidores].forEach((g, i) => vestir(g, party[i]));
+      lutadores.forEach((g, i) => vestir(g, party[i]));
+      party.forEach((m, i) => {
+        m.defending = false;
+        m.mesh = lutadores[i];
+        m.homePos = new THREE.Vector3(fila[i][0], 0, fila[i][1]);
+      });
+      for (const n of moradores) {
+        n.aqui = !party.some((m) => m.id === n.id);
+        const pessoa = state.reserva.find((m) => m.id === n.id) ?? PESSOAS[n.id];
+        const roupa = n.aqui ? JSON.stringify([pessoa.aparencia, pessoa.equipamento]) : '';
+        if (roupa === n.roupa) continue;
+        n.roupa = roupa;
+        vestir(n.mesh, n.aqui ? pessoa : null, true);
+        semCorteAutomatico(n.mesh);
+      }
+      montarFichas();
+    }
 
     const damageLayer = document.getElementById('damage-layer');
     const overheadLayer = document.getElementById('overhead-hp-layer');
@@ -440,6 +472,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const btnAttack = document.getElementById('btn-attack');
     const btnSkill = document.getElementById('btn-skill');
     const btnDefend = document.getElementById('btn-defend');
+    const btnCura = document.getElementById('btn-cura');
     const btnFlee = document.getElementById('btn-flee');
 
     // Animações ligadas ao relógio do jogo: param junto com a pausa e o hit stop.
@@ -606,7 +639,9 @@ window.addEventListener('DOMContentLoaded', () => {
         const { xp, cristais } = recompensa(this.activeEnemies);
         const antes = party.map((m) => ({ ...m }));
         party.forEach((m) => ganharXp(m, xp));
-        const subidas = party.map((m, i) => ganhosDeNivel(antes[i], m)).filter(Boolean);
+        if (!state.teste) state.reserva.forEach((m) => ganharXp(m, xp)); // quem espera no acampamento não fica para trás
+        const ganhos = party.map((m, i) => ganhosDeNivel(antes[i], m));
+        const subidas = ganhos.filter(Boolean);
         state.crystals += cristais;
         som.musica(null);
         som.tocar('vitoria');
@@ -621,7 +656,7 @@ window.addEventListener('DOMContentLoaded', () => {
         });
         for (const m of dePe) m.mesh.position.y = 0;
         if (subidas.length) {
-          const brilhos = dePe.filter((m) => subidas.some((s) => s.nome === m.name)).map((m) => {
+          const brilhos = dePe.filter((m) => ganhos[party.indexOf(m)]).map((m) => {
             const b = criarBrilho();
             b.position.copy(m.homePos);
             battleRoom.add(b);
@@ -652,6 +687,7 @@ window.addEventListener('DOMContentLoaded', () => {
       },
 
       renderPartyPanel() {
+        battlePlayerPanel.style.gridTemplateColumns = `repeat(${party.length}, minmax(0, 1fr))`;
         battlePlayerPanel.innerHTML = party
           .map((m, idx) => {
             const isTurn = this.phase === 'PLAYER_TURN' && idx === this.activePartyIdx;
@@ -659,7 +695,7 @@ window.addEventListener('DOMContentLoaded', () => {
             const mpPct = Math.max(0, (m.mp / m.maxMp) * 100);
             return `
               <div class="glass-pill p-2 text-xs ${isTurn ? 'party-card-active' : ''}">
-                <div class="flex justify-between font-extrabold text-slate-800">
+                <div class="cabeca-da-ficha font-extrabold text-slate-800">
                   <span>${m.name} • NV ${m.level}</span>
                   <span class="text-emerald-600">${m.hp}/${m.maxHp}</span>
                 </div>
@@ -704,17 +740,12 @@ window.addEventListener('DOMContentLoaded', () => {
       updateActionLabels() {
         const m = party[this.activePartyIdx];
         if (!m) return;
-        if (m.id === 'hero') {
-          btnAttack.textContent = `⚔️ Atacar (+${MP_ATAQUE_BASICO} MP)`;
-          btnSkill.textContent = '🔥 Feroz (10 MP)';
-          btnDefend.textContent = '🛡️ Defender';
-          btnFlee.textContent = '💨 Fugir';
-        } else {
-          btnAttack.textContent = `🪄 Cajado (+${MP_ATAQUE_BASICO} MP)`;
-          btnSkill.textContent = '⚡ Raio (10 MP)';
-          btnDefend.textContent = '💚 Cura (10 MP)';
-          btnFlee.textContent = '🛡️ Defender';
-        }
+        const { habilidade, cura } = VOCACOES[m.vocacao];
+        btnAttack.textContent = `${EQUIPAMENTOS[m.equipamento.arma].icone} Atacar (+${MP_ATAQUE_BASICO} MP)`;
+        btnSkill.textContent = `${habilidade.botao} (${habilidade.custo} MP)`;
+        btnCura.style.display = cura ? '' : 'none';
+        if (cura) btnCura.textContent = `💚 Cura (${cura.custo} MP)`;
+        btnAttack.style.gridColumn = cura ? '1 / -1' : '';
       },
 
       async triggerEncounterTransition(enemyObj, initiator) {
@@ -1010,16 +1041,6 @@ window.addEventListener('DOMContentLoaded', () => {
         const target = this.activeEnemies[this.selectedTargetIdx];
         if (!member || !target) return;
 
-        if (member.id === 'mage' && slot === 'flee') {
-          member.defending = true;
-          battleLog.textContent = `${member.name} assumiu postura defensiva!`;
-          this.activePartyIdx++;
-          this.setUiVisible(false);
-          await relogio.esperar(600);
-          this.beginPlayerTurn();
-          return;
-        }
-
         if (slot === 'flee') {
           battleLog.textContent = 'Você fugiu da batalha!';
           this.phase = 'ANIMATING';
@@ -1035,7 +1056,7 @@ window.addEventListener('DOMContentLoaded', () => {
           return;
         }
 
-        if (slot === 'defend' && member.id === 'hero') {
+        if (slot === 'defend') {
           member.defending = true;
           battleLog.textContent = `${member.name} se protegeu!`;
           this.activePartyIdx++;
@@ -1048,20 +1069,21 @@ window.addEventListener('DOMContentLoaded', () => {
         this.phase = 'ANIMATING';
         this.setUiVisible(false);
 
-        if (member.id === 'mage' && slot === 'defend') {
-          if (member.mp < 10) {
+        const { habilidade, cura } = VOCACOES[member.vocacao];
+        if (slot === 'cura') {
+          if (!cura || member.mp < cura.custo) {
             battleLog.textContent = 'MP insuficiente!';
             await relogio.esperar(500);
             this.beginPlayerTurn();
             return;
           }
-          member.mp -= 10;
+          member.mp -= cura.custo;
           som.tocar('cura');
           battleLog.textContent = `${member.name} lançou Cura no grupo!`;
           party.forEach((m) => {
             if (m.hp > 0) {
-              m.hp = Math.min(m.maxHp, m.hp + 34);
-              spawnDamagePopup(new THREE.Vector3(m.homePos.x, 1.8, 200 + m.homePos.z), '+34', '#4ade80');
+              m.hp = Math.min(m.maxHp, m.hp + cura.vida);
+              spawnDamagePopup(new THREE.Vector3(m.homePos.x, 1.8, 200 + m.homePos.z), `+${cura.vida}`, '#4ade80');
             }
           });
           await relogio.esperar(800);
@@ -1071,18 +1093,18 @@ window.addEventListener('DOMContentLoaded', () => {
         }
 
         const isSkill = slot === 'skill';
-        if (isSkill && member.mp < 10) {
+        if (isSkill && member.mp < habilidade.custo) {
           battleLog.textContent = 'MP insuficiente!';
           await relogio.esperar(500);
           this.beginPlayerTurn();
           return;
         }
-        if (isSkill) member.mp -= 10;
+        if (isSkill) member.mp -= habilidade.custo;
 
-        const baseDmg = isSkill ? Math.round(member.atk * 1.65) : member.atk;
+        const baseDmg = isSkill ? Math.round(member.atk * habilidade.poder) : member.atk;
         const danos = dividirDano(baseDmg + Math.floor(Math.random() * 6), GOLPES_POR_ATAQUE);
 
-        battleLog.textContent = `${member.name} usou ${isSkill ? (member.id === 'hero' ? 'Golpe Feroz' : 'Raio') : 'Ataque'}!`;
+        battleLog.textContent = `${member.name} usou ${isSkill ? habilidade.nome : 'Ataque'}!`;
 
         const nome = battleLog.textContent;
         battleLog.textContent = `${nome} Toque quando o quadrado fechar`;
@@ -1102,7 +1124,7 @@ window.addEventListener('DOMContentLoaded', () => {
           },
           aoAcertar: (i) => {
             target.hp = Math.max(0, target.hp - danos[i]);
-            som.tocar(!isSkill ? 'acerto' : member.id === 'hero' ? 'feroz' : 'raio');
+            som.tocar(isSkill ? habilidade.som : 'acerto');
             aviso(`-${danos[i]}`, isSkill ? '#fb923c' : '#fef08a', i);
             battleLog.textContent = nome;
             // O MP do ataque básico vem uma vez só, no primeiro golpe que acerta
@@ -1197,7 +1219,7 @@ window.addEventListener('DOMContentLoaded', () => {
               alvo: en.homePos,
               doJogador: true,
               aoAvancar: () => {
-                if (victim.id === 'hero') playSlash180Animation(victim.mesh);
+                playSlash180Animation(victim.mesh); // sem espada, não faz nada
               },
               aoImpacto: () => {
                 en.hp = Math.max(0, en.hp - counterDmg);
@@ -1282,6 +1304,10 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     };
 
+    const porId = (id) => document.getElementById(id);
+    // Mapa grande ou painel por cima do jogo: ninguém anda nem é atacado
+    const telaAberta = () => state.worldMapOpen || state.painel !== null;
+
     // Descanso no mapa
     const btnDescansar = document.getElementById('btn-descansar');
     const avisoMapa = document.getElementById('aviso-mapa');
@@ -1296,7 +1322,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     function fogueiraPerto() {
-      if (state.mode !== 'EXPLORE' || state.isTransitioningToBattle || state.worldMapOpen) return null;
+      if (state.mode !== 'EXPLORE' || state.isTransitioningToBattle || telaAberta()) return null;
       const { x, z } = state.playerPos;
       return PONTOS_DE_DESCANSO.find((p) => distanciaNoMundo(x, z, p.x, p.z) < RAIO_DESCANSO) || null;
     }
@@ -1309,7 +1335,7 @@ window.addEventListener('DOMContentLoaded', () => {
       state.playerAngle = state.rumo = Math.atan2(p.x - p.chegadaX, p.z - p.chegadaZ);
       state.vel.x = state.vel.z = 0;
       player.rotation.y = state.playerAngle;
-      mageFollower.position.set(p.chegadaX - 1.2, 0, p.chegadaZ + 0.8);
+      juntarSeguidores(p.chegadaX, p.chegadaZ);
     }
 
     btnDescansar.addEventListener('click', () => {
@@ -1317,7 +1343,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!ponto) return;
       state.ultimoDescanso = ponto;
       som.tocar('descanso');
-      const voltaram = descansar(party, enemies);
+      const voltaram = descansar([...party, ...state.reserva], enemies);
       for (const en of enemies) en.mesh.visible = true;
       const inimigos = voltaram === 1 ? '1 inimigo reapareceu' : `${voltaram} inimigos reapareceram`;
       avisarNoMapa(`Vida e MP cheios!${voltaram > 0 ? ` ${inimigos}.` : ''}`);
@@ -1325,9 +1351,122 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     // ------------------------------------------------------------
+    // Pessoas: conversar no acampamento e painéis de personagem, loja e recrutamento
+    // ------------------------------------------------------------
+    const btnConversar = document.getElementById('btn-conversar');
+    const painelPessoas = document.getElementById('painel-pessoas');
+    const corpoDoPainel = document.getElementById('painel-corpo');
+    const todos = () => [...party, ...state.reserva];
+    const nomeDoMorador = ({ id }) => state.reserva.find((m) => m.id === id)?.name ?? PESSOAS[id].nome;
+
+    function moradorPerto() {
+      if (state.mode !== 'EXPLORE' || state.isTransitioningToBattle || telaAberta() || state.teste) return null;
+      const { x, z } = state.playerPos;
+      const longe = (n) => distanciaNoMundo(x, z, n.x, n.z);
+      const [perto] = moradores.filter((n) => n.aqui && longe(n) < RAIO_DE_CONVERSA).sort((a, b) => longe(a) - longe(b));
+      return perto ?? null;
+    }
+
+    // Quem a câmera mostra enquanto o painel está aberto
+    function focoDoPainel() {
+      if (!state.painel) return null;
+      if (state.painel.tipo !== 'pessoa') return moradores.find((n) => n.id === state.painel.morador).mesh;
+      return [player, ...seguidores][party.findIndex((m) => m.id === state.painel.id)];
+    }
+
+    function abrirPainel(painel) {
+      state.painel = painel;
+      state.moveInput.set(0, 0);
+      abrirBarra(false);
+      document.body.classList.add('com-painel');
+      desenharPainel();
+      corpoDoPainel.scrollTop = 0;
+    }
+    function fecharPainel() {
+      if (!state.painel) return;
+      guardarNome();
+      state.painel = null;
+      document.body.classList.remove('com-painel');
+      salvar();
+    }
+
+    const pessoaDoPainel = () => party.find((m) => m.id === state.painel.id);
+    function guardarNome() {
+      const campo = document.getElementById('campo-nome');
+      if (state.painel?.tipo !== 'pessoa' || !campo) return;
+      const m = pessoaDoPainel();
+      m.name = limparNome(campo.value, PESSOAS[m.id].nome);
+      porId('painel-titulo').textContent = m.name;
+    }
+
+    function desenharPainel() {
+      const { tipo, aba, novo } = state.painel;
+      const naPessoa = tipo === 'pessoa';
+      porId('painel-titulo').textContent = naPessoa ? (novo ? 'Crie seu Herói' : pessoaDoPainel().name) : tipo === 'loja' ? 'Ferreiro Tião' : 'Rosa, recrutadora';
+      porId('painel-cristais').textContent = naPessoa ? '' : `💎 ${state.crystals}`;
+      porId('painel-fechar').textContent = novo ? 'Começar' : 'Fechar';
+      porId('painel-abas').hidden = !naPessoa || !!novo;
+      for (const b of porId('painel-abas').querySelectorAll('[data-aba]')) b.setAttribute('aria-pressed', String(b.dataset.aba === aba));
+      porId('painel-proximo').hidden = party.length < 2;
+      corpoDoPainel.innerHTML = tipo === 'loja' ? painelDaLoja(state.crystals, state.bau, todos())
+        : tipo === 'recrutar' ? painelDeRecrutamento(state.crystals, party, state.reserva)
+        : aba === 'equipamento' ? painelDeEquipamento(pessoaDoPainel(), state.bau)
+        : painelDeAparencia(pessoaDoPainel());
+    }
+
+    btnConversar.addEventListener('click', () => {
+      const n = moradorPerto();
+      if (n) abrirPainel({ tipo: PESSOAS[n.id].funcao === 'loja' ? 'loja' : 'recrutar', morador: PESSOAS[n.id].funcao ? n.id : 'rosa' });
+    });
+    porId('painel-fechar').addEventListener('click', fecharPainel);
+    porId('painel-abas').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      guardarNome();
+      if (b.dataset.aba) state.painel.aba = b.dataset.aba;
+      else state.painel.id = party[(party.indexOf(pessoaDoPainel()) + 1) % party.length].id;
+      desenharPainel();
+      corpoDoPainel.scrollTop = 0;
+    });
+    corpoDoPainel.addEventListener('change', guardarNome);
+    corpoDoPainel.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || !state.painel) return;
+      const { aparencia, valor, equipar: peca, lugar, comprar: compra, recrutar: novato, trocar } = b.dataset;
+      let mudou = true;
+      if (aparencia) {
+        guardarNome();
+        pessoaDoPainel().aparencia[aparencia] = valor;
+      } else if (peca !== undefined) {
+        mudou = equipar(state.bau, pessoaDoPainel(), lugar, peca || null);
+      } else if (compra) {
+        const sobra = comprar(state.bau, state.crystals, compra);
+        mudou = sobra !== null;
+        if (mudou) state.crystals = sobra;
+      } else if (novato) {
+        const sobra = recrutar(party, state.reserva, state.crystals, novato);
+        mudou = sobra !== null;
+        if (mudou) state.crystals = sobra;
+      } else if (trocar) {
+        mudou = trocarDeLugar(party, state.reserva, trocar);
+      }
+      if (!mudou) return;
+      if (compra || novato) som.tocar('cristal');
+      if (!compra) montarGrupo();
+      if (novato || trocar) juntarSeguidores(state.playerPos.x, state.playerPos.z);
+      desenharPainel();
+      salvar();
+    });
+    porId('fichas').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pessoa]');
+      if (!b || state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
+      if (state.teste) avisarNoMapa('Saia dos testes para mudar o grupo');
+      else abrirPainel({ tipo: 'pessoa', id: b.dataset.pessoa, aba: 'equipamento' });
+    });
+
+    // ------------------------------------------------------------
     // Modo de testes: sala com um inimigo de cada e amostras de terreno
     // ------------------------------------------------------------
-    const porId = (id) => document.getElementById(id);
     const testeUi = porId('teste-ui');
     const painelTeste = porId('painel-teste');
     const coletaveis = crystals.map((c) => c.userData);
@@ -1343,7 +1482,7 @@ window.addEventListener('DOMContentLoaded', () => {
       state.playerAngle = state.rumo = angulo;
       state.vel.x = state.vel.z = 0;
       player.rotation.y = angulo;
-      mageFollower.position.set(x - 1.2, 0, z + 0.8);
+      juntarSeguidores(x, z);
       painelTeste.classList.remove('open');
     }
     const irParaSala = () => levarGrupo(...naSala(SALA.chegada.x, SALA.chegada.z), Math.PI);
@@ -1444,6 +1583,7 @@ window.addEventListener('DOMContentLoaded', () => {
     btnAttack.addEventListener('click', () => battleSystem.performPartyAction('attack'));
     btnSkill.addEventListener('click', () => battleSystem.performPartyAction('skill'));
     btnDefend.addEventListener('click', () => battleSystem.performPartyAction('defend'));
+    btnCura.addEventListener('click', () => battleSystem.performPartyAction('cura'));
     btnFlee.addEventListener('click', () => battleSystem.performPartyAction('flee'));
 
     // Gestos de reação: toque = PARRY, deslizar para baixo = ESQUIVA.
@@ -1488,7 +1628,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     function triggerOverworldAttack() {
-      if (state.mode !== 'EXPLORE' || state.isOverworldAttacking || state.isTransitioningToBattle || state.worldMapOpen)
+      if (state.mode !== 'EXPLORE' || state.isOverworldAttacking || state.isTransitioningToBattle || telaAberta())
         return;
       state.isOverworldAttacking = true;
 
@@ -1514,7 +1654,7 @@ window.addEventListener('DOMContentLoaded', () => {
     joystickZone.addEventListener(
       'touchstart',
       (e) => {
-        if (state.mode !== 'EXPLORE' || state.worldMapOpen) return;
+        if (state.mode !== 'EXPLORE' || telaAberta()) return;
         if (e.touches.length === 2) {
           pinchDistStart = Math.hypot(
             e.touches[0].clientX - e.touches[1].clientX,
@@ -1674,7 +1814,7 @@ window.addEventListener('DOMContentLoaded', () => {
     let mochilaMostrada = '';
     function atualizarMochila() {
       if (abaAtual.folha.id !== 'folha-mochila' || !controlsPanel.classList.contains('open')) return;
-      const agora = JSON.stringify([state.mochila, party.map((m) => [m.hp, m.maxHp, m.mp, m.maxMp])]);
+      const agora = JSON.stringify([state.mochila, party.map((m) => [m.name, m.hp, m.maxHp, m.mp, m.maxMp])]);
       if (agora === mochilaMostrada) return;
       mochilaMostrada = agora;
       const donos = Object.keys(ITENS).filter((id) => state.mochila[id] > 0);
@@ -1870,10 +2010,13 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // Uma ficha por personagem na aba Grupo, e a vida de cada um em miniatura no botão
     const linha = (tipo, id) => `<span id="${tipo}-${id}"></span><div class="medida ${tipo}"><i id="barra-${tipo}-${id}"></i></div>`;
-    porId('fichas').innerHTML = party
-      .map(({ id }) => `<div class="ficha"><b id="nome-${id}"></b>${linha('hp', id)}${linha('mp', id)}${linha('xp', id)}</div>`)
-      .join('');
-    porId('vida-na-aba').innerHTML = party.map(({ id }) => `<span class="medida hp"><i id="aba-${id}"></i></span>`).join('');
+    function montarFichas() {
+      for (const id of Object.keys(escritos)) delete escritos[id];
+      porId('fichas').innerHTML = party
+        .map(({ id }) => `<button class="ficha" data-pessoa="${id}"><b id="nome-${id}"></b>${linha('hp', id)}${linha('mp', id)}${linha('xp', id)}<em>✏️ Mudar</em></button>`)
+        .join('');
+      porId('vida-na-aba').innerHTML = party.map(({ id }) => `<span class="medida hp"><i id="aba-${id}"></i></span>`).join('');
+    }
 
     function updateExploreHud() {
       for (const m of party) {
@@ -1889,6 +2032,9 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       atualizarMochila();
       btnDescansar.classList.toggle('active', fogueiraPerto() !== null);
+      const morador = moradorPerto();
+      btnConversar.classList.toggle('active', morador !== null);
+      if (morador) escrever('btn-conversar', `💬 Falar com ${nomeDoMorador(morador)}`);
       const info = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
       const bioma = BIOMAS[info.biome];
       escrever('lugar', `💎 ${state.crystals} cristais  •  ${bioma.icone} ${bioma.nome}`);
@@ -1902,7 +2048,10 @@ window.addEventListener('DOMContentLoaded', () => {
     let cicloDePasso = 0;
     let recuoDoTitulo = 1;
     const passoJogador = criarPasso();
-    const passoMaga = criarPasso();
+    const passos = seguidores.map(() => criarPasso());
+    let forcaDaVitrine = 0; // 0: câmera do jogo; 1: câmera perto de quem está no painel
+    const alvoDaVitrine = new THREE.Vector3();
+    const [camPos, camOlhar, vitPos, vitOlhar] = [0, 1, 2, 3].map(() => new THREE.Vector3());
     let alturaCamera = 0;
     let inclinacaoCamera = baseCameraOffset.y / baseCameraOffset.z;
 
@@ -1934,7 +2083,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
           const inputLen = Math.hypot(mx, my);
           const curInfo = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
-          const podeAndar = !noTitulo && !state.isTransitioningToBattle && !state.worldMapOpen;
+          const podeAndar = !noTitulo && !state.isTransitioningToBattle && !telaAberta();
           const andando = inputLen > 0.08 && podeAndar;
           const rapidez = andando ? (MOVIMENTO.velocidade * (curInfo.type === 'river' ? MOVIMENTO.noRio : 1)) / Math.max(1, inputLen) : 0;
           acelerar(state.vel, andando ? mx * rapidez : 0, andando ? my * rapidez : 0, dt);
@@ -1952,7 +2101,8 @@ window.addEventListener('DOMContentLoaded', () => {
           // Perto de um inimigo, o Herói anda para onde quiser sem parar de olhar para ele
           state.alvo = escolherAlvo(enemies, state.playerPos.x, state.playerPos.z, state.alvo, (en) =>
             !noTitulo && !en.defeated && relogio.agora() >= en.cooldownUntil && mesmoAlcance(state.playerPos.x, state.playerPos.z, en.baseX, en.baseZ));
-          const olhar = state.alvo
+          const provando = state.painel?.tipo === 'pessoa'; // no provador, o grupo fica lado a lado, de frente
+          const olhar = provando ? Math.sin(elapsedTotal * 0.7) * 0.7 - 0.25 : state.alvo
             ? Math.atan2(state.alvo.baseX - state.playerPos.x, state.alvo.baseZ - state.playerPos.z)
             : state.rumo;
           state.playerAngle = girar(state.playerAngle, olhar, dt);
@@ -1969,21 +2119,23 @@ window.addEventListener('DOMContentLoaded', () => {
           cicloDePasso += velocidade * dt * 1.35;
           animarAndar(player, cicloDePasso, Math.min(1, velocidade / MOVIMENTO.velocidade));
 
-          // Maga seguindo o Herói, atrás de onde ele vai
-          const followDist = 1.55;
-          const magaX = mageFollower.position.x;
-          const magaZ = mageFollower.position.z;
-          const followLerp = 1 - Math.exp(-11 * dt);
-          const paraX = state.playerPos.x - Math.sin(state.rumo) * followDist;
-          const paraZ = state.playerPos.z - Math.cos(state.rumo) * followDist;
-          mageFollower.position.x += (paraX - magaX) * followLerp;
-          mageFollower.position.z += (paraZ - magaZ) * followLerp;
-          // Cortando caminho, a Maga pode passar por cima da água: não afunda até o leito do mar
-          const chaoMaga = Math.max(-ALTURA_NIVEL, alturaDoChao(mageFollower.position.x, mageFollower.position.z));
-          mageFollower.position.y = acompanharChao(passoMaga, chaoMaga, dt);
-          mageFollower.rotation.y = girar(mageFollower.rotation.y, olhar, dt);
-          const velMaga = Math.hypot(mageFollower.position.x - magaX, mageFollower.position.z - magaZ) / dt;
-          animarAndar(mageFollower, cicloDePasso + 1.2, Math.min(1, velMaga / MOVIMENTO.velocidade));
+          // Fila atrás do Herói, na direção em que ele vai
+          for (let i = 0; i < party.length - 1; i++) {
+            const seguidor = seguidores[i];
+            const { x: antesX, z: antesZ } = seguidor.position;
+            const followLerp = 1 - Math.exp((-11 + i * 3) * dt);
+            const longe = 1.55 * (i + 1);
+            const paraX = provando ? state.playerPos.x + (i ? -2.6 : 2.6) : state.playerPos.x - Math.sin(state.rumo) * longe;
+            const paraZ = provando ? state.playerPos.z : state.playerPos.z - Math.cos(state.rumo) * longe;
+            seguidor.position.x += (paraX - antesX) * followLerp;
+            seguidor.position.z += (paraZ - antesZ) * followLerp;
+            // Cortando caminho, pode passar por cima da água: não afunda até o leito do mar
+            const chao = Math.max(-ALTURA_NIVEL, alturaDoChao(seguidor.position.x, seguidor.position.z));
+            seguidor.position.y = acompanharChao(passos[i], chao, dt);
+            seguidor.rotation.y = girar(seguidor.rotation.y, olhar, dt);
+            const rapidezDele = Math.hypot(seguidor.position.x - antesX, seguidor.position.z - antesZ) / dt;
+            animarAndar(seguidor, cicloDePasso + 1.2 * (i + 1), Math.min(1, rapidezDele / MOVIMENTO.velocidade));
+          }
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
           mudarAtmosfera(getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome, dt, hemiLight);
@@ -2000,12 +2152,32 @@ window.addEventListener('DOMContentLoaded', () => {
             inclinacaoParaVer(state.playerPos.x, state.playerPos.z, state.curveStrength)
           );
           inclinacaoCamera += (inclinacao - inclinacaoCamera) * (1 - Math.exp(-3 * dt));
-          camera.position.set(
+          camPos.set(
             state.playerPos.x + Math.sin(elapsedTotal * 0.3) * 3 * recuoDoTitulo,
             alturaCamera + inclinacaoCamera * baseCameraOffset.z * effZoom,
             state.playerPos.z + baseCameraOffset.z * effZoom
           );
-          camera.lookAt(state.playerPos.x, alturaCamera + 1.0, state.playerPos.z);
+          camOlhar.set(state.playerPos.x, alturaCamera + 1.0, state.playerPos.z);
+          // Painel aberto: a câmera chega perto e deixa a pessoa na parte livre da tela
+          const foco = focoDoPainel();
+          // Falando com alguém do acampamento, o grupo sai da frente
+          const naFrente = !foco || provando;
+          player.visible = naFrente;
+          for (const g of seguidores) g.visible = naFrente;
+          forcaDaVitrine += ((foco ? 1 : 0) - forcaDaVitrine) * (1 - Math.exp(-9 * dt));
+          if (forcaDaVitrine > 0.002) {
+            if (foco) alvoDaVitrine.lerp(foco.position, forcaDaVitrine < 0.05 ? 1 : 1 - Math.exp(-12 * dt));
+            const deitado = camera.aspect > 1;
+            const { x, y, z } = alvoDaVitrine;
+            const lado = deitado ? 2.7 : 0;
+            const desce = deitado ? 0.95 : -0.75;
+            vitPos.set(x + lado, y + desce + (deitado ? 0.9 : 2.1), z + (deitado ? 5.4 : 6.2));
+            vitOlhar.set(x + lado, y + desce, z);
+            camPos.lerp(vitPos, forcaDaVitrine);
+            camOlhar.lerp(vitOlhar, forcaDaVitrine);
+          }
+          camera.position.copy(camPos);
+          camera.lookAt(camOlhar);
           camera.rotation.z = 0;
 
           sunLight.position.set(state.playerPos.x + 16, alturaCamera + 26, state.playerPos.z + 14);
@@ -2021,6 +2193,11 @@ window.addEventListener('DOMContentLoaded', () => {
             mostrarNoMundo(f.mesh, apareceNaTela(f.mesh.position.x, f.mesh.position.y + 1, f.mesh.position.z, 4));
             f.chama.scale.y = 1 + Math.sin(elapsedTotal * 9) * 0.12;
             f.chama.rotation.y = elapsedTotal * 1.5;
+          }
+
+          for (const n of moradores) {
+            mostrarNoMundo(n.mesh, n.aqui && apareceNaTela(n.x, n.mesh.position.y + 1, n.z, 1.6));
+            if (n.aqui) n.mesh.scale.y = 1 + Math.sin(elapsedTotal * 2.4 + n.x) * 0.018; // respira
           }
 
           crystalMesh.count = 0;
@@ -2144,6 +2321,8 @@ window.addEventListener('DOMContentLoaded', () => {
       const { x, z } = state.playerPos;
       const foi = armazem.gravar(state.espaco, empacotar({
         grupo: party,
+        reserva: state.reserva,
+        bau: state.bau,
         cristais: state.crystals,
         mochila: state.mochila,
         coletados: coletaveis.map((c) => c.collected),
@@ -2160,7 +2339,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // Coloca um jogo em cena. dados: salvamento, ou null para jogo novo
     function aplicarJogo(dados) {
-      party.forEach((m, i) => Object.assign(m, PARTY_INICIAL[i], dados?.grupo.find((g) => g.id === m.id)));
+      party.splice(0, party.length, ...(dados ? dados.grupo.map(recalcular) : GRUPO_INICIAL.map((id) => criarMembro(id))));
+      state.reserva = dados ? dados.reserva.map(recalcular) : [];
+      state.bau = { ...dados?.bau };
+      montarGrupo();
       state.crystals = dados?.cristais ?? 0;
       state.tempo = dados?.tempo ?? 0;
       state.mochila = dados ? { ...dados.mochila } : criarMochila();
@@ -2220,12 +2402,14 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       state.isTransitioningToBattle = true; // segura outros toques durante a cortina
       await fecharCortina();
-      aplicarJogo(armazem.ler(n).dados);
+      const { dados } = armazem.ler(n);
+      aplicarJogo(dados);
       state.espaco = n;
       state.mode = 'EXPLORE';
       document.body.classList.remove('no-titulo');
       state.isTransitioningToBattle = false;
       salvar();
+      if (!dados) abrirPainel({ tipo: 'pessoa', id: party[0].id, aba: 'aparencia', novo: true });
       await abrirCortina();
     });
     porId('btn-tela-inicial').addEventListener('click', async () => {

@@ -67,7 +67,9 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Sequência de 2 golpes para todos, com ritmo próprio por inimigo; contra-ataque só com 2 parries
 - [x] Ataque do grupo com tempo certo; se errar, o inimigo desvia
 - [x] Regras de descanso: cura, MP, derrota, cristais dos slimes e reaparecimento (GDD, seções 4.6 e 7)
-- [ ] Decidir em que gastar os cristais (GDD, seção 14)
+- [x] Decidir em que gastar os cristais: equipamento e recrutamento
+- [x] Personalização, equipamento e armas, com os mesmos dados para grupo, recrutas e NPCs
+- [x] NPC de recrutamento e ferreiro no acampamento
 - [ ] Tela de calibração
 - [ ] Animação de andar, de levar dano e de cair
 - [ ] Tirar a batalha de dentro do `main.js`
@@ -84,7 +86,7 @@ Quinze minutos do jogo como ele será no lançamento.
 - [ ] Acabamento final do Herói, de 1 inimigo e de 1 bioma
 - [ ] Pequena parte da cidade, 1 área, 3 inimigos e o Chefe 1
 - [ ] Diferencial de defesa do Herói e da Maga; ordem de turnos por velocidade
-- [ ] Nível, recompensa e 1 equipamento
+- [x] Nível, recompensa e equipamento
 - [x] Salvamento com versão e cópia de segurança
 - [x] Tela inicial com 3 espaços
 - [ ] Tutorial jogável

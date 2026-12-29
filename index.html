@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Town</title>
-  <meta name="claude:search" content="Town: protótipo de JRPG 3D low-poly para celular. O jogador explora um mundo curvo com um herói e uma maga, encontra criaturas de cinco biomas e entra em batalhas por turnos com parry e esquiva por gestos. O progresso é salvo no aparelho, em três espaços." />
+  <meta name="claude:search" content="Town: protótipo de JRPG 3D low-poly para celular. O jogador personaliza o herói, recruta companheiros, troca armas e roupas, explora um mundo curvo, encontra criaturas de cinco biomas e entra em batalhas por turnos com parry e esquiva por gestos. O progresso é salvo no aparelho, em três espaços." />
   <link rel="stylesheet" href="src/utilitarios.css" />
   <link rel="stylesheet" href="src/estilo.css" />
 </head>
@@ -120,6 +120,7 @@
         <button id="btn-skill" class="bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm py-3 shadow-lg active:scale-95 transition">
           🔥 Feroz (10 MP)
         </button>
+        <button id="btn-cura" class="bg-emerald-600 text-white font-extrabold text-sm py-3 shadow-lg active:scale-95 transition"></button>
         <button id="btn-defend" class="bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-sm py-3 shadow-lg active:scale-95 transition">
           🛡️ Defender
         </button>
@@ -128,6 +129,18 @@
         </button>
       </div>
     </div>
+  </div>
+
+  <!-- Personagem, loja e recrutamento: a pessoa aparece no espaço livre -->
+  <button id="btn-conversar"></button>
+  <div id="painel-pessoas" role="dialog" aria-labelledby="painel-titulo">
+    <header><h2 id="painel-titulo"></h2><span id="painel-cristais"></span><button id="painel-fechar">Fechar</button></header>
+    <nav id="painel-abas">
+      <button data-aba="equipamento">⚔️ Equipamento</button>
+      <button data-aba="aparencia">🎨 Aparência</button>
+      <button id="painel-proximo">Próximo ▶</button>
+    </nav>
+    <div id="painel-corpo"></div>
   </div>
 
   <!-- Tela inicial: o mundo aparece atrás -->

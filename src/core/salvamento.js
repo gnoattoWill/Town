@@ -1,21 +1,44 @@
 // Salvamento em 3 espaços, com versão e cópia de segurança. Não sabe nada de tela: recebe o armazém pronto.
-export const VERSAO_DO_ARQUIVO = 1;
+import { EQUIPAMENTOS } from '../data/equipamentos.js';
+import { MAX_NO_GRUPO, PESSOAS } from '../data/pessoas.js';
+import { limparAparencia, limparEquipamento, limparNome } from './personagem.js';
+
+// 1: só atributos do grupo. 2: nome, aparência e equipamento de cada um, reserva e baú.
+export const VERSAO_DO_ARQUIVO = 2;
 export const ESPACOS = [1, 2, 3];
 // Trocar quando os lugares dos cristais ou inimigos mudarem: o progresso do grupo fica, e o mundo recomeça.
 export const MUNDO = 1;
 
 const ATRIBUTOS = ['level', 'xp', 'nextXp', 'hp', 'maxHp', 'mp', 'maxMp', 'atk'];
 const numero = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const guardarMembro = (m) => ({
+  ...Object.fromEntries(['id', 'name', ...ATRIBUTOS].map((k) => [k, m[k]])),
+  aparencia: { ...m.aparencia },
+  equipamento: { ...m.equipamento }
+});
+// Serve também para o formato 1: o que falta vem do padrão da pessoa
+const abrirMembro = (m) => {
+  const p = PESSOAS[m.id];
+  return {
+    ...m,
+    name: limparNome(m.name, p.nome),
+    vocacao: p.vocacao,
+    aparencia: limparAparencia(m.aparencia, p.aparencia),
+    equipamento: limparEquipamento(m.equipamento, p.equipamento)
+  };
+};
 const indices = (lista) => lista.flatMap((sim, i) => (sim ? [i] : []));
 
-export function empacotar({ grupo, cristais, mochila, coletados, vencidos, descanso, posicao, tempo, quando, bioma }) {
+export function empacotar({ grupo, reserva, bau, cristais, mochila, coletados, vencidos, descanso, posicao, tempo, quando, bioma }) {
   return {
     versao: VERSAO_DO_ARQUIVO,
     mundo: MUNDO,
     quando,
     tempo: Math.round(tempo),
     bioma,
-    grupo: grupo.map((m) => Object.fromEntries(['id', ...ATRIBUTOS].map((k) => [k, m[k]]))),
+    grupo: grupo.map(guardarMembro),
+    reserva: reserva.map(guardarMembro),
+    bau: { ...bau },
     cristais,
     mochila: { ...mochila },
     coletados: indices(coletados),
@@ -33,14 +56,21 @@ export function abrir(texto) {
   } catch (e) {
     return null;
   }
-  // Formatos antigos serão convertidos aqui, um passo por versão
+  // Formatos antigos são convertidos aqui, um passo por versão
+  if (d?.versao === 1) d = { ...d, versao: 2, reserva: [], bau: {} };
   if (!d || d.versao !== VERSAO_DO_ARQUIVO) return null;
-  const grupoBom = Array.isArray(d.grupo) && d.grupo.length > 0 &&
-    d.grupo.every((m) => m && typeof m.id === 'string' && ATRIBUTOS.every((k) => numero(m[k])) && m.maxHp > 0 && m.nextXp > 0);
+  const membrosBons = (lista) => Array.isArray(lista) &&
+    lista.every((m) => m && Object.hasOwn(PESSOAS, m.id) && PESSOAS[m.id].base && ATRIBUTOS.every((k) => numero(m[k])) && m.maxHp > 0 && m.nextXp > 0);
+  const grupoBom = membrosBons(d.grupo) && d.grupo.length > 0 && d.grupo.length <= MAX_NO_GRUPO && membrosBons(d.reserva) &&
+    new Set([...d.grupo, ...d.reserva].map((m) => m.id)).size === d.grupo.length + d.reserva.length;
   const listas = Array.isArray(d.coletados) && Array.isArray(d.vencidos);
   const posicaoBoa = Array.isArray(d.posicao) && d.posicao.length === 3 && d.posicao.every(Number.isFinite);
   const mochilaBoa = d.mochila && typeof d.mochila === 'object' && Object.values(d.mochila).every(numero);
-  if (!grupoBom || !listas || !posicaoBoa || !mochilaBoa || !numero(d.cristais) || !numero(d.tempo)) return null;
+  const bauBom = d.bau && typeof d.bau === 'object' && Object.values(d.bau).every(numero);
+  if (!bauBom || !grupoBom || !listas || !posicaoBoa || !mochilaBoa || !numero(d.cristais) || !numero(d.tempo)) return null;
+  d.grupo = d.grupo.map(abrirMembro);
+  d.reserva = d.reserva.map(abrirMembro);
+  d.bau = Object.fromEntries(Object.entries(d.bau).filter(([id]) => Object.hasOwn(EQUIPAMENTOS, id)));
   return d.mundo === MUNDO ? d : { ...d, coletados: [], vencidos: [] };
 }
 
