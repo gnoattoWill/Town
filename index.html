@@ -14,90 +14,6 @@
   <div id="joystick-zone"></div>
   <div id="joystick-base"><div id="joystick-knob"></div></div>
 
-  <!-- HUD superior de exploração -->
-  <div id="top-hud">
-    <div class="flex flex-col gap-1 items-start min-w-0">
-      <div class="flex items-center gap-1 flex-nowrap">
-        <div class="glass-pill px-2.5 py-1 text-[11px] font-bold text-slate-800 flex items-center gap-1 whitespace-nowrap">
-          <span class="w-2 h-2 bg-emerald-500 inline-block"></span>
-          <span id="tri-count">Tri: 0 / 256</span>
-        </div>
-        <div class="glass-pill px-2 py-1 text-[11px] font-bold text-sky-700 flex items-center gap-1 whitespace-nowrap">
-          <span>💎</span>
-          <span id="crystal-count">0</span>
-        </div>
-      </div>
-      <div class="glass-pill px-2.5 py-0.5 text-[11px] font-bold text-slate-700 whitespace-nowrap">
-        <span class="text-sky-700" id="hud-level">NV 1</span>
-        <span class="ml-1" id="hud-hp">HP 100/100</span>
-      </div>
-    </div>
-
-    <div class="flex items-center gap-1 shrink-0">
-      <button id="btn-open-map" class="glass-pill px-2.5 py-1.5 text-[11px] font-bold text-slate-800 active:scale-95 transition whitespace-nowrap">
-        🗺️ Mapa
-      </button>
-      <button id="btn-toggle-controls" class="glass-pill px-2.5 py-1.5 text-[11px] font-bold text-slate-800 active:scale-95 transition whitespace-nowrap">
-        ⚙️ Controles
-      </button>
-    </div>
-  </div>
-
-  <!-- Minimapa clicável (sem marcadores de mobs) -->
-  <div id="minimap-wrapper" title="Abrir o mapa da sala">
-    <canvas id="minimap-canvas" width="92" height="92"></canvas>
-  </div>
-
-  <!-- Painel de Controles e Exportação -->
-  <div id="controls-panel" class="glass-pill text-slate-800">
-    <div class="flex items-center justify-between mb-2">
-      <span class="text-xs font-extrabold uppercase tracking-wide text-slate-600">Controles da Engine</span>
-      <button id="btn-close-controls" class="text-xs font-bold text-slate-500 px-2 py-0.5 hover:bg-slate-200/70">✕</button>
-    </div>
-
-    <div class="space-y-3 text-xs">
-      <div>
-        <div class="flex justify-between font-semibold mb-1">
-          <span>Zoom da Câmera</span>
-          <span id="zoom-label">2.15x</span>
-        </div>
-        <input id="zoom-slider" type="range" min="0.55" max="2.15" step="0.05" value="2.15" class="w-full accent-sky-600" />
-      </div>
-
-      <div>
-        <div class="flex justify-between font-semibold mb-1">
-          <span>Curvatura Rolling Log</span>
-          <span id="curve-label">0.012</span>
-        </div>
-        <input id="curve-slider" type="range" min="0" max="0.03" step="0.001" value="0.012" class="w-full accent-emerald-600" />
-      </div>
-
-      <div class="grid gap-2 pt-1">
-        <button id="btn-debug" class="bg-slate-700 text-white font-bold py-2 active:scale-95 transition">
-          Medidor de FPS
-        </button>
-        <button id="btn-export-obj" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 active:scale-95 transition">
-          Exportar .OBJ
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal de Mapa da sala (sem marcadores de mobs) -->
-  <div id="world-map-modal">
-    <div class="glass-pill p-4 w-full max-w-md flex flex-col gap-3">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-extrabold text-slate-800">🗺️ Debug room</h2>
-        <button id="btn-close-map" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs px-3 py-1.5">
-          Fechar
-        </button>
-      </div>
-      <div class="overflow-hidden border-2 border-slate-700/60 bg-slate-900 aspect-square w-full">
-        <canvas id="worldmap-canvas" width="320" height="320" class="w-full h-full block"></canvas>
-      </div>
-    </div>
-  </div>
-
   <!-- Barras de vida projetadas acima de cada Slime em combate -->
   <div id="overhead-hp-layer"></div>
 
@@ -135,7 +51,6 @@
   <div id="damage-layer"></div>
 
   <div id="pausa"><div id="pausa-texto"></div></div>
-  <div id="debug"></div>
 
   <!-- UI reativa estilo Expedition 33 (Indicador no topo + gestos na tela) -->
   <div id="reaction-ui">

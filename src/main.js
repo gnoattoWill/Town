@@ -45,10 +45,8 @@ window.addEventListener('DOMContentLoaded', () => {
       moveInput: new THREE.Vector2(0, 0),
       isOverworldAttacking: false,
       isTransitioningToBattle: false,
-      worldMapOpen: false,
       battleTransitionZoomOffset: 0,
       calibracaoMs: 0,
-      ultimoToque: null,
       keys: { w: false, a: false, s: false, d: false }
     };
 
@@ -98,7 +96,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // 3. SHADER ROLLING LOG (Eixo Z puro, ancorado em uPlayerPos.z)
     // ============================================================
     // ============================================================
-    // 4. DEBUG ROOM: chão quadriculado e paredes
+    // 4. DEBUG ROOM: chão quadriculado
     // ============================================================
     // Xadrez com um pixel por bloco
     function criarXadrez(lado) {
@@ -121,27 +119,13 @@ window.addEventListener('DOMContentLoaded', () => {
       textura.generateMipmaps = false;
       return textura;
     }
-    const mapCanvas = criarXadrez(LADO); // também usado no minimapa
-    const groundTex = texturaDeXadrez(mapCanvas);
+    const groundTex = texturaDeXadrez(criarXadrez(LADO));
 
     const groundGeo = new THREE.PlaneGeometry(LADO * BLOCO, LADO * BLOCO, LADO, LADO);
     groundGeo.rotateX(-Math.PI / 2);
     const ground = new THREE.Mesh(groundGeo, applyRollingLogShader(new THREE.MeshLambertMaterial({ map: groundTex })));
     ground.receiveShadow = true;
     overworldGroup.add(ground);
-
-    // Paredes. Divididas em blocos para acompanhar a curvatura.
-    const PAREDE = { altura: 1, largura: 0.6 };
-    const wallMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x64748b }));
-    const comprimento = LADO * BLOCO + PAREDE.largura * 2;
-    const afastada = MEIA_SALA + PAREDE.largura / 2;
-    for (const lado of [-1, 1]) {
-      const deitada = new THREE.Mesh(new THREE.BoxGeometry(comprimento, PAREDE.altura, PAREDE.largura), wallMat);
-      deitada.position.set(0, PAREDE.altura / 2, lado * afastada);
-      const emPe = new THREE.Mesh(new THREE.BoxGeometry(PAREDE.largura, PAREDE.altura, LADO * BLOCO, 1, 1, LADO), wallMat);
-      emPe.position.set(lado * afastada, PAREDE.altura / 2, 0);
-      overworldGroup.add(deitada, emPe);
-    }
 
     // ============================================================
     // 5. PERSONAGEM PRINCIPAL (Herói <= 256 tri)
@@ -314,7 +298,6 @@ window.addEventListener('DOMContentLoaded', () => {
         if (!g || g.tentativa || toqueMs < g.inicio) return;
         const toque = calcularToque(g.impacto, toqueMs, state.calibracaoMs);
         g.tentativa = { toque, resultado: avaliarDefesa(acao, toque, janela) };
-        state.ultimoToque = Math.round(toque);
       },
 
       // Fecha o golpe e devolve a tentativa, ou null se o jogador não reagiu.
@@ -416,9 +399,6 @@ window.addEventListener('DOMContentLoaded', () => {
         battleRoom.visible = true;
         rollingLogUniforms.uCurve.value = 0;
 
-        document.getElementById('top-hud').style.display = 'none';
-        document.getElementById('minimap-wrapper').style.display = 'none';
-        document.getElementById('controls-panel').classList.remove('open');
         battleHud.classList.add('active');
 
         for (const old of this.activeEnemies) {
@@ -742,8 +722,6 @@ window.addEventListener('DOMContentLoaded', () => {
         rollingLogUniforms.uCurve.value = state.curveStrength;
 
         battleHud.classList.remove('active');
-        document.getElementById('top-hud').style.display = 'flex';
-        document.getElementById('minimap-wrapper').style.display = 'block';
         state.mode = 'EXPLORE';
       }
     };
@@ -787,12 +765,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function setZoom(val) {
       state.zoomLevel = Math.max(0.55, Math.min(2.15, val));
-      document.getElementById('zoom-slider').value = state.zoomLevel.toFixed(2);
-      document.getElementById('zoom-label').textContent = state.zoomLevel.toFixed(2) + 'x';
     }
 
     function triggerOverworldAttack() {
-      if (state.mode !== 'EXPLORE' || state.isOverworldAttacking || state.isTransitioningToBattle || state.worldMapOpen)
+      if (state.mode !== 'EXPLORE' || state.isOverworldAttacking || state.isTransitioningToBattle)
         return;
       state.isOverworldAttacking = true;
 
@@ -816,7 +792,7 @@ window.addEventListener('DOMContentLoaded', () => {
     joystickZone.addEventListener(
       'touchstart',
       (e) => {
-        if (state.mode !== 'EXPLORE' || state.worldMapOpen) return;
+        if (state.mode !== 'EXPLORE') return;
         if (e.touches.length === 2) {
           pinchDistStart = Math.hypot(
             e.touches[0].clientX - e.touches[1].clientX,
@@ -926,115 +902,7 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     // ============================================================
-    // 11. PAINEL DE CONTROLES, EXPORTAÇÃO (.HTML / .OBJ) E MAPA
-    // ============================================================
-    const controlsPanel = document.getElementById('controls-panel');
-    document.getElementById('btn-toggle-controls').addEventListener('click', () => {
-      controlsPanel.classList.toggle('open');
-    });
-    document.getElementById('btn-close-controls').addEventListener('click', () => {
-      controlsPanel.classList.remove('open');
-    });
-
-    document.getElementById('zoom-slider').addEventListener('input', (e) => {
-      setZoom(parseFloat(e.target.value));
-    });
-    document.getElementById('curve-slider').addEventListener('input', (e) => {
-      state.curveStrength = parseFloat(e.target.value);
-      document.getElementById('curve-label').textContent = state.curveStrength.toFixed(3);
-      if (state.mode === 'EXPLORE') rollingLogUniforms.uCurve.value = state.curveStrength;
-    });
-
-    document.getElementById('btn-export-obj').addEventListener('click', () => {
-      let obj = '# Exported Hero Low-Poly\n';
-      let vOffset = 1;
-      player.updateMatrixWorld(true);
-      player.traverse((m) => {
-        if (!m.isMesh || !m.geometry || m.name === 'SlashArc') return;
-        const pos = m.geometry.attributes.position;
-        const v = new THREE.Vector3();
-        for (let i = 0; i < pos.count; i++) {
-          v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-          obj += `v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}\n`;
-        }
-        if (m.geometry.index) {
-          const idx = m.geometry.index;
-          for (let i = 0; i < idx.count; i += 3) {
-            obj += `f ${idx.getX(i) + vOffset} ${idx.getX(i + 1) + vOffset} ${idx.getX(i + 2) + vOffset}\n`;
-          }
-        } else {
-          for (let i = 0; i < pos.count; i += 3) {
-            obj += `f ${i + vOffset} ${i + 1 + vOffset} ${i + 2 + vOffset}\n`;
-          }
-        }
-        vOffset += pos.count;
-      });
-      const blob = new Blob([obj], { type: 'text/plain' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'hero_lowpoly.obj';
-      a.click();
-    });
-
-    const worldMapModal = document.getElementById('world-map-modal');
-    const minimapCanvas = document.getElementById('minimap-canvas');
-    const minimapCtx = minimapCanvas.getContext('2d');
-    const worldmapCanvas = document.getElementById('worldmap-canvas');
-    const worldmapCtx = worldmapCanvas.getContext('2d');
-
-    function drawPlayerArrowOnMap(ctx, size) {
-      const px = ((state.playerPos.x + MEIA_SALA) / (MEIA_SALA * 2)) * size;
-      const py = ((state.playerPos.z + MEIA_SALA) / (MEIA_SALA * 2)) * size;
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(Math.atan2(Math.sin(state.playerAngle), -Math.cos(state.playerAngle)));
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, -size * 0.045);
-      ctx.lineTo(size * 0.032, size * 0.038);
-      ctx.lineTo(0, size * 0.02);
-      ctx.lineTo(-size * 0.032, size * 0.038);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    function renderMaps() {
-      minimapCtx.imageSmoothingEnabled = false;
-      minimapCtx.drawImage(mapCanvas, 0, 0, 92, 92);
-      drawPlayerArrowOnMap(minimapCtx, 92);
-      if (state.worldMapOpen) {
-        worldmapCtx.imageSmoothingEnabled = false;
-        worldmapCtx.drawImage(mapCanvas, 0, 0, 320, 320);
-        drawPlayerArrowOnMap(worldmapCtx, 320);
-      }
-    }
-
-    function openWorldMap() {
-      state.worldMapOpen = true;
-      worldMapModal.classList.add('open');
-      renderMaps();
-    }
-
-    document.getElementById('btn-open-map').addEventListener('click', openWorldMap);
-    document.getElementById('minimap-wrapper').addEventListener('click', openWorldMap);
-    document.getElementById('btn-close-map').addEventListener('click', () => {
-      state.worldMapOpen = false;
-      worldMapModal.classList.remove('open');
-    });
-
-    function updateExploreHud() {
-      const hero = party[0];
-      document.getElementById('crystal-count').textContent = String(state.crystals);
-      document.getElementById('hud-level').textContent = `NV ${hero.level}`;
-      document.getElementById('hud-hp').textContent = `HP ${hero.hp}/${hero.maxHp}`;
-    }
-
-    // ============================================================
-    // 12. LOOP PRINCIPAL
+    // 11. LOOP PRINCIPAL
     // ============================================================
     let elapsedTotal = 0;
 
@@ -1044,7 +912,6 @@ window.addEventListener('DOMContentLoaded', () => {
         const dt = relogio.avancar(now) / 1000;
         atualizarAnimacoes();
         battleSystem.atualizarBarra();
-        atualizarDebug(now);
         if (dt === 0) {
           renderer.render(scene, camera);
           return;
@@ -1061,7 +928,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
           const inputLen = Math.hypot(mx, my);
 
-          if (inputLen > 0.08 && !state.isTransitioningToBattle && !state.worldMapOpen) {
+          if (inputLen > 0.08 && !state.isTransitioningToBattle) {
             const nx = mx / Math.max(1, inputLen);
             const nz = my / Math.max(1, inputLen);
             const stepDist = state.moveSpeed * dt;
@@ -1122,7 +989,7 @@ window.addEventListener('DOMContentLoaded', () => {
             const dz = state.playerPos.z - en.baseZ;
             const dist = Math.hypot(dx, dz);
 
-            if (relogio.agora() >= en.cooldownUntil && !state.isTransitioningToBattle && !state.worldMapOpen) {
+            if (relogio.agora() >= en.cooldownUntil && !state.isTransitioningToBattle) {
               if (dist < 7.5 && dist > 0.1) {
                 const nx = dx / dist;
                 const nz = dz / dist;
@@ -1142,8 +1009,6 @@ window.addEventListener('DOMContentLoaded', () => {
             en.mesh.position.set(en.baseX, 0, en.baseZ);
           }
 
-          updateExploreHud();
-          renderMaps();
         } else {
           // Parada durante a luta toda
           camera.position.copy(cameraBatalha().pos);
@@ -1200,26 +1065,6 @@ window.addEventListener('DOMContentLoaded', () => {
       pausa.classList.remove('active');
       relogio.continuar();
     });
-
-    // Medidor de desempenho, ligado no painel de Controles
-    const debugEl = document.getElementById('debug');
-    let debugAtivo = false;
-    document.getElementById('btn-debug').addEventListener('click', () => {
-      debugAtivo = !debugAtivo;
-      debugEl.style.display = debugAtivo ? 'block' : 'none';
-    });
-    let quadros = 0;
-    let inicioContagem = 0;
-    function atualizarDebug(now) {
-      if (!debugAtivo) return;
-      quadros++;
-      if (now - inicioContagem < 500) return;
-      const fps = Math.round((quadros * 1000) / (now - inicioContagem));
-      const i = renderer.info;
-      debugEl.textContent = `${fps} fps | ${i.render.calls} desenhos | ${i.render.triangles} tri | geo ${i.memory.geometries} | toque ${state.ultimoToque ?? '-'} ms`;
-      quadros = 0;
-      inicioContagem = now;
-    }
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;

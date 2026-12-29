@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.4 (chão quadriculado, câmera parada na batalha) |
+| Versão | 0.5 (tela limpa na exploração) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -213,7 +213,7 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 
 **Tamanho da versão 1.0** `[PROPOSTA]`: 1 cidade, 3 áreas, 3 personagens, 10 a 12 inimigos, 3 chefes, 3 a 5 horas.
 
-**Exploração** `[JÁ EXISTE]`: por enquanto, só uma **debug room** de 15 × 15 blocos, cercada por paredes, com a curvatura no horizonte ("rolling log"), que é uma boa marca visual do jogo. Tem um slime de cada tipo, 3 cristais e minimapa. O chão é um xadrez cinza, igual na batalha; não há biomas. A planta fica em `src/data/sala.js`.
+**Exploração** `[JÁ EXISTE]`: por enquanto, só uma **debug room** de 15 × 15 blocos sem paredes, com um limite invisível na beirada e a curvatura no horizonte ("rolling log"), que é uma boa marca visual do jogo. Tem um slime de cada tipo, 3 cristais e nada escrito na tela. O chão é um xadrez cinza, igual na batalha; não há biomas. A planta fica em `src/data/sala.js`.
 
 Para a 1.0, haverá um **único** mapa grande, com a cidade e as três áreas dentro dele, uma por bioma `[PROPOSTA]`.
 

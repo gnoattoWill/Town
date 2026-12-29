@@ -92,15 +92,6 @@ export function buildHeroMesh() {
   slashArc.visible = false;
   hero.add(slashArc);
 
-  let triCount = 0;
-  hero.traverse((obj) => {
-    if (obj.isMesh && obj.geometry && obj.name !== 'SlashArc') {
-      const g = obj.geometry;
-      triCount += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
-    }
-  });
-  document.getElementById('tri-count').textContent = `Tri: ${Math.round(triCount)} / 256`;
-
   return hero;
 }
 

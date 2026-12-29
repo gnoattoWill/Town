@@ -28,7 +28,7 @@ Atualizado em 29/12/2026. Acompanha o `GDD.md`.
 - [x] Primeira divisão do código em módulos
 - [x] `GDD.md`, `ROADMAP.md`, `README.md`, `CLAUDE.md`, `CREDITS.md` e `.gitignore`
 - [x] Testes automáticos das regras de combate
-- [x] Medidor de FPS e tempo de toque (Controles → Medidor de FPS)
+- [x] Medidor de FPS e tempo de toque (retirado depois, junto com os botões da tela)
 - [x] Enviar tudo para o repositório
 - [ ] Ligar o GitHub Pages: Settings → Pages → Deploy from a branch → `main` / root
 - [ ] Anotar o FPS do seu celular no mapa e na batalha
@@ -47,6 +47,7 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Câmera de batalha que mostra o grupo inteiro com o celular em pé
 - [x] Debug room no lugar do mapa, só o Herói no grupo e interface sem cantos arredondados
 - [x] Chão quadriculado sem biomas e câmera parada na batalha
+- [x] Exploração sem mostradores, botões, minimapa e paredes
 - [ ] Som do parry, do golpe e do aviso
 - [ ] Faísca no ponto de contato
 - [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi

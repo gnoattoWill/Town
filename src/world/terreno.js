@@ -4,7 +4,7 @@ import { SALA } from '../data/sala.js';
 export const BLOCO = 150 / 64;
 export const LADO = SALA.planta.length; // a sala é quadrada, em blocos
 export const MEIA_SALA = (LADO * BLOCO) / 2;
-const FOLGA = 0.5; // distância entre o corpo e a parede
+const FOLGA = 0.5; // o jogador para um pouco antes da beirada
 
 // Onde está uma letra da planta: lista de { x, z }, no centro do bloco
 export function acharNaPlanta(letra) {
