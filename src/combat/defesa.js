@@ -2,7 +2,7 @@
 // Todos os tempos em milissegundos. Valores explicados no GDD, seção 4.
 
 // O jogo tem uma dificuldade só.
-export const JANELA = { parryAntes: 120, parryDepois: 50, esquivaAntes: 260, esquivaDepois: 50 };
+export const JANELA = { parryAntes: 180, parryDepois: 80, esquivaAntes: 360, esquivaDepois: 80 };
 
 // toque > 0: tocou antes do impacto. toque < 0: tocou depois.
 export function calcularToque(impactoMs, toqueMs, calibracaoMs = 0) {

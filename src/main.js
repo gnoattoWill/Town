@@ -382,8 +382,6 @@ window.addEventListener('DOMContentLoaded', () => {
     const battleTargets = document.getElementById('battle-targets');
     const battleFlash = document.getElementById('battle-flash');
     const battleTransition = document.getElementById('battle-transition');
-    const reactionUi = document.getElementById('reaction-ui');
-    const reactionTimingFill = document.getElementById('reaction-timing-fill');
 
     const btnAttack = document.getElementById('btn-attack');
     const btnSkill = document.getElementById('btn-skill');
@@ -466,17 +464,6 @@ window.addEventListener('DOMContentLoaded', () => {
         const g = { inicio, impacto, defensor, tentativa: null, dedo: null, pose: null };
         g.gestoFeito = new Promise((resolver) => { g.avisarGesto = resolver; });
         this.golpe = g;
-        reactionUi.classList.add('active');
-        this.atualizarBarra();
-      },
-
-      atualizarBarra() {
-        const g = this.golpe;
-        if (!g) return;
-        const falta = g.impacto - relogio.agora();
-        const pct = Math.max(0, Math.min(1, falta / (g.impacto - g.inicio)));
-        reactionTimingFill.style.transform = `scaleX(${pct})`;
-        reactionUi.classList.toggle('na-janela', !g.tentativa && falta <= janela.parryAntes);
       },
 
       // A pose acontece no instante do gesto, acerte ou não. O resultado só sai no impacto.
@@ -519,7 +506,6 @@ window.addEventListener('DOMContentLoaded', () => {
         const g = this.golpe;
         if (g && !g.tentativa && g.dedo) this.triggerReactionInput('parry', g.dedo.inicio);
         this.golpe = null;
-        reactionUi.classList.remove('active', 'na-janela');
         return g ? g.tentativa : null;
       },
 
@@ -1396,7 +1382,6 @@ window.addEventListener('DOMContentLoaded', () => {
       try {
         const dt = relogio.avancar(now) / 1000;
         atualizarAnimacoes();
-        battleSystem.atualizarBarra();
         som.atualizar();
         atualizarDebug(now);
         if (dt === 0) {

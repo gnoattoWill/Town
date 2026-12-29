@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.4 (som e animações de defesa) |
+| Versão | 0.5 (defesa mais fácil) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -86,16 +86,17 @@ O jogo tem **uma dificuldade só**, igual para todos.
 
 | Ação | Janela |
 |---|---|
-| Parry | de 120 ms antes até 50 ms depois |
-| Esquiva | de 260 ms antes até 50 ms depois |
+| Parry | de 180 ms antes até 80 ms depois |
+| Esquiva | de 360 ms antes até 80 ms depois |
 
 **Regras técnicas obrigatórias**
 
-- Sem gesto, o dano só é resolvido no fim da tolerância (`T + 50 ms`). Se o gesto já aconteceu, o golpe resolve no contato (`T`), para som e faísca baterem com a imagem. As janelas não mudam.
+- Sem gesto, o dano só é resolvido no fim da tolerância (`T + 80 ms`). Se o gesto já aconteceu, o golpe resolve no contato (`T`), para som e faísca baterem com a imagem.
 - O acerto é calculado por **tempo em milissegundos**, nunca por contagem de quadros. Um celular a 30 fps e outro a 120 fps devem ter a mesma janela.
 - Usar `pointerdown` e o `timeStamp` do evento. `click` só dispara quando o dedo sai da tela.
 - Se o dedo ainda está na tela quando a tolerância acaba, conta como toque (parry).
 - **Anti-spam:** uma única tentativa por golpe. Errou, leva o golpe.
+- Não há barra nem indicador de tempo na tela: a leitura vem do inimigo, que se encolhe e salta, e do som.
 - Intervalo mínimo entre golpes de uma sequência: 450 ms.
 - O ajuste de calibração do jogador (seção 9) é somado ao cálculo.
 

@@ -1,8 +1,9 @@
 // Poses de parry e esquiva e a faísca do parry. Quem chama informa o progresso p, de 0 a 1.
 const THREE = globalThis.THREE;
 
+// As durações seguram a pose até o impacto, mesmo no toque mais cedo que a janela aceita.
 export const PARRY_MS = 420;
-export const ESQUIVA_MS = 480;
+export const ESQUIVA_MS = 580;
 
 // Entra rápido, segura a pose e volta. Assim o impacto encontra o personagem já na pose.
 function envelope(p, entrada, saida) {

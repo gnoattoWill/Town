@@ -7,17 +7,19 @@ import { criarRelogio } from '../src/core/relogio.js';
 const n = JANELA;
 
 test('parry nos limites exatos da janela', () => {
-  assert.equal(avaliarDefesa('parry', 120, n), 'parry');
-  assert.equal(avaliarDefesa('parry', 121, n), 'falhou');
-  assert.equal(avaliarDefesa('parry', -50, n), 'parry');
-  assert.equal(avaliarDefesa('parry', -51, n), 'falhou');
+  assert.equal(avaliarDefesa('parry', 180, n), 'parry');
+  assert.equal(avaliarDefesa('parry', 181, n), 'falhou');
+  assert.equal(avaliarDefesa('parry', -80, n), 'parry');
+  assert.equal(avaliarDefesa('parry', -81, n), 'falhou');
 });
 
 test('esquiva e esquiva perfeita', () => {
   assert.equal(avaliarDefesa('esquiva', 100, n), 'esquivaPerfeita');
-  assert.equal(avaliarDefesa('esquiva', 200, n), 'esquiva');
-  assert.equal(avaliarDefesa('esquiva', 261, n), 'falhou');
-  assert.equal(avaliarDefesa('esquiva', -51, n), 'falhou');
+  assert.equal(avaliarDefesa('esquiva', 181, n), 'esquiva');
+  assert.equal(avaliarDefesa('esquiva', 360, n), 'esquiva');
+  assert.equal(avaliarDefesa('esquiva', 361, n), 'falhou');
+  assert.equal(avaliarDefesa('esquiva', -80, n), 'esquivaPerfeita');
+  assert.equal(avaliarDefesa('esquiva', -81, n), 'falhou');
 });
 
 test('a esquiva é mais fácil que o parry e a tolerância cobre os dois', () => {
@@ -60,7 +62,7 @@ test('o golpe resolve no contato se já houve gesto, ou no fim da tolerância se
   };
   assert.equal(await resolveEm(900), 1000);
   assert.equal(await resolveEm(1030), 1030);
-  assert.equal(await resolveEm(null), 1050);
+  assert.equal(await resolveEm(null), 1080);
 });
 
 test('pausa e hit stop param o relógio', () => {
