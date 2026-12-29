@@ -9,7 +9,7 @@ import { EQUIPAMENTOS } from './data/equipamentos.js';
 import { GRUPO_INICIAL, LUGARES_NO_ACAMPAMENTO, MAX_NO_GRUPO, PESSOAS, RAIO_DE_CONVERSA, VOCACOES } from './data/pessoas.js';
 import { comprar, criarMembro, equipar, limparNome, recalcular, recrutar, trocarDeLugar } from './core/personagem.js';
 import { vestir } from './render/pessoas.js';
-import { conteudoDaMochila, detalheDaMochila, gradeDaMochila, painelDaLoja, painelDeAparencia, painelDeEquipamento, painelDeRecrutamento } from './render/paineis.js';
+import { aoSoltarNaPessoa, nomesDoGrupo, painelDaLoja, painelDeAparencia, painelDeInventario, painelDeRecrutamento, vestindo } from './render/paineis.js';
 import { criarTerreno } from './render/terreno3d.js';
 import {
   ALTURA_NIVEL,
@@ -39,7 +39,7 @@ import { criarRecorte } from './render/recorte.js';
 import { criarAjusteDeResolucao, criarMedidor } from './core/medidor.js';
 import { VERSAO } from './versao.js';
 import { ITENS } from './data/itens.js';
-import { criarMochila, guardarAchados, descartarUm, usarItem } from './combat/mochila.js';
+import { descartarUm, guardarAchados, passarUm, usarItem } from './combat/mochila.js';
 import { mapaReduzido } from './world/mapa.js';
 import { criarSorteio } from './core/sorteio.js';
 import { ESPACOS, MUNDO, criarArmazem, empacotar } from './core/salvamento.js';
@@ -101,8 +101,6 @@ window.addEventListener('DOMContentLoaded', () => {
       zoomLevel: 2.15, // Padrão: zoom out máximo
       curveStrength: CURVATURA_PADRAO,
       crystals: 0,
-      mochila: criarMochila(),
-      bau: {}, // equipamentos guardados: { id: quantos }
       reserva: [], // recrutados que esperam no acampamento
       descobertas: {}, // afinidades que o jogador já viu: { inimigo: [elementos] }
       painel: null, // painel aberto: { tipo: 'pessoa' | 'loja' | 'recrutar', ... }
@@ -655,8 +653,8 @@ window.addEventListener('DOMContentLoaded', () => {
         state.crystals += cristais;
         som.musica(null);
         som.tocar('vitoria');
-        const achados = guardarAchados(state.mochila, this.activeEnemies).map((id) => ITENS[id].icone).join('');
-        const premio = `+${xp} XP, +${cristais} 💎${achados && ` e ${achados}`}`;
+        const achados = guardarAchados(party[0].mochila, this.activeEnemies).map((id) => ITENS[id].icone).join('');
+        const premio = `+${xp} XP, +${cristais} 💎${achados && ` e ${achados} para ${party[0].name}`}`;
         battleLog.textContent = `${texto} ${premio}`;
         mostrarFaixa('vitoria', premio, 1500);
         const dePe = party.filter((m) => m.hp > 0);
@@ -1418,6 +1416,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const m = pessoaDoPainel();
       m.name = limparNome(campo.value, PESSOAS[m.id].nome);
       porId('painel-titulo').textContent = m.name;
+      if (!state.painel.novo) porId('painel-nomes').innerHTML = nomesDoGrupo(party, m.id);
     }
 
     function desenharPainel() {
@@ -1428,40 +1427,43 @@ window.addEventListener('DOMContentLoaded', () => {
       porId('painel-fechar').textContent = novo ? 'Começar' : 'Fechar';
       porId('painel-abas').hidden = !naPessoa || !!novo;
       for (const b of porId('painel-abas').querySelectorAll('[data-aba]')) b.setAttribute('aria-pressed', String(b.dataset.aba === aba));
-      porId('painel-proximo').hidden = party.length < 2;
-      corpoDoPainel.innerHTML = tipo === 'loja' ? painelDaLoja(state.crystals, state.bau, todos())
+      const comNomes = naPessoa && !novo;
+      porId('painel-titulo').classList.toggle('so-leitor', comNomes);
+      porId('painel-nomes').innerHTML = comNomes ? nomesDoGrupo(party, state.painel.id) : '';
+      porId('vestindo').innerHTML = aba === 'inventario' ? vestindo(pessoaDoPainel(), inventario.escolhido) : '';
+      corpoDoPainel.innerHTML = tipo === 'loja' ? painelDaLoja(state.crystals, party, todos(), state.painel.para)
         : tipo === 'recrutar' ? painelDeRecrutamento(state.crystals, party, state.reserva)
-        : aba === 'equipamento' ? painelDeEquipamento(pessoaDoPainel(), state.bau)
+        : aba === 'inventario' ? painelDeInventario(pessoaDoPainel(), party, inventario)
         : painelDeAparencia(pessoaDoPainel());
     }
 
     btnConversar.addEventListener('click', () => {
       const n = moradorPerto();
-      if (n) abrirPainel({ tipo: PESSOAS[n.id].funcao === 'loja' ? 'loja' : 'recrutar', morador: PESSOAS[n.id].funcao ? n.id : 'rosa' });
+      if (n) abrirPainel({ tipo: PESSOAS[n.id].funcao === 'loja' ? 'loja' : 'recrutar', para: party[0].id, morador: PESSOAS[n.id].funcao ? n.id : 'rosa' });
     });
     porId('painel-fechar').addEventListener('click', fecharPainel);
     porId('painel-abas').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       guardarNome();
-      if (b.dataset.aba) state.painel.aba = b.dataset.aba;
-      else state.painel.id = party[(party.indexOf(pessoaDoPainel()) + 1) % party.length].id;
+      state.painel.aba = b.dataset.aba;
+      limparInventario();
       desenharPainel();
       corpoDoPainel.scrollTop = 0;
     });
     corpoDoPainel.addEventListener('change', guardarNome);
     corpoDoPainel.addEventListener('click', (e) => {
       const b = e.target.closest('button');
-      if (!b || !state.painel) return;
-      const { aparencia, valor, equipar: peca, lugar, comprar: compra, recrutar: novato, trocar } = b.dataset;
+      if (!b || !state.painel || state.painel.aba === 'inventario') return;
+      const { aparencia, valor, para, comprar: compra, recrutar: novato, trocar } = b.dataset;
       let mudou = true;
       if (aparencia) {
         guardarNome();
         pessoaDoPainel().aparencia[aparencia] = valor;
-      } else if (peca !== undefined) {
-        mudou = equipar(state.bau, pessoaDoPainel(), lugar, peca || null);
+      } else if (para) {
+        state.painel.para = para;
       } else if (compra) {
-        const sobra = comprar(state.bau, state.crystals, compra);
+        const sobra = comprar(party.find((m) => m.id === state.painel.para).mochila, state.crystals, compra);
         mudou = sobra !== null;
         if (mudou) state.crystals = sobra;
       } else if (novato) {
@@ -1473,16 +1475,153 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       if (!mudou) return;
       if (compra || novato) som.tocar('cristal');
-      if (!compra) montarGrupo();
+      if (!compra && !para) montarGrupo();
       if (novato || trocar) juntarSeguidores(state.playerPos.x, state.playerPos.z);
       desenharPainel();
       salvar();
     });
     porId('fichas').addEventListener('click', (e) => {
       const b = e.target.closest('[data-pessoa]');
-      if (!b || state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
-      if (state.teste) avisarNoMapa('Saia dos testes para mudar o grupo');
-      else abrirPainel({ tipo: 'pessoa', id: b.dataset.pessoa, aba: 'equipamento' });
+      if (b) abrirInventario(b.dataset.pessoa);
+    });
+
+    // ------------------------------------------------------------
+    // Inventário: arrastar até a pessoa equipa ou usa; até outro nome, passa; de volta à grade, tira
+    // ------------------------------------------------------------
+    const inventario = { escolhido: null, confirmando: false, recado: '' };
+    function limparInventario() {
+      Object.assign(inventario, { escolhido: null, confirmando: false, recado: '' });
+    }
+    function abrirInventario(id) {
+      if (state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
+      limparInventario();
+      abrirPainel({ tipo: 'pessoa', id, aba: 'inventario' });
+    }
+    porId('btn-mochila').addEventListener('click', () => abrirInventario(party[0].id));
+
+    const nomeDaCoisa = (id) => (ITENS[id] ?? EQUIPAMENTOS[id]).nome;
+    // acao: 'usar' | 'equipar' | 'tirar' | 'passar' | 'descartar'. quem: id de quem recebe, em usar e passar
+    function mexerNoInventario(acao, id, quem) {
+      const m = pessoaDoPainel();
+      const outro = party.find((p) => p.id === quem);
+      const lugar = EQUIPAMENTOS[id]?.lugar;
+      let foi;
+      let recado;
+      if (acao === 'usar') {
+        foi = usarItem(m.mochila, id, outro);
+        recado = foi ? `${nomeDaCoisa(id)} usada em ${outro.name}` : `${nomeDaCoisa(id)} não faria efeito em ${outro.name} agora`;
+      } else if (acao === 'equipar') {
+        foi = equipar(m, lugar, id);
+        recado = foi ? `${m.name} equipou ${nomeDaCoisa(id)}` : `${m.name} já usa ${nomeDaCoisa(id)}`;
+      } else if (acao === 'tirar') {
+        foi = equipar(m, lugar, null);
+        recado = foi ? `${nomeDaCoisa(id)} voltou para a mochila` : 'Ninguém luta de mãos vazias: troque por outra arma';
+      } else if (acao === 'passar') {
+        foi = passarUm(m.mochila, outro.mochila, id);
+        recado = foi ? `${nomeDaCoisa(id)} foi para ${outro.name}` : `Não cabe mais ${nomeDaCoisa(id)} com ${outro.name}`;
+      } else {
+        foi = descartarUm(m.mochila, id);
+        recado = `1 ${nomeDaCoisa(id)} foi para o lixo`;
+      }
+      if (foi) {
+        if (acao !== 'descartar') som.tocar('cristal');
+        if (acao === 'equipar' || acao === 'tirar') montarGrupo();
+        salvar();
+      }
+      const { escolhido } = inventario;
+      const aindaTem = escolhido && (escolhido.de === 'mochila' ? m.mochila[escolhido.id] > 0 : Object.values(m.equipamento).includes(escolhido.id));
+      Object.assign(inventario, { recado, confirmando: false, escolhido: aindaTem ? escolhido : null });
+      desenharPainel();
+      return foi;
+    }
+
+    painelPessoas.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (arraste?.andou) return; // o arraste termina com um clique, que não conta
+      if (!b || state.painel?.tipo !== 'pessoa' || state.painel.novo) return;
+      const { ver, id, de, usar, equipar: vestirPeca, tirar, passar, descartar: jogar } = b.dataset;
+      if (ver) {
+        guardarNome();
+        state.painel.id = ver;
+        limparInventario();
+        return desenharPainel();
+      }
+      if (state.painel.aba !== 'inventario') return;
+      const atual = inventario.escolhido?.id;
+      if (id) Object.assign(inventario, { escolhido: { id, de }, confirmando: false, recado: '' });
+      else if (usar) return mexerNoInventario('usar', atual, usar);
+      else if (vestirPeca) return mexerNoInventario('equipar', atual);
+      else if (tirar) return mexerNoInventario('tirar', atual);
+      else if (passar) return mexerNoInventario('passar', atual, passar);
+      else if (jogar === 'sim') return mexerNoInventario('descartar', atual);
+      else if (jogar) inventario.confirmando = jogar === 'perguntar';
+      else return;
+      desenharPainel();
+    });
+
+    const soltarAqui = porId('soltar-aqui');
+    const iconeSolto = porId('icone-solto');
+    const ANDOU_PX = 8; // menos que isso é toque
+    let arraste = null; // { id, de, dedo, x, y, andou, alvo }
+
+    // Onde o dedo está: 'pessoa', 'mochila' ou o botão com o nome de outra pessoa
+    function alvoDoArraste(x, y) {
+      const embaixo = document.elementFromPoint(x, y);
+      const nome = embaixo?.closest('[data-ver]');
+      if (nome) return nome.dataset.ver === state.painel.id ? 'pessoa' : nome;
+      return embaixo?.closest('#painel-pessoas') && !embaixo.closest('#vestindo') ? 'mochila' : 'pessoa';
+    }
+    function pararArraste() {
+      document.body.classList.remove('arrastando');
+      soltarAqui.className = '';
+      for (const n of porId('painel-nomes').children) n.classList.remove('alvo');
+    }
+    painelPessoas.addEventListener('pointerdown', (e) => {
+      if (arraste?.dedo !== undefined && document.body.classList.contains('arrastando')) return; // segundo dedo
+      arraste = null;
+      const b = e.target.closest('[data-de]');
+      if (b) arraste = { id: b.dataset.id, de: b.dataset.de, dedo: e.pointerId, x: e.clientX, y: e.clientY, andou: false };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!arraste || e.pointerId !== arraste.dedo || arraste.soltou) return;
+      if (!arraste.andou) {
+        if (Math.hypot(e.clientX - arraste.x, e.clientY - arraste.y) < ANDOU_PX) return;
+        arraste.andou = true;
+        iconeSolto.textContent = (ITENS[arraste.id] ?? EQUIPAMENTOS[arraste.id]).icone;
+        const { serve, texto } = arraste.de === 'corpo' ? { serve: true, texto: 'Solte na mochila para tirar' } : aoSoltarNaPessoa(pessoaDoPainel(), arraste.id);
+        soltarAqui.firstElementChild.textContent = texto;
+        soltarAqui.classList.toggle('nao', !serve);
+        document.body.classList.add('arrastando');
+      }
+      iconeSolto.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+      const alvo = alvoDoArraste(e.clientX, e.clientY);
+      soltarAqui.classList.toggle('alvo', alvo === 'pessoa' && arraste.de === 'mochila');
+      for (const n of porId('painel-nomes').children) n.classList.toggle('alvo', n === alvo);
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (!arraste?.andou || arraste.soltou || e.pointerId !== arraste.dedo) return;
+      arraste.soltou = true;
+      const { id, de } = arraste;
+      const alvo = alvoDoArraste(e.clientX, e.clientY);
+      pararArraste();
+      if (alvo === 'mochila') {
+        if (de === 'corpo') mexerNoInventario('tirar', id);
+      } else if (alvo === 'pessoa') {
+        if (de === 'mochila') mexerNoInventario(EQUIPAMENTOS[id] ? 'equipar' : 'usar', id, state.painel.id);
+      } else if (de === 'mochila' || mexerNoInventario('tirar', id)) {
+        mexerNoInventario('passar', id, alvo.dataset.ver);
+      }
+    });
+    // Sem isto, o navegador acha que é rolagem e engole o próximo toque
+    for (const tipo of ['touchmove', 'touchend']) {
+      painelPessoas.addEventListener(tipo, (e) => {
+        if (arraste?.andou && e.cancelable) e.preventDefault();
+      }, { passive: false });
+    }
+    window.addEventListener('pointercancel', (e) => {
+      if (e.pointerId !== arraste?.dedo) return;
+      arraste = null;
+      pararArraste();
     });
 
     // ------------------------------------------------------------
@@ -1519,7 +1658,7 @@ window.addEventListener('DOMContentLoaded', () => {
       abrirBarra(false);
       salvar(); // o que vem depois não vale no jogo
       state.teste ??= {
-        guardado: guardarProgresso(party, enemies, coletaveis, state.crystals, state.mochila),
+        guardado: guardarProgresso(party, enemies, coletaveis, state.crystals),
         posicao: [state.playerPos.x, state.playerPos.z, state.playerAngle],
         descanso: state.ultimoDescanso,
         quantos: 1,
@@ -1571,7 +1710,8 @@ window.addEventListener('DOMContentLoaded', () => {
     function sairDosTestes() {
       if (state.isTransitioningToBattle || !state.teste) return;
       const { guardado, posicao, descanso } = state.teste;
-      state.crystals = devolverProgresso(guardado, party, enemies, coletaveis, state.mochila);
+      state.crystals = devolverProgresso(guardado, party, enemies, coletaveis);
+      montarGrupo();
       for (const en of enemies) en.mesh.visible = !en.defeated;
       state.ultimoDescanso = descanso;
       state.teste = null;
@@ -1800,7 +1940,6 @@ window.addEventListener('DOMContentLoaded', () => {
     const controlsPanel = document.getElementById('controls-panel');
     const ABAS = [
       { botao: porId('btn-grupo'), folha: porId('folha-grupo') },
-      { botao: porId('btn-mochila'), folha: porId('folha-mochila') },
       { botao: porId('btn-toggle-controls'), folha: porId('folha-config') }
     ];
     let abaAtual = ABAS[0];
@@ -1834,53 +1973,6 @@ window.addEventListener('DOMContentLoaded', () => {
         arrastou = false;
       });
     }
-
-    // Mochila em grade: refeita só quando está aberta e algo mudou
-    let casaEscolhida = null; // { tipo, id }
-    let confirmandoDescarte = false;
-    let mochilaMostrada = '';
-    const coisaEscolhida = (coisas) => coisas.find((c) => c.id === casaEscolhida?.id && c.tipo === casaEscolhida.tipo);
-    function atualizarMochila() {
-      if (abaAtual.folha.id !== 'folha-mochila' || !controlsPanel.classList.contains('open')) {
-        confirmandoDescarte = false;
-        return;
-      }
-      const agora = JSON.stringify([state.mochila, state.bau, casaEscolhida, confirmandoDescarte,
-        party.map((m) => [m.name, m.hp, m.maxHp, m.mp, m.maxMp, m.atk, m.equipamento])]);
-      if (agora === mochilaMostrada) return;
-      mochilaMostrada = agora;
-      const coisas = conteudoDaMochila(state.mochila, state.bau);
-      const escolhida = coisaEscolhida(coisas);
-      porId('grade-mochila').innerHTML = gradeDaMochila(coisas, escolhida);
-      porId('detalhe-mochila').innerHTML = detalheDaMochila(escolhida, state.mochila, party, confirmandoDescarte);
-    }
-    porId('folha-mochila').addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (!b || state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
-      const { tipo, id, usar, descartar } = b.dataset;
-      if (tipo) {
-        casaEscolhida = { tipo, id };
-        confirmandoDescarte = false;
-      } else if (descartar === 'perguntar' || descartar === 'nao') {
-        confirmandoDescarte = descartar === 'perguntar';
-      } else {
-        const c = casaEscolhida;
-        const peca = c.tipo === 'peca';
-        // No modo de testes, só os itens voltam ao sair: equipamento fica como está
-        if (peca && state.teste) return avisarNoMapa('Saia dos testes para mexer no equipamento');
-        confirmandoDescarte = false;
-        let mudou;
-        if (descartar) mudou = descartarUm(peca ? state.bau : state.mochila, c.id);
-        else if (peca) mudou = equipar(state.bau, party[usar], EQUIPAMENTOS[c.id].lugar, c.id);
-        else mudou = usarItem(state.mochila, c.id, party[usar]);
-        if (mudou) {
-          if (!descartar) som.tocar('cristal');
-          if (peca && !descartar) montarGrupo();
-          salvar();
-        }
-      }
-      atualizarMochila();
-    });
 
     document.getElementById('zoom-slider').addEventListener('input', (e) => {
       setZoom(parseFloat(e.target.value));
@@ -2075,7 +2167,6 @@ window.addEventListener('DOMContentLoaded', () => {
         medir(`barra-mp-${m.id}`, `${(m.mp / m.maxMp) * 100}%`);
         medir(`barra-xp-${m.id}`, `${(m.xp / m.nextXp) * 100}%`);
       }
-      atualizarMochila();
       btnDescansar.classList.toggle('active', fogueiraPerto() !== null);
       const morador = moradorPerto();
       btnConversar.classList.toggle('active', morador !== null);
@@ -2367,10 +2458,8 @@ window.addEventListener('DOMContentLoaded', () => {
       const foi = armazem.gravar(state.espaco, empacotar({
         grupo: party,
         reserva: state.reserva,
-        bau: state.bau,
         descobertas: state.descobertas,
         cristais: state.crystals,
-        mochila: state.mochila,
         coletados: coletaveis.map((c) => c.collected),
         vencidos: doMundo.map((e) => e.defeated),
         descanso: state.ultimoDescanso.id,
@@ -2387,12 +2476,10 @@ window.addEventListener('DOMContentLoaded', () => {
     function aplicarJogo(dados) {
       party.splice(0, party.length, ...(dados ? dados.grupo.map(recalcular) : GRUPO_INICIAL.map((id) => criarMembro(id))));
       state.reserva = dados ? dados.reserva.map(recalcular) : [];
-      state.bau = { ...dados?.bau };
       state.descobertas = { ...dados?.descobertas };
       montarGrupo();
       state.crystals = dados?.cristais ?? 0;
       state.tempo = dados?.tempo ?? 0;
-      state.mochila = dados ? { ...dados.mochila } : criarMochila();
       const coletados = new Set(dados?.coletados);
       const vencidos = new Set(dados?.vencidos);
       coletaveis.forEach((c, i) => { c.collected = coletados.has(i); });

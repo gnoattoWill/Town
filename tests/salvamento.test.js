@@ -9,7 +9,7 @@ const PARTY_INICIAL = ['hero', 'mage'].map((id) => criarMembro(id));
 import { LETRAS, TITULOS } from '../src/data/letras.js';
 
 const jogo = (extra = {}) => empacotar({
-  grupo: PARTY_INICIAL.map((m) => ({ ...m, mesh: {}, hp: 0 })), reserva: [criarMembro('teo', 3)], bau: { lanca: 1 }, descobertas: { 'Slime Rubi': ['gelo'] }, cristais: 7, mochila: { erva: 2 },
+  grupo: PARTY_INICIAL.map((m) => ({ ...m, mesh: {}, hp: 0 })), reserva: [Object.assign(criarMembro('teo', 3), { mochila: { lanca: 1 } })], descobertas: { 'Slime Rubi': ['gelo'] }, cristais: 7,
   coletados: [true, false, true], vencidos: [false, true], descanso: 'gelo', posicao: [1.234, 5, 0.5],
   tempo: 61.4, quando: 1000, bioma: 'gelo', ...extra
 });
@@ -93,12 +93,12 @@ test('todas as letras dos títulos existem e têm 8 linhas iguais', () => {
 });
 
 test('salvamento da versão antiga abre com aparência e equipamento padrão', () => {
-  const { reserva, bau, descobertas, ...antigo } = jogo();
-  antigo.versao = 1;
-  antigo.grupo = antigo.grupo.map(({ name, aparencia, equipamento, ...m }) => ({ ...m, level: 4 }));
+  const { reserva, descobertas, ...antigo } = jogo();
+  Object.assign(antigo, { versao: 1, mochila: { erva: 2 } });
+  antigo.grupo = antigo.grupo.map(({ name, aparencia, equipamento, mochila, ...m }) => ({ ...m, level: 4 }));
   const d = abrir(JSON.stringify(antigo));
-  assert.equal(d.versao, 2);
-  assert.deepEqual([d.reserva, d.bau, d.descobertas], [[], {}, {}]);
+  assert.equal(d.versao, 3);
+  assert.deepEqual([d.reserva, d.descobertas, d.grupo.map((m) => m.mochila)], [[], {}, [{ erva: 2 }, {}]]);
   assert.deepEqual(d.grupo.map((m) => [m.name, m.level, m.equipamento.arma]), [['Herói', 4, 'espada'], ['Maga', 4, 'cajado']]);
 });
 
@@ -113,4 +113,19 @@ test('salvamento com pessoa desconhecida ou repetida não abre; escolha inválid
   assert.ok(!/[<>]/.test(m.name));
   assert.equal(m.aparencia.cabelo, 'curto');
   assert.deepEqual(m.equipamento, { arma: 'espada', cabeca: 'elmo', corpo: null });
+});
+
+test('do formato 2 para o 3, tudo que era do grupo fica com o primeiro e nada se perde', () => {
+  const v2 = { ...jogo(), versao: 2, mochila: { erva: 5, gota: 0 }, bau: { machado: 2, sumiu: 3 } };
+  for (const m of [...v2.grupo, ...v2.reserva]) delete m.mochila;
+  const d = abrir(JSON.stringify(v2));
+  assert.deepEqual([...d.grupo, ...d.reserva].map((m) => m.mochila), [{ erva: 5, machado: 2 }, {}, {}]);
+  assert.equal(d.mochila ?? d.bau, undefined);
+  assert.equal(abrir(JSON.stringify({ ...v2, grupo: 'x' })), null);
+});
+
+test('mochila com quantidade inválida perde só o que está errado', () => {
+  const d = jogo();
+  d.grupo[0].mochila = { erva: 3, gota: -1, pena: 'x', machado: 500, constructor: 1 };
+  assert.deepEqual(abrir(JSON.stringify(d)).grupo[0].mochila, { erva: 3, machado: 99 });
 });

@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { descartarUm } from '../src/combat/mochila.js';
-import { compararPeca, criarMembro } from '../src/core/personagem.js';
-import { CHANCE_DE_ITEM, ITENS, MAX_POR_ITEM, MOCHILA_INICIAL } from '../src/data/itens.js';
-import { criarMochila, guardarAchados, podeUsar, usarItem } from '../src/combat/mochila.js';
+import { descartarUm, passarUm } from '../src/combat/mochila.js';
+import { compararPeca, criarMembro, equipar } from '../src/core/personagem.js';
+import { CHANCE_DE_ITEM, ITENS, MAX_POR_ITEM } from '../src/data/itens.js';
+import { EQUIPAMENTOS } from '../src/data/equipamentos.js';
+import { guardarAchados, podeUsar, usarItem } from '../src/combat/mochila.js';
 import { devolverProgresso, guardarProgresso } from '../src/combat/teste.js';
 
+const MOCHILA_INICIAL = { erva: 3, gota: 2, pena: 1 };
+const criarMochila = () => ({ ...MOCHILA_INICIAL });
 const membro = (dados = {}) => ({ hp: 50, maxHp: 100, mp: 5, maxMp: 30, ...dados });
 
 test('erva e gota somam sem passar do máximo e gastam uma unidade', () => {
@@ -44,13 +47,30 @@ test('inimigos deixam itens conforme a chance, no máximo um cada, até o limite
 });
 let i = 0;
 
-test('itens gastos ou ganhos no modo de testes não valem no jogo', () => {
-  const b = criarMochila();
-  const guardado = guardarProgresso([], [], [], 0, b);
-  usarItem(b, 'erva', membro());
-  delete b.pena;
-  devolverProgresso(guardado, [], [], [], b);
-  assert.deepEqual(b, MOCHILA_INICIAL);
+test('nada que se faz com as pessoas no modo de testes vale no jogo', () => {
+  const m = criarMembro('hero');
+  const antes = structuredClone(m);
+  const guardado = guardarProgresso([m], [], [], 7);
+  usarItem(m.mochila, 'erva', Object.assign(m, { hp: 1 }));
+  m.mochila.malha = 1;
+  equipar(m, 'corpo', 'malha');
+  m.aparencia.cabelo = 'moicano';
+  m.name = 'Outro';
+  assert.equal(devolverProgresso(guardado, [m], [], []), 7);
+  assert.deepEqual(m, antes);
+});
+
+test('passar leva uma unidade para outra mochila, sem criar nem perder nada', () => {
+  const [a, b] = [{ erva: 1 }, { erva: MAX_POR_ITEM - 1 }];
+  assert.equal(passarUm(a, a, 'erva'), false);
+  assert.equal(passarUm(a, b, 'erva'), true);
+  assert.deepEqual([a.erva, b.erva], [0, MAX_POR_ITEM]);
+  assert.equal(passarUm(a, b, 'erva'), false); // acabou
+  assert.equal(passarUm({ erva: 1 }, b, 'erva'), false); // não cabe
+});
+
+test('item e equipamento dividem a mochila, então nenhum nome se repete', () => {
+  assert.deepEqual(Object.keys(ITENS).filter((id) => EQUIPAMENTOS[id]), []);
 });
 
 test('descartar tira uma unidade por vez e nunca passa de zero', () => {

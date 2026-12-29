@@ -27,13 +27,12 @@
   <div id="barra-config">
     <div id="alca">
       <button id="btn-grupo" aria-expanded="false" aria-controls="controls-panel">👥 Grupo<span id="vida-na-aba"></span></button>
-      <button id="btn-mochila" aria-expanded="false" aria-controls="controls-panel">🎒 Mochila</button>
+      <button id="btn-mochila" aria-haspopup="dialog">🎒 Mochila</button>
       <button id="btn-toggle-controls" aria-expanded="false" aria-controls="controls-panel">⚙️ Configurações</button>
       <span id="versao"></span>
     </div>
     <div id="controls-panel" class="text-slate-800">
       <div id="folha-grupo" class="text-xs"><div id="fichas"></div><p id="lugar"></p></div>
-      <div id="folha-mochila" class="text-xs" hidden><div id="grade-mochila"></div><div id="detalhe-mochila"></div></div>
       <div id="folha-config" class="colunas text-xs" hidden>
         <label>
           <span class="flex justify-between font-semibold"><span>Zoom da câmera</span><span id="zoom-label">2.15x</span></span>
@@ -134,14 +133,16 @@
   <!-- Personagem, loja e recrutamento: a pessoa aparece no espaço livre -->
   <button id="btn-conversar"></button>
   <div id="painel-pessoas" role="dialog" aria-labelledby="painel-titulo">
-    <header><h2 id="painel-titulo"></h2><span id="painel-cristais"></span><button id="painel-fechar">Fechar</button></header>
+    <header><h2 id="painel-titulo"></h2><div id="painel-nomes"></div><span id="painel-cristais"></span><button id="painel-fechar">Fechar</button></header>
     <nav id="painel-abas">
-      <button data-aba="equipamento">⚔️ Equipamento</button>
+      <button data-aba="inventario">🎒 Inventário</button>
       <button data-aba="aparencia">🎨 Aparência</button>
-      <button id="painel-proximo">Próximo ▶</button>
     </nav>
     <div id="painel-corpo"></div>
+    <div id="vestindo"></div>
   </div>
+  <div id="soltar-aqui"><span></span></div>
+  <div id="icone-solto"></div>
 
   <!-- Tela inicial: o mundo aparece atrás -->
   <div id="titulo">

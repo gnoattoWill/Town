@@ -1,5 +1,5 @@
 // Todas as pessoas do jogo, no mesmo formato: grupo inicial, quem dá para recrutar e NPCs.
-// vocacao, base, afinidades e equipamento só importam para quem luta.
+// vocacao, base, afinidades e equipamento só importam para quem luta. mochila: o que a pessoa já traz.
 
 // habilidades: de src/data/habilidades.js
 export const VOCACOES = {
@@ -15,11 +15,11 @@ const veste = (arma, cabeca = null, corpo = null) => ({ arma, cabeca, corpo });
 
 export const PESSOAS = {
   hero: {
-    nome: 'Herói', vocacao: 'guerreiro', base: { hp: 100, mp: 30, atk: 22 }, afinidades: { raio: 'fraco', fogo: 'resiste' }, equipamento: veste('espada', 'elmo'),
+    nome: 'Herói', vocacao: 'guerreiro', base: { hp: 100, mp: 30, atk: 22 }, afinidades: { raio: 'fraco', fogo: 'resiste' }, equipamento: veste('espada', 'elmo'), mochila: { erva: 2, pena: 1 },
     aparencia: olhar('#fde68a', 'curto', '#78350f', 'nada', 'calca', '#3b82f6', 'capa', '#dc2626')
   },
   mage: {
-    nome: 'Maga', vocacao: 'mago', base: { hp: 80, mp: 45, atk: 14 }, afinidades: { trevas: 'fraco', gelo: 'resiste' }, equipamento: veste('cajado', 'chapeu'),
+    nome: 'Maga', vocacao: 'mago', base: { hp: 80, mp: 45, atk: 14 }, afinidades: { trevas: 'fraco', gelo: 'resiste' }, equipamento: veste('cajado', 'chapeu'), mochila: { erva: 1, gota: 2 },
     aparencia: olhar('#fde68a', 'longo', '#a21caf', 'nada', 'tunica', '#7e22ce', 'nada', '#7e22ce')
   },
 

@@ -256,47 +256,6 @@ input[type='range']::-moz-range-thumb {
   background: #334155;
 }
 
-/* Mochila: grade em cima, descrição embaixo; lado a lado com o celular deitado */
-#folha-mochila { display: grid; gap: 12px; }
-#grade-mochila { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; align-content: start; }
-.casa {
-  position: relative;
-  height: 58px;
-  padding: 0;
-  border: 2px solid #cbd5e1;
-  background: #f1f5f9;
-}
-button.casa { background: #ffffff; border-color: #64748b; }
-.casa[aria-pressed='true'] { border-color: #0f172a; background: #fef08a; }
-.casa i { font-style: normal; font-size: 26px; }
-.casa b { position: absolute; right: 4px; bottom: 1px; font-size: 13px; }
-#detalhe-mochila { font-size: 13px; }
-#detalhe-mochila p { margin: 0; color: #475569; }
-#detalhe-mochila .dados b, #detalhe-mochila .dados span { display: block; }
-#detalhe-mochila .dados b { font-size: 16px; }
-#detalhe-mochila .dados span { margin-top: 2px; color: #334155; }
-#detalhe-mochila h3 { margin: 10px 0 6px; font-size: 12px; font-weight: 800; color: #475569; }
-#detalhe-mochila button {
-  min-height: 44px;
-  padding: 4px 10px;
-  border: none;
-  background: #047857;
-  color: #ffffff;
-  font: inherit;
-  font-weight: 700;
-}
-#detalhe-mochila button small { display: block; font-weight: 600; }
-#detalhe-mochila button:disabled { background: #e2e8f0; color: #64748b; }
-#detalhe-mochila .usar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-#detalhe-mochila .descartar { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-#detalhe-mochila .descartar span { flex: 1; font-weight: 700; }
-#detalhe-mochila .descartar button { background: #475569; }
-#detalhe-mochila .descartar .perigo { background: #b91c1c; }
-@media (orientation: landscape) {
-  #folha-mochila { grid-template-columns: 1fr 1fr; gap: 18px; }
-  .casa { height: 50px; }
-}
-
 #world-map-modal {
   position: fixed;
   inset: 0;
@@ -475,7 +434,7 @@ button.casa { background: #ffffff; border-color: #64748b; }
   color: #0f172a;
   font-size: 14px;
 }
-.com-painel #minimap-wrapper, .com-painel #barra-config, .com-painel #btn-descansar, .com-painel #btn-conversar { display: none !important; }
+.com-painel #minimap-wrapper, .com-painel #barra-config, .com-painel #btn-descansar, .com-painel #btn-conversar, .com-painel #teste-ui { display: none !important; }
 #painel-pessoas header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #0f172a; color: #ffffff; }
 #painel-titulo { flex: 1; margin: 0; font-size: 17px; font-weight: 800; }
 #painel-cristais { font-weight: 800; }
@@ -505,6 +464,61 @@ button.casa { background: #ffffff; border-color: #64748b; }
 .linha[aria-pressed='true'] { background: #bbf7d0; }
 .linha:disabled { background: #f1f5f9; color: #64748b; }
 .linha:disabled em { color: #64748b; }
+/* Inventário: arrasta-se o ícone até a pessoa. Grade em cima e descrição embaixo; lado a lado com o celular deitado */
+#painel-titulo.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#painel-nomes { flex: 1; display: flex; gap: 6px; min-width: 0; }
+#painel-nomes:empty { display: none; }
+#painel-nomes button { flex: 1; min-width: 0; padding: 4px 6px; overflow: hidden; background: #334155; color: #ffffff; font-size: 14px; white-space: nowrap; }
+#painel-nomes button[aria-pressed='true'] { background: #f8fafc; color: #0f172a; }
+#painel-nomes button.alvo { outline: 3px solid #facc15; background: #ca8a04; color: #ffffff; }
+#grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; align-content: start; }
+#inventario { display: grid; gap: 10px; }
+#painel-pessoas .casa { position: relative; display: block; height: 56px; padding: 0; border: 2px solid #cbd5e1; background: #f1f5f9; }
+#painel-pessoas button.casa { border-color: #64748b; background: #ffffff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#painel-pessoas .casa[aria-pressed='true'] { border-color: #0f172a; background: #fef08a; }
+.casa i { font-style: normal; font-size: 26px; }
+.casa b { position: absolute; right: 4px; bottom: 1px; font-size: 13px; }
+#vestindo { position: absolute; left: 10px; bottom: calc(100% + 12px); display: grid; gap: 6px; }
+#vestindo:empty { display: none; }
+#painel-pessoas .vaga { width: 62px; height: 62px; text-align: center; background: rgba(248, 250, 252, 0.9); }
+.vaga small { position: absolute; left: 0; right: 0; bottom: 1px; font-size: 12px; font-weight: 700; color: #334155; }
+#painel-pessoas .vaga i { position: relative; top: -7px; }
+#detalhe { font-size: 13px; }
+#detalhe .dados b, #detalhe .dados span { display: block; }
+#detalhe .dados b { font-size: 16px; }
+#painel-corpo #detalhe .dados { margin-bottom: 8px; }
+#painel-corpo #detalhe h3 { margin: 8px 0 4px; }
+#recado { font-weight: 700; color: #075985; }
+#painel-corpo #recado:empty { margin: 0; }
+#detalhe .botoes { display: flex; gap: 8px; align-items: center; }
+#detalhe .botoes span { flex: 1; font-weight: 700; }
+#detalhe .botoes button { flex: 1; min-width: 0; padding: 4px 8px; background: #047857; color: #ffffff; }
+#detalhe .botoes small { display: block; font-weight: 600; }
+#detalhe .botoes .azul { background: #0369a1; }
+#detalhe .botoes .cinza { background: #475569; }
+#detalhe .botoes .perigo { background: #b91c1c; }
+#detalhe .botoes button:disabled { background: #e2e8f0; color: #64748b; }
+#painel-corpo .sobre { margin-top: 12px; font-size: 13px; }
+#soltar-aqui, #icone-solto { display: none; pointer-events: none; position: fixed; z-index: 46; }
+.arrastando #soltar-aqui { display: flex; align-items: flex-start; justify-content: center; inset: 0 0 56vh 0; padding-top: 14px; border: 4px dashed #ffffff; }
+#soltar-aqui span { padding: 8px 14px; background: #0f172a; color: #ffffff; font-size: 15px; font-weight: 800; }
+.arrastando #soltar-aqui.alvo { border-color: #facc15; background: rgba(250, 204, 21, 0.18); }
+.arrastando #soltar-aqui.nao { border-color: #94a3b8; }
+.arrastando #soltar-aqui.nao span { background: #475569; }
+/* Um pouco acima do dedo, para dar para ver */
+.arrastando #icone-solto { display: block; left: -28px; top: -62px; width: 56px; font-size: 46px; line-height: 56px; text-align: center; z-index: 47; }
+@media (orientation: landscape) {
+  #inventario { grid-template-columns: 1fr 1fr; gap: 14px; }
+  #painel-pessoas #grade .casa { height: 44px; }
+  .casa i { font-size: 20px; }
+  #grade .casa i { position: relative; left: -5px; top: -4px; }
+  #detalhe .botoes { flex-wrap: wrap; }
+  #detalhe .botoes button { flex: 1 0 auto; }
+  #detalhe .botoes span { flex-basis: 100%; }
+  #vestindo { position: fixed; bottom: 12px; }
+  .arrastando #soltar-aqui { inset: 0 52% 0 0; }
+}
+
 @media (orientation: landscape) {
   /* Batalha deitada: botões em uma linha só, para não cobrir a luta */
   #battle-hud > div:last-child { max-width: 860px; }

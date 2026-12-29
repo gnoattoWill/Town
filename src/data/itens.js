@@ -5,7 +5,7 @@ export const ITENS = {
   pena: { nome: 'Pena Dourada', icone: '🪶', texto: 'Levanta quem caiu com metade da vida', levanta: 50 }
 };
 
-export const MOCHILA_INICIAL = { erva: 3, gota: 2, pena: 1 };
+// Limite de cada coisa por pessoa
 export const MAX_POR_ITEM = 99;
 
 // Chance, em %, de cada inimigo vencido deixar um item. No máximo um item por inimigo.

@@ -1,7 +1,5 @@
-// Regras puras da mochila. Não usa Three.js nem DOM.
-import { CHANCE_DE_ITEM, ITENS, MAX_POR_ITEM, MOCHILA_INICIAL } from '../data/itens.js';
-
-export const criarMochila = () => ({ ...MOCHILA_INICIAL });
+// Regras puras da mochila. Cada pessoa tem a sua, { id: quantos }, com itens e equipamentos juntos. Não usa Three.js nem DOM.
+import { CHANCE_DE_ITEM, ITENS, MAX_POR_ITEM } from '../data/itens.js';
 
 // Um item só serve se mudar alguma coisa: assim ninguém gasta à toa.
 export function podeUsar(mochila, id, membro) {
@@ -23,10 +21,17 @@ export function usarItem(mochila, id, membro) {
   return true;
 }
 
-// Joga fora uma unidade. Serve para a mochila e para o baú de equipamentos. Devolve false se não tem.
-export function descartarUm(estoque, id) {
-  if (!Object.hasOwn(estoque, id) || !(estoque[id] > 0)) return false;
-  estoque[id]--;
+// Joga fora uma unidade. Devolve false se não tem.
+export function descartarUm(mochila, id) {
+  if (!Object.hasOwn(mochila, id) || !(mochila[id] > 0)) return false;
+  mochila[id]--;
+  return true;
+}
+
+// Passa uma unidade para a mochila de outra pessoa. Devolve false se não tem ou não cabe.
+export function passarUm(de, para, id) {
+  if (de === para || (para[id] ?? 0) >= MAX_POR_ITEM || !descartarUm(de, id)) return false;
+  para[id] = (para[id] ?? 0) + 1;
   return true;
 }
 

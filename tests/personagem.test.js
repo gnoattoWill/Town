@@ -25,34 +25,36 @@ test('o grupo inicial continua com os mesmos números de antes', () => {
 
 test('a conta de atributos bate com subir de nível, com ou sem equipamento', () => {
   const m = criarMembro('hero');
-  equipar({ machado: 1 }, m, 'arma', 'machado');
+  m.mochila.machado = 1;
+  equipar(m, 'arma', 'machado');
   ganharXp(m, 500);
   const antes = { ...m };
   assert.deepEqual(recalcular(m), antes);
   assert.ok(m.level > 3);
 });
 
-test('equipar troca com o baú, soma os bônus e tirar não deixa vida sobrando', () => {
+test('equipar troca com a mochila da própria pessoa, soma os bônus e tirar não deixa vida sobrando', () => {
   const m = criarMembro('hero');
-  const bau = { malha: 1, lanca: 1 };
-  assert.equal(equipar(bau, m, 'corpo', 'malha'), true);
-  assert.deepEqual([m.maxHp, m.hp, bau.malha], [132, 100, 0]);
+  const mochila = m.mochila;
+  Object.assign(mochila, { malha: 1, lanca: 1 });
+  assert.equal(equipar(m, 'corpo', 'malha'), true);
+  assert.deepEqual([m.maxHp, m.hp, mochila.malha], [132, 100, 0]);
   m.hp = 132;
-  assert.equal(equipar(bau, m, 'corpo', null), true);
-  assert.deepEqual([m.maxHp, m.hp, bau.malha], [100, 100, 1]);
-  assert.equal(equipar(bau, m, 'arma', 'lanca'), true);
-  assert.deepEqual([m.atk, bau.espada, bau.lanca], [26, 1, 0]);
-  assert.equal(equipar(bau, m, 'arma', null), false);
-  assert.equal(equipar(bau, m, 'arma', 'machado'), false); // não tem
-  assert.equal(equipar(bau, m, 'cabeca', 'malha'), false); // lugar errado
+  assert.equal(equipar(m, 'corpo', null), true);
+  assert.deepEqual([m.maxHp, m.hp, mochila.malha], [100, 100, 1]);
+  assert.equal(equipar(m, 'arma', 'lanca'), true);
+  assert.deepEqual([m.atk, mochila.espada, mochila.lanca], [26, 1, 0]);
+  assert.equal(equipar(m, 'arma', null), false);
+  assert.equal(equipar(m, 'arma', 'machado'), false); // não tem
+  assert.equal(equipar(m, 'cabeca', 'malha'), false); // lugar errado
 });
 
 test('comprar desconta os cristais e o que já vem com alguém não está à venda', () => {
-  const bau = {};
-  assert.equal(comprar(bau, 13, 'lanca'), null);
-  assert.equal(comprar(bau, 14, 'lanca'), 0);
-  assert.equal(comprar(bau, 99, 'espada'), null);
-  assert.deepEqual(bau, { lanca: 1 });
+  const mochila = {};
+  assert.equal(comprar(mochila, 13, 'lanca'), null);
+  assert.equal(comprar(mochila, 14, 'lanca'), 0);
+  assert.equal(comprar(mochila, 99, 'espada'), null);
+  assert.deepEqual(mochila, { lanca: 1 });
 });
 
 test('recrutar cobra uma vez, chega no nível do Herói e, com o grupo cheio, vai para o acampamento', () => {
@@ -90,4 +92,12 @@ test('todos têm lugar no acampamento, a pé, sem disputar o botão com a foguei
     assert.ok(distanciaNoMundo(x, z, fogo.x, fogo.z) > RAIO_DESCANSO + RAIO_DE_CONVERSA);
     assert.equal(lugares.filter(([a, b]) => distanciaNoMundo(x, z, a, b) < 2).length, 1);
   }
+});
+
+test('cada pessoa tem a sua mochila, separada até de quem é igual', () => {
+  const [a, b] = [criarMembro('hero'), criarMembro('hero')];
+  a.mochila.erva = 50;
+  assert.equal(b.mochila.erva, 2);
+  assert.equal(PESSOAS.hero.mochila.erva, 2);
+  assert.deepEqual(criarMembro('teo').mochila, {});
 });

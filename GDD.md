@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.20 (elementos e contra-ataque por parry) |
+| Versão | 0.21 (inventário por pessoa) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -258,9 +258,13 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 - Uma única moeda, ganha jogando.
 - Cristais: 80 espalhados pelo mapa, que não voltam, e mais os de cada inimigo vencido (seção 6). Fugir não dá cristais. `[JÁ EXISTE]`
 - Cristais servem para comprar equipamento e recrutar. `[JÁ EXISTE]`
-- **Mochila** `[JÁ EXISTE]`: fica na barra de baixo e se usa fora da batalha. Começa com 3 Ervas Verdes (40 de vida), 2 Gotas Azuis (20 de MP) e 1 Pena Dourada (levanta quem caiu, com metade da vida).
-- Cada inimigo vencido pode deixar um item: 20% Erva, 12% Gota, 3% Pena. Item que não faria efeito não é gasto, e perder uma batalha não tira itens. Os números ficam em `src/data/itens.js`.
-- A mochila é uma grade com itens e equipamentos guardados. Tocar em uma casa mostra a descrição, em quem usar (ou equipar, com a diferença de atributos) e Descartar, que joga fora 1 unidade depois de confirmar. O que está em uso por alguém não aparece ali. `[JÁ EXISTE]`
+- **Mochila** `[JÁ EXISTE]`: **cada pessoa tem a sua**, com itens e equipamentos juntos, e ela se usa fora da batalha. O Herói começa com 2 Ervas Verdes (40 de vida) e 1 Pena Dourada (levanta quem caiu, com metade da vida); a Maga, com 1 Erva e 2 Gotas Azuis (20 de MP). Quem é recrutado chega sem nada.
+- Cada inimigo vencido pode deixar um item: 20% Erva, 12% Gota, 3% Pena. Item que não faria efeito não é gasto, e perder uma batalha não tira itens. O item vai para a mochila do primeiro do grupo. Os números ficam em `src/data/itens.js`.
+- **Inventário no estilo de Morrowind** `[JÁ EXISTE]`: a pessoa aparece em 3D, com o que veste ao lado, e a grade da mochila embaixo.
+  - Arrastar um ícone até a pessoa equipa ou usa; até o nome de outra pessoa, passa 1; do corpo de volta à grade, tira.
+  - Tudo também funciona com toques: a descrição traz os botões Usar em, Equipar, Passar e Descartar (que pede confirmação).
+  - Cada um só equipa o que está na própria mochila. Um item pode ser usado em qualquer pessoa do grupo.
+  - Quem fica no acampamento guarda consigo o que carrega. No ferreiro, escolhe-se para quem é a compra.
 - `[DECIDIR]` Usar itens também na batalha, gastando o turno.
 - Evolução ajuda, mas não substitui habilidade: evitar exigir repetição de batalhas.
 
@@ -268,7 +272,7 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 
 Grupo, recrutas e NPCs usam **o mesmo formato de dados** (`src/data/pessoas.js`): aparência, equipamento e, para quem luta, vocação e atributos de base. Um só código monta o modelo de todos (`src/render/pessoas.js`).
 
-- **Aparência** (`src/data/aparencia.js`): pele, cabelo e cor, rosto, roupa e cor, costas, cor da capa e do chapéu, mostrar ou esconder o chapéu. Também dá para trocar o nome. O jogo novo começa criando o Herói; depois, muda-se tudo na aba Grupo.
+- **Aparência** (`src/data/aparencia.js`): pele, cabelo e cor, rosto, roupa e cor, costas, cor da capa e do chapéu, mostrar ou esconder o chapéu. Também dá para trocar o nome. O jogo novo começa criando o Herói; depois, muda-se tudo na aba Aparência do inventário.
 - **Equipamento** (`src/data/equipamentos.js`): arma, cabeça e corpo. Soma ATQ, vida e MP e aparece no modelo. Qualquer pessoa usa qualquer peça. A arma se troca, mas não se tira.
 - **Vocações:** Combate (Golpe Feroz), Magia (Raio e Cura de 34), Astúcia (Punhalada, ATQ × 2,1) e Cura (Luz e Cura de 55). Todas podem Defender e Fugir.
 - **Atributos** saem sempre da mesma conta: base da pessoa + nível + equipamento.

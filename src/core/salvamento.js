@@ -1,10 +1,10 @@
 // Salvamento em 3 espaços, com versão e cópia de segurança. Não sabe nada de tela: recebe o armazém pronto.
-import { EQUIPAMENTOS } from '../data/equipamentos.js';
 import { MAX_NO_GRUPO, PESSOAS } from '../data/pessoas.js';
-import { limparAparencia, limparEquipamento, limparNome } from './personagem.js';
+import { limparAparencia, limparEquipamento, limparMochila, limparNome } from './personagem.js';
 
 // 1: só atributos do grupo. 2: nome, aparência e equipamento de cada um, reserva e baú.
-export const VERSAO_DO_ARQUIVO = 2;
+// 3: cada pessoa tem a sua mochila, com itens e equipamentos.
+export const VERSAO_DO_ARQUIVO = 3;
 export const ESPACOS = [1, 2, 3];
 // Trocar quando os lugares dos cristais ou inimigos mudarem: o progresso do grupo fica, e o mundo recomeça.
 export const MUNDO = 1;
@@ -14,7 +14,8 @@ const numero = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const guardarMembro = (m) => ({
   ...Object.fromEntries(['id', 'name', ...ATRIBUTOS].map((k) => [k, m[k]])),
   aparencia: { ...m.aparencia },
-  equipamento: { ...m.equipamento }
+  equipamento: { ...m.equipamento },
+  mochila: { ...m.mochila }
 });
 // Serve também para o formato 1: o que falta vem do padrão da pessoa
 const abrirMembro = (m) => {
@@ -24,12 +25,13 @@ const abrirMembro = (m) => {
     name: limparNome(m.name, p.nome),
     vocacao: p.vocacao,
     aparencia: limparAparencia(m.aparencia, p.aparencia),
-    equipamento: limparEquipamento(m.equipamento, p.equipamento)
+    equipamento: limparEquipamento(m.equipamento, p.equipamento),
+    mochila: limparMochila(m.mochila)
   };
 };
 const indices = (lista) => lista.flatMap((sim, i) => (sim ? [i] : []));
 
-export function empacotar({ grupo, reserva, bau, descobertas, cristais, mochila, coletados, vencidos, descanso, posicao, tempo, quando, bioma }) {
+export function empacotar({ grupo, reserva, descobertas, cristais, coletados, vencidos, descanso, posicao, tempo, quando, bioma }) {
   return {
     versao: VERSAO_DO_ARQUIVO,
     mundo: MUNDO,
@@ -38,10 +40,8 @@ export function empacotar({ grupo, reserva, bau, descobertas, cristais, mochila,
     bioma,
     grupo: grupo.map(guardarMembro),
     reserva: reserva.map(guardarMembro),
-    bau: { ...bau },
     descobertas,
     cristais,
-    mochila: { ...mochila },
     coletados: indices(coletados),
     vencidos: indices(vencidos),
     descanso,
@@ -59,6 +59,11 @@ export function abrir(texto) {
   }
   // Formatos antigos são convertidos aqui, um passo por versão
   if (d?.versao === 1) d = { ...d, versao: 2, reserva: [], bau: {} };
+  if (d?.versao === 2) {
+    // Tudo que era do grupo vai para a mochila do primeiro
+    const { mochila, bau, ...resto } = d;
+    d = { ...resto, versao: 3, grupo: Array.isArray(d.grupo) ? d.grupo.map((m, i) => ({ ...m, mochila: i ? {} : { ...mochila, ...bau } })) : null };
+  }
   if (!d || d.versao !== VERSAO_DO_ARQUIVO) return null;
   const membrosBons = (lista) => Array.isArray(lista) &&
     lista.every((m) => m && Object.hasOwn(PESSOAS, m.id) && PESSOAS[m.id].base && ATRIBUTOS.every((k) => numero(m[k])) && m.maxHp > 0 && m.nextXp > 0);
@@ -66,13 +71,10 @@ export function abrir(texto) {
     new Set([...d.grupo, ...d.reserva].map((m) => m.id)).size === d.grupo.length + d.reserva.length;
   const listas = Array.isArray(d.coletados) && Array.isArray(d.vencidos);
   const posicaoBoa = Array.isArray(d.posicao) && d.posicao.length === 3 && d.posicao.every(Number.isFinite);
-  const mochilaBoa = d.mochila && typeof d.mochila === 'object' && Object.values(d.mochila).every(numero);
-  const bauBom = d.bau && typeof d.bau === 'object' && Object.values(d.bau).every(numero);
-  if (!bauBom || !grupoBom || !listas || !posicaoBoa || !mochilaBoa || !numero(d.cristais) || !numero(d.tempo)) return null;
+  if (!grupoBom || !listas || !posicaoBoa || !numero(d.cristais) || !numero(d.tempo)) return null;
   d.grupo = d.grupo.map(abrirMembro);
   d.reserva = d.reserva.map(abrirMembro);
-  d.bau = Object.fromEntries(Object.entries(d.bau).filter(([id]) => Object.hasOwn(EQUIPAMENTOS, id)));
-  // Entrou depois do formato 2, sem mudar o resto: se faltar ou vier estragado, começa vazio
+  // Entrou no meio do formato 2, sem mudar o resto: se faltar ou vier estragado, começa vazio
   const anotado = d.descobertas && typeof d.descobertas === 'object' ? Object.entries(d.descobertas) : [];
   d.descobertas = Object.fromEntries(anotado.filter(([, lista]) => Array.isArray(lista)));
   return d.mundo === MUNDO ? d : { ...d, coletados: [], vencidos: [] };

@@ -1,6 +1,7 @@
 // Regras puras de pessoas: criar, vestir, comprar e recrutar. Não usa Three.js nem DOM.
 import { APARENCIA, MAX_DO_NOME } from '../data/aparencia.js';
 import { EQUIPAMENTOS, LUGARES } from '../data/equipamentos.js';
+import { ITENS, MAX_POR_ITEM } from '../data/itens.js';
 import { MAX_NO_GRUPO, PESSOAS } from '../data/pessoas.js';
 import { GANHO_POR_NIVEL, ganharXp } from '../combat/regras.js';
 
@@ -22,20 +23,21 @@ export function criarMembro(id, nivel = 1) {
   const p = PESSOAS[id];
   const m = {
     id, name: p.nome, vocacao: p.vocacao, level: 1, xp: 0, nextXp: 35, hp: Infinity, mp: Infinity,
-    aparencia: { ...p.aparencia }, equipamento: { ...p.equipamento }
+    aparencia: { ...p.aparencia }, equipamento: { ...p.equipamento }, mochila: { ...p.mochila }
   };
   recalcular(m);
   while (m.level < nivel) ganharXp(m, m.nextXp);
   return m;
 }
 
-// Troca o que está no lugar pelo que está no baú. id null tira, menos a arma: ninguém luta de mãos vazias.
-export function equipar(bau, m, lugar, id) {
+// Troca o que está no lugar pelo que está na mochila da própria pessoa. id null tira, menos a arma: ninguém luta de mãos vazias.
+export function equipar(m, lugar, id) {
+  const { mochila } = m;
   const antigo = m.equipamento[lugar];
   if (id === antigo) return false;
-  if (id === null ? lugar === 'arma' : EQUIPAMENTOS[id]?.lugar !== lugar || !bau[id]) return false;
-  if (id) bau[id]--;
-  if (antigo) bau[antigo] = (bau[antigo] ?? 0) + 1;
+  if (id === null ? lugar === 'arma' : EQUIPAMENTOS[id]?.lugar !== lugar || !mochila[id]) return false;
+  if (id) mochila[id]--;
+  if (antigo) mochila[antigo] = (mochila[antigo] ?? 0) + 1;
   m.equipamento[lugar] = id;
   recalcular(m);
   return true;
@@ -48,11 +50,11 @@ export function compararPeca(m, id) {
   return { atk: novo.atk - m.atk, vida: novo.maxHp - m.maxHp, mp: novo.maxMp - m.maxMp };
 }
 
-// Devolve quantos cristais sobram, ou null se não dá para comprar.
-export function comprar(bau, cristais, id) {
+// Vai para a mochila de quem compra. Devolve quantos cristais sobram, ou null se não dá.
+export function comprar(mochila, cristais, id) {
   const preco = EQUIPAMENTOS[id]?.preco;
-  if (!preco || cristais < preco) return null;
-  bau[id] = (bau[id] ?? 0) + 1;
+  if (!preco || cristais < preco || (mochila[id] ?? 0) >= MAX_POR_ITEM) return null;
+  mochila[id] = (mochila[id] ?? 0) + 1;
   return cristais - preco;
 }
 
@@ -93,4 +95,12 @@ export function limparAparencia(escolhas, padrao) {
 export function limparEquipamento(escolhas, padrao) {
   const serve = (lugar, id) => (id === null ? lugar !== 'arma' : Object.hasOwn(EQUIPAMENTOS, id ?? '') && EQUIPAMENTOS[id].lugar === lugar);
   return Object.fromEntries(Object.keys(LUGARES).map((l) => [l, serve(l, escolhas?.[l]) ? escolhas[l] : padrao[l]]));
+}
+
+// Só o que existe, em quantidade inteira e dentro do limite.
+export function limparMochila(mochila) {
+  const existe = (id) => Object.hasOwn(ITENS, id) || Object.hasOwn(EQUIPAMENTOS, id);
+  return Object.fromEntries(Object.entries(mochila ?? {})
+    .filter(([id, n]) => existe(id) && Number.isInteger(n) && n > 0)
+    .map(([id, n]) => [id, Math.min(n, MAX_POR_ITEM)]));
 }
