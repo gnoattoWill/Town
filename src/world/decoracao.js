@@ -14,7 +14,7 @@ export const DECORACOES = [];
 for (let cz = 0; cz < GRADE; cz++) {
   for (let cx = 0; cx < GRADE; cx++) {
     const c = celulaEm(cx, cz);
-    if (c.type !== 'land' || c.rampa || c.praia || c.congelado || sorteio(cx, cz, 1) >= BIOMAS[c.biome].chance) continue;
+    if (c.type !== 'land' || c.rampa || c.praia || c.congelado || c.sala || sorteio(cx, cz, 1) >= BIOMAS[c.biome].chance) continue;
     const x = (cx + 0.5) * CELULA - HALF_WORLD;
     const z = (cz + 0.5) * CELULA - HALF_WORLD;
     if (distanciaNoMundo(x, z, 0, 0) < CLAREIRA) continue;

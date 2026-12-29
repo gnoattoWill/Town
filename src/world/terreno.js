@@ -1,5 +1,6 @@
 // O mundo é uma ilha dentro de um quadrado, com mar em toda a volta. Funções puras.
 import { BIOMAS, CONE } from '../data/biomas.js';
+import { blocoDaSala } from '../data/salaDeTestes.js';
 import { PONTOS_DE_DESCANSO, RAIO_PLANO } from '../data/descanso.js';
 
 export const GRADE = 160;
@@ -71,6 +72,11 @@ function biomaEm(wx, wz) {
 }
 
 function criarCelula(cx, cz) {
+  const daSala = blocoDaSala(cx, cz);
+  if (daSala) {
+    const walkable = daSala.type === 'land' || daSala.type === 'river';
+    return { cx, cz, ...daSala, walkable, nivelTerra: Math.max(0, daSala.nivel), costa: 0, rio: false, sala: true, cantos: null, rampa: false };
+  }
   const wx = (cx + 0.5) * CELULA - HALF_WORLD;
   const wz = (cz + 0.5) * CELULA - HALF_WORLD;
   const { h, costa, riverDist, comRampas, comPlatos } = relevo(wx, wz);

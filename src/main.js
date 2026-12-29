@@ -24,6 +24,8 @@ import {
   getTerrainInfoAt,
   createBiomeColor
 } from './world/terreno.js';
+import { SALA } from './data/salaDeTestes.js';
+import { devolverProgresso, guardarProgresso } from './combat/teste.js';
 import { ATLAS } from './world/blocos.js';
 import { CURVATURA_PADRAO } from './world/curvatura.js';
 import { ATMOSFERA, criarCeu, mudarAtmosfera } from './render/atmosfera.js';
@@ -70,6 +72,7 @@ window.addEventListener('DOMContentLoaded', () => {
       curveStrength: CURVATURA_PADRAO,
       crystals: 0,
       ultimoDescanso: PONTOS_DE_DESCANSO[0],
+      teste: null, // modo de testes: { guardado, posicao, descanso, quantos, imortal }
       moveInput: new THREE.Vector2(0, 0),
       isOverworldAttacking: false,
       isTransitioningToBattle: false,
@@ -254,22 +257,37 @@ window.addEventListener('DOMContentLoaded', () => {
       const tipos = inimigosDoBioma(biome);
       nascidos[biome] = (nascidos[biome] ?? 0) + 1;
       const tpl = tipos[nascidos[biome] % tipos.length];
-      const mesh = semCorteAutomatico(criarMob(tpl, true));
-      mesh.position.set(ex, 0, ez);
-      overworldGroup.add(mesh);
+      porInimigo(tpl, ex, ez);
+    }
 
+    function porInimigo(tpl, x, z, daSala = false) {
+      const mesh = semCorteAutomatico(criarMob(tpl, true));
+      mesh.position.set(x, 0, z);
+      overworldGroup.add(mesh);
       enemies.push({
-        id: i,
+        id: enemies.length,
         template: tpl,
         mesh,
-        baseX: ex,
-        baseZ: ez,
-        origemX: ex,
-        origemZ: ez,
+        baseX: x,
+        baseZ: z,
+        origemX: x,
+        origemZ: z,
+        daSala, // os da sala de testes ficam parados e voltam logo depois de vencidos
         defeated: false,
         cooldownUntil: 0,
         phase: Math.random() * Math.PI * 2,
         passo: criarPasso()
+      });
+    }
+
+    // Um de cada na sala de testes, em fila, cada um no seu bioma
+    const naSala = (bx, bz) => [(SALA.cx + bx) * CELULA - HALF_WORLD, (SALA.cz + bz) * CELULA - HALF_WORLD];
+    for (const bioma of Object.keys(BIOMAS)) {
+      const colunas = SALA.biomas.flatMap((b, i) => (b === bioma ? [i] : []));
+      const tipos = inimigosDoBioma(bioma);
+      const largura = (colunas.length * SALA.blocosPorBioma) / tipos.length;
+      tipos.forEach((tpl, i) => {
+        porInimigo(tpl, ...naSala(colunas[0] * SALA.blocosPorBioma + (i + 0.5) * largura, SALA.filaDeInimigos), true);
       });
     }
 
@@ -568,6 +586,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         document.getElementById('top-hud').style.display = 'none';
         document.getElementById('minimap-wrapper').style.display = 'none';
+        mostrarTestes(false);
         document.getElementById('controls-panel').classList.remove('open');
         btnDescansar.classList.remove('active');
         avisoMapa.classList.remove('active');
@@ -585,8 +604,10 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         this.activeEnemies = [];
 
-        const vizinhos = inimigosDoBioma(enemyObj.template.bioma);
-        const count = 1 + Math.floor(Math.random() * 3);
+        // No modo de testes dá para escolher quantos, todos iguais ao que foi tocado
+        const escolhido = state.teste?.quantos;
+        const vizinhos = escolhido ? [enemyObj.template] : inimigosDoBioma(enemyObj.template.bioma);
+        const count = escolhido || 1 + Math.floor(Math.random() * 3);
         const zSlots = count === 1 ? [0] : count === 2 ? [-1.35, 1.35] : [-2.2, 0, 2.2];
         for (let i = 0; i < count; i++) {
           const tpl = i === 0 ? enemyObj.template : vizinhos[Math.floor(Math.random() * vizinhos.length)];
@@ -873,7 +894,7 @@ window.addEventListener('DOMContentLoaded', () => {
                   : `${victim.name} esquivou!`;
                 if (perfeita) som.tocar('esquivaPerfeita');
               } else {
-                victim.hp = Math.max(0, victim.hp - dmg);
+                victim.hp = Math.max(state.teste?.imortal ? 1 : 0, victim.hp - dmg);
                 som.tocar('dano');
                 aviso(`-${dmg}`, '#f43f5e');
                 if (tentativa) {
@@ -925,6 +946,12 @@ window.addEventListener('DOMContentLoaded', () => {
             som.tocar('derrota');
             battleLog.textContent = 'O grupo caiu! Voltando ao último descanso...';
             await relogio.esperar(1400);
+            if (state.teste) {
+              // Nos testes, perder só cura o grupo e deixa onde estava
+              for (const m of party) m.hp = m.maxHp;
+              this.endBattle(false);
+              return;
+            }
             const perdidos = perderBatalha(party, enemies, state.crystals);
             state.crystals -= perdidos;
             this.endBattle(false);
@@ -945,7 +972,9 @@ window.addEventListener('DOMContentLoaded', () => {
           if (victory) {
             this.sourceEnemy.defeated = true;
             this.sourceEnemy.mesh.visible = false;
-          } else {
+          }
+          if (!victory || this.sourceEnemy.daSala) {
+            if (this.sourceEnemy.daSala) this.sourceEnemy.defeated = false;
             this.sourceEnemy.cooldownUntil = relogio.agora() + 2600;
           }
         }
@@ -966,6 +995,7 @@ window.addEventListener('DOMContentLoaded', () => {
         battleHud.classList.remove('active');
         document.getElementById('top-hud').style.display = 'flex';
         document.getElementById('minimap-wrapper').style.display = 'block';
+        mostrarTestes(state.teste !== null);
         state.mode = 'EXPLORE';
         som.musica('mapa');
       }
@@ -1010,6 +1040,117 @@ window.addEventListener('DOMContentLoaded', () => {
       const inimigos = voltaram === 1 ? '1 inimigo reapareceu' : `${voltaram} inimigos reapareceram`;
       avisarNoMapa(`Vida e MP cheios!${voltaram > 0 ? ` ${inimigos}.` : ''}`);
     });
+
+    // ------------------------------------------------------------
+    // Modo de testes: sala com um inimigo de cada e amostras de terreno
+    // ------------------------------------------------------------
+    const porId = (id) => document.getElementById(id);
+    const testeUi = porId('teste-ui');
+    const painelTeste = porId('painel-teste');
+    const coletaveis = crystals.map((c) => c.userData);
+
+    function mostrarTestes(sim) {
+      testeUi.classList.toggle('active', sim);
+      painelTeste.classList.remove('open');
+    }
+
+    function levarGrupo(x, z, angulo) {
+      state.moveInput.set(0, 0);
+      state.playerPos.set(x, 0, z);
+      state.playerAngle = angulo;
+      player.rotation.y = angulo;
+      mageFollower.position.set(x - 1.2, 0, z + 0.8);
+      painelTeste.classList.remove('open');
+    }
+    const irParaSala = () => levarGrupo(...naSala(SALA.chegada.x, SALA.chegada.z), Math.PI);
+
+    function atualizarBotoesDeTeste() {
+      const { quantos, imortal } = state.teste;
+      porId('teste-quantos').textContent = quantos ? `Inimigos: ${quantos}` : 'Inimigos: sorteio';
+      porId('teste-imortal').textContent = imortal ? 'Grupo não cai' : 'Grupo pode cair';
+    }
+
+    porId('btn-sala-testes').addEventListener('click', () => {
+      if (state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
+      controlsPanel.classList.remove('open');
+      state.teste ??= {
+        guardado: guardarProgresso(party, enemies, coletaveis, state.crystals),
+        posicao: [state.playerPos.x, state.playerPos.z, state.playerAngle],
+        descanso: state.ultimoDescanso,
+        quantos: 1,
+        imortal: false
+      };
+      atualizarBotoesDeTeste();
+      mostrarTestes(true);
+      irParaSala();
+    });
+
+    porId('btn-painel-teste').addEventListener('click', () => painelTeste.classList.toggle('open'));
+    porId('teste-curar').addEventListener('click', () => {
+      for (const m of party) {
+        m.hp = m.maxHp;
+        m.mp = m.maxMp;
+      }
+    });
+    porId('teste-nivel').addEventListener('click', () => {
+      for (const m of party) ganharXp(m, m.nextXp - m.xp);
+    });
+    porId('teste-quantos').addEventListener('click', () => {
+      state.teste.quantos = (state.teste.quantos + 1) % 4;
+      atualizarBotoesDeTeste();
+    });
+    porId('teste-imortal').addEventListener('click', () => {
+      state.teste.imortal = !state.teste.imortal;
+      atualizarBotoesDeTeste();
+    });
+    const lugares = [
+      ['🧪 Sala', irParaSala],
+      ...PONTOS_DE_DESCANSO.map((p) => [
+        `${BIOMAS[p.bioma].icone} ${BIOMAS[p.bioma].nome}`,
+        () => levarGrupo(p.chegadaX, p.chegadaZ, Math.PI)
+      ])
+    ];
+    for (const [nome, ir] of lugares) {
+      const b = document.createElement('button');
+      b.className = 'bg-slate-700 text-white font-bold py-2 rounded-xl';
+      b.textContent = nome;
+      b.addEventListener('click', () => {
+        if (!state.isTransitioningToBattle) ir();
+      });
+      porId('teste-lugares').appendChild(b);
+    }
+    porId('teste-sair').addEventListener('click', () => {
+      if (state.isTransitioningToBattle) return;
+      const { guardado, posicao, descanso } = state.teste;
+      state.crystals = devolverProgresso(guardado, party, enemies, coletaveis);
+      for (const en of enemies) en.mesh.visible = !en.defeated;
+      state.ultimoDescanso = descanso;
+      state.teste = null;
+      mostrarTestes(false);
+      levarGrupo(...posicao);
+    });
+
+    // Ficha do inimigo mais próximo e do chão em que o grupo pisa
+    const TIPOS_DE_CHAO = { land: 'chão', river: 'rio' };
+    function atualizarFichaDeTeste() {
+      const { x, z } = state.playerPos;
+      let perto = null;
+      let menor = 5;
+      for (const en of enemies) {
+        const d = Math.hypot(en.baseX - x, en.baseZ - z);
+        if (!en.defeated && d < menor) [perto, menor] = [en.template, d];
+      }
+      const c = getTerrainInfoAt(x, z);
+      const chao = c.congelado ? 'gelo' : c.praia ? 'praia' : c.rampa ? 'rampa' : TIPOS_DE_CHAO[c.type];
+      const linhas = [`${BIOMAS[c.biome].nome}, ${chao}, nível ${c.nivel} • x ${x.toFixed(0)}, z ${z.toFixed(0)}`];
+      if (perto) {
+        const { preparoMs, avancoMs } = perto.golpe;
+        linhas.unshift(`${perto.name} • Vida ${perto.hp} • ATQ ${perto.atk}\nPreparo ${preparoMs} ms • Avanço ${avancoMs} ms`);
+      }
+      const texto = linhas.join('\n');
+      const ficha = porId('teste-info');
+      if (ficha.textContent !== texto) ficha.textContent = texto;
+    }
 
     btnAttack.addEventListener('click', () => battleSystem.performPartyAction('attack'));
     btnSkill.addEventListener('click', () => battleSystem.performPartyAction('skill'));
@@ -1259,6 +1400,13 @@ window.addEventListener('DOMContentLoaded', () => {
       ctx.fillStyle = '#0a3a9c'; // mar aberto, fora da ilha
       ctx.fillRect(0, 0, size, size);
       ctx.drawImage(mapCanvas, (-HALF_WORLD - vista.x) * escala, (-HALF_WORLD - vista.z) * escala, WORLD_SIZE * escala, WORLD_SIZE * escala);
+      if (state.teste) return;
+      // Fora do modo de testes, cobre a sala com um trecho igual de mar, do canto sudoeste
+      const lado = SALA.planta.length;
+      const px = CELL_PX;
+      const [x, z] = naSala(0, 0);
+      ctx.drawImage(mapCanvas, 2 * px, SALA.cz * px, lado * px, lado * px,
+        (x - vista.x) * escala, (z - vista.z) * escala, lado * CELULA * escala, lado * CELULA * escala);
     }
 
     function drawFogueirasOnMap(ctx, size, vista) {
@@ -1466,7 +1614,7 @@ window.addEventListener('DOMContentLoaded', () => {
             const dist = Math.hypot(dx, dz);
 
             if (relogio.agora() >= en.cooldownUntil && !state.isTransitioningToBattle && !state.worldMapOpen) {
-              if (dist < 7.5 && dist > 0.1) {
+              if (dist < 7.5 && dist > 0.1 && !en.daSala) {
                 const nx = dx / dist;
                 const nz = dz / dist;
                 const tx = en.baseX + nx * 2.35 * dt;
@@ -1492,6 +1640,7 @@ window.addEventListener('DOMContentLoaded', () => {
           }
 
           updateExploreHud();
+          if (state.teste) atualizarFichaDeTeste();
           renderMaps();
         } else {
           if (battleSystem.cameraOverride) {

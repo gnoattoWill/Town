@@ -371,3 +371,69 @@ canvas {
   #btn-descansar { bottom: calc(20px + env(safe-area-inset-bottom)); }
   #aviso-mapa { bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
+
+/* Modo de testes */
+#teste-ui {
+  display: none;
+}
+
+#teste-ui.active {
+  display: block;
+}
+
+#btn-painel-teste {
+  position: fixed;
+  top: 152px;
+  right: 10px;
+  z-index: 21;
+}
+
+#teste-info {
+  position: fixed;
+  left: 50%;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 20;
+  width: max-content;
+  max-width: 92vw;
+  border-radius: 14px;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1e293b;
+  text-align: center;
+  white-space: pre-line;
+  pointer-events: none;
+}
+
+#painel-teste {
+  position: fixed;
+  top: 10px;
+  right: 112px;
+  z-index: 41;
+  width: 236px;
+  max-height: calc(100vh - 20px);
+  overflow-y: auto;
+  border-radius: 18px;
+  padding: 12px;
+  display: none;
+}
+
+#painel-teste.open {
+  display: block;
+}
+
+/* Deitado, o meio de baixo é do botão Descansar */
+@media (orientation: landscape) {
+  #teste-info {
+    left: 10px;
+    transform: none;
+  }
+}
+
+@media (orientation: portrait) {
+  #painel-teste {
+    top: 192px;
+    right: 10px;
+  }
+}

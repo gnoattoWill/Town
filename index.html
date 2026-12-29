@@ -85,10 +85,30 @@
         <button id="btn-debug" class="bg-slate-700 text-white font-bold py-2 rounded-xl active:scale-95 transition">
           Medidor de FPS
         </button>
+        <button id="btn-sala-testes" class="bg-amber-500 text-white font-bold py-2 rounded-xl active:scale-95 transition">
+          🧪 Sala de testes
+        </button>
         <button id="btn-export-obj" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-xl active:scale-95 transition">
           Exportar .OBJ
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modo de testes: só aparece dentro dele -->
+  <div id="teste-ui">
+    <button id="btn-painel-teste" class="glass-pill rounded-full px-3 py-1.5 text-xs font-bold text-slate-800">🧪 Testes</button>
+    <div id="teste-info" class="glass-pill"></div>
+    <div id="painel-teste" class="glass-pill text-slate-800">
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <button id="teste-curar" class="bg-emerald-600 text-white font-bold py-2 rounded-xl">Curar grupo</button>
+        <button id="teste-nivel" class="bg-emerald-600 text-white font-bold py-2 rounded-xl">Subir 1 nível</button>
+        <button id="teste-quantos" class="bg-sky-600 text-white font-bold py-2 rounded-xl"></button>
+        <button id="teste-imortal" class="bg-sky-600 text-white font-bold py-2 rounded-xl"></button>
+      </div>
+      <div class="font-semibold text-xs pt-1 mb-1 mt-1">Ir para</div>
+      <div id="teste-lugares" class="grid grid-cols-2 gap-2 text-xs"></div>
+      <button id="teste-sair" class="bg-rose-600 text-white font-bold py-2 rounded-xl w-full mt-1 text-xs">Sair dos testes</button>
     </div>
   </div>
 

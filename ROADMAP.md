@@ -54,6 +54,7 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Mundo em forma de ilha, sem repetição nas bordas, e shader de atmosfera
 - [x] Biomas de gelo e vulcão, ilha quase 3 vezes maior e atmosfera com a cor do bioma
 - [x] Uma fogueira em cada bioma
+- [x] Sala de testes com todos os inimigos e tipos de terreno
 - [x] Primeiros inimigos próprios de cada bioma (12 no total) e ilha com o dobro da área
 - [ ] Reduzir os triângulos em cena (pico de 107 mil; meta: 100 mil)
 - [x] Reduzir os desenhos por quadro com o celular deitado (meta: 100)

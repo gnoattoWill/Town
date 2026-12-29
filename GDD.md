@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.10 (inimigos e fogueiras por bioma) |
+| Versão | 0.11 (sala de testes) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -279,6 +279,13 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 - A curvatura padrão é 0,0035, com o horizonte a cerca de 47 unidades; objetos altos aparecem além dele.
 - O terreno é uma peça única, sempre desenhada inteira, para nenhum pedaço sumir.
 - A batalha ainda acontece em chão plano, e a altura não muda o dano.
+
+**Sala de testes** `[JÁ EXISTE]`: ferramenta de desenvolvimento, em Controles → Sala de testes. É uma ilhota fora do alcance a pé e escondida no mapa.
+
+- Tem um inimigo de cada, parado até o grupo encostar ou atacar, e faixas dos cinco biomas com rampa, degrau, paredão, montanha e água, lava ou gelo.
+- Uma ficha mostra os números do inimigo próximo e do chão. O painel cura, sobe nível, escolhe quantos inimigos vêm, impede o grupo de cair e leva a cada bioma.
+- Nada do que acontece nos testes vale no jogo: ao sair, nível, vida, cristais, inimigos e posição voltam ao que eram.
+- A planta da sala fica em `src/data/salaDeTestes.js`. `[DECIDIR]` Esconder o botão na versão da loja.
 
 Para a 1.0, este é o **único** mapa grande. A cidade e as três áreas ficam dentro dele, uma por bioma `[PROPOSTA]`.
 
