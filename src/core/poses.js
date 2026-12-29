@@ -1,0 +1,120 @@
+// Poses do Herói: ângulo de cada junta em um instante. Funções puras.
+// Nas pernas e nos braços, x negativo leva para a frente. No tronco, y positivo leva o ombro direito à frente.
+
+const COMPRIMENTO = { coxa: 0.37, canela: 0.43, ponta: 0.2, calcanhar: 0.1 };
+
+export const suave = (p) => {
+  const q = Math.min(1, Math.max(0, p));
+  return q * q * (3 - 2 * q);
+};
+
+// Mistura duas poses: 0 = a, 1 = b. Junta que falta em uma delas vale zero.
+export function misturar(a, b, quanto) {
+  const pose = {};
+  for (const junta of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const de = a[junta] ?? [0, 0, 0];
+    const ate = b[junta] ?? [0, 0, 0];
+    pose[junta] = de.map((v, i) => v + (ate[i] - v) * quanto);
+  }
+  return pose;
+}
+
+// Quanto o quadril desce para a parte mais baixa das botas ficar no chão
+export function descidaDoQuadril(pose) {
+  const alcance = (lado) => {
+    const [cx = 0, , cz = 0] = pose[`coxa${lado}`] ?? [];
+    const [jx = 0] = pose[`canela${lado}`] ?? [];
+    const pe = cx + jx;
+    const sola = Math.max(COMPRIMENTO.ponta * Math.sin(pe), -COMPRIMENTO.calcanhar * Math.sin(pe));
+    return (COMPRIMENTO.coxa * Math.cos(cx) + COMPRIMENTO.canela * Math.cos(pe) + sola) * Math.cos(cz);
+  };
+  return COMPRIMENTO.coxa + COMPRIMENTO.canela - Math.max(alcance('D'), alcance('E'));
+}
+
+export function parado(s) {
+  const r = Math.sin(s * 2.4);
+  return {
+    tronco: [0.02 + r * 0.02, 0, 0],
+    cabeca: [-r * 0.02, 0, 0],
+    capa: [0.05 + r * 0.03, 0, 0],
+    bracoD: [0.05 + r * 0.03, 0, -0.12], antebracoD: [-0.25, 0, 0],
+    bracoE: [0.05 + r * 0.03, 0, 0.12], antebracoE: [-0.25, 0, 0],
+    coxaD: [0, 0, -0.04], canelaD: [0, 0, 0],
+    coxaE: [0, 0, 0.04], canelaE: [0, 0, 0]
+  };
+}
+
+// "fase" anda com a distância percorrida: 2π são dois passos
+export function correndo(fase) {
+  const s = Math.sin(fase);
+  const c = Math.cos(fase);
+  return {
+    tronco: [0.2, s * 0.22, 0],
+    cabeca: [-0.14, -s * 0.2, 0],
+    capa: [0.75 + Math.sin(fase * 2) * 0.12, 0, 0],
+    bracoD: [-s * 0.95, 0, -0.14], antebracoD: [-1.35, 0, 0],
+    bracoE: [s * 0.95, 0, 0.14], antebracoE: [-1.35, 0, 0],
+    coxaD: [s * 0.8 - 0.12, 0, 0], canelaD: [0.25 + Math.max(0, -c) * 1.2, 0, 0],
+    coxaE: [-s * 0.8 - 0.12, 0, 0], canelaE: [0.25 + Math.max(0, c) * 1.2, 0, 0]
+  };
+}
+
+// Pronto para lutar: joelhos dobrados e punhos na frente
+export function guarda(s) {
+  const r = Math.sin(s * 4);
+  return {
+    tronco: [0.12 + r * 0.02, -0.35, 0],
+    cabeca: [-0.08, 0.32, 0],
+    capa: [0.12 + r * 0.03, 0, 0],
+    bracoD: [-0.55 + r * 0.05, 0, -0.18], antebracoD: [-1.75, 0, 0],
+    bracoE: [-0.85 - r * 0.05, 0, 0.14], antebracoE: [-1.35, 0, 0],
+    coxaD: [0.3, 0, -0.16], canelaD: [0.42 + r * 0.04, 0, 0],
+    coxaE: [-0.55, 0, 0.12], canelaE: [0.55 + r * 0.04, 0, 0]
+  };
+}
+
+const PREPARO = {
+  tronco: [0.05, -0.85, 0], cabeca: [-0.02, 0.75, 0], capa: [0.3, 0, 0],
+  bracoD: [0.75, 0, -0.35], antebracoD: [-2, 0, 0],
+  bracoE: [-1.1, 0, 0.1], antebracoE: [-0.9, 0, 0],
+  coxaD: [0.1, 0, -0.1], canelaD: [0.7, 0, 0],
+  coxaE: [-0.6, 0, 0.08], canelaE: [0.75, 0, 0]
+};
+const ESTICADO = {
+  tronco: [0.28, 0.75, 0], cabeca: [-0.15, -0.68, 0], capa: [0.75, 0, 0],
+  bracoD: [-1.8, 0, -0.65], antebracoD: [0, 0, 0],
+  bracoE: [0.55, 0, 0.3], antebracoE: [-1.9, 0, 0],
+  coxaD: [0.75, 0, -0.08], canelaD: [0.2, 0, 0],
+  coxaE: [-0.85, 0, 0.08], canelaE: [0.8, 0, 0]
+};
+const ABAIXADO = {
+  tronco: [0.35, 0, 0.5], cabeca: [-0.2, 0, -0.35], capa: [0.4, 0, -0.2],
+  bracoD: [-0.7, 0, -0.7], antebracoD: [-1.5, 0, 0],
+  bracoE: [-0.9, 0, 0.5], antebracoE: [-1.6, 0, 0],
+  coxaD: [-0.75, 0, -0.35], canelaD: [1.25, 0, 0],
+  coxaE: [-0.35, 0, 0.45], canelaE: [0.75, 0, 0]
+};
+
+// Soco com a mão direita, por cima da pose em que o Herói estava
+export function soco(ms, base, t) {
+  if (ms < 0 || ms >= t.fimMs) return base;
+  if (ms < t.preparoMs) return misturar(base, PREPARO, suave(ms / t.preparoMs));
+  if (ms < t.esticadoMs) {
+    const p = (ms - t.preparoMs) / (t.esticadoMs - t.preparoMs);
+    return misturar(PREPARO, ESTICADO, p * p);
+  }
+  if (ms < t.seguraMs) return ESTICADO;
+  return misturar(ESTICADO, base, suave((ms - t.seguraMs) / (t.fimMs - t.seguraMs)));
+}
+
+// Troca as pernas de uma pose pelas de outra, para socar sem parar de correr
+export function comPernasDe(pose, outra, quanto) {
+  const pernas = (p) => ({ coxaD: p.coxaD, canelaD: p.canelaD, coxaE: p.coxaE, canelaE: p.canelaE });
+  return { ...pose, ...misturar(pernas(pose), pernas(outra), quanto) };
+}
+
+export function esquiva(ms, base, t) {
+  if (ms < 0 || ms >= t.fimMs) return base;
+  const quanto = ms < t.seguraMs ? suave(ms / t.entraMs) : 1 - suave((ms - t.seguraMs) / (t.fimMs - t.seguraMs));
+  return misturar(base, ABAIXADO, quanto);
+}

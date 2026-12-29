@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.7 (carrossel de batalha, sem emojis) |
+| Versão | 0.8 (Herói novo, soco no lugar da espada) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -149,7 +149,7 @@ Multiplicadores: crítico 1,5; fraqueza 1,3; resistência 0,7; postura quebrada 
 
 ## 5. Personagens
 
-`[JÁ EXISTE]` Só o Herói, feito com formas simples em código (152 triângulos).
+`[JÁ EXISTE]` Só o Herói, feito em código com 256 triângulos e 4 cabeças de altura. Olhos, cabelo e roupas são pintados na textura. Ele não usa espada: ataca com a mão. As medidas ficam em `src/data/heroi.js`.
 
 | Personagem | Vida | MP | ATQ | Habilidades |
 |---|---|---|---|---|
@@ -250,7 +250,8 @@ O som pode sair atrasado no Android, principalmente com fone Bluetooth. O jogo p
 - Estilo: low poly de blocos, cores vivas e chão quadriculado. `[JÁ EXISTE]`
 - Modelos feitos em código, com meta de até 256 triângulos por personagem. Dispensa programa 3D e computador, o que resolve a maior dificuldade do projeto.
 - `.glb` só se um chefe pedir algo que o código não consiga fazer bem.
-- Falta: animação de andar, de levar dano e de cair. Hoje os personagens deslizam.
+- Animações do Herói: parado, correr, guarda, soco e esquiva. `[JÁ EXISTE]`
+- Falta: animação de parry, de levar dano e de cair.
 - Falta: todo o som.
 - Animações mínimas por inimigo: parado, cada ataque, dano, postura quebrada, morte.
 - Som: 1 música da cidade, 1 de exploração, 2 de combate, 1 de chefe. O som do parry merece mais capricho que todos os outros.
@@ -265,8 +266,8 @@ index.html
 src/
   main.js      cena, batalha, controles e loop (ainda grande: dividir aos poucos)
   combat/      regras puras: defesa, dano, XP
-  core/        relógio do jogo
-  data/        inimigos e grupo
+  core/        relógio do jogo, poses do Herói e contas sem tela
+  data/        inimigos, grupo, sala e medidas do Herói
   render/      modelos e curvatura do mundo
   world/       terreno
 vendor/        Three.js r128 guardado no projeto

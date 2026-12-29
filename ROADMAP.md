@@ -50,12 +50,13 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Exploração sem mostradores, botões, minimapa e paredes
 - [x] Retirar os cristais e o marcador amarelo dos slimes
 - [x] Opções de batalha em carrossel, nomes de cor simples e jogo sem emojis
+- [x] Herói novo de 256 triângulos com textura, sem espada: parado, correr, guarda, soco e esquiva
 - [ ] Som do parry, do golpe e do aviso
 - [ ] Faísca no ponto de contato
 - [ ] Golpe atrasado do Slime Azul e golpe duplo do Slime Vermelho
 - [ ] Decidir cura, MP, derrota, moeda e reaparecimento (GDD, seção 14)
 - [ ] Tela de calibração
-- [ ] Animação de andar, de levar dano e de cair
+- [ ] Animação de parry, de levar dano e de cair
 - [ ] Tirar a batalha de dentro do `main.js`
 
 **Saída:** 5 pessoas jogam sem explicação, entendem o parry em até 3 minutos e pelo menos 3 pedem para jogar de novo.

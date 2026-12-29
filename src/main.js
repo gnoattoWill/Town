@@ -1,13 +1,16 @@
 import { JANELA, avaliarDefesa, calcularToque, toleranciaFinal } from './combat/defesa.js';
 import { danoRecebido, ganharXp } from './combat/regras.js';
 import { lugarNoCarrossel, opcaoNoMeio } from './core/carrossel.js';
+import { comPernasDe, correndo, esquiva, guarda, misturar, parado, soco } from './core/poses.js';
 import { criarRelogio } from './core/relogio.js';
+import { ESQUIVA, SOCO } from './data/heroi.js';
 import { SLIMES } from './data/inimigos.js';
 import { PARTY_INICIAL } from './data/party.js';
 import { SALA } from './data/sala.js';
 import { BLOCO, LADO, MEIA_SALA, acharNaPlanta, podeAndar } from './world/terreno.js';
 import { rollingLogUniforms, applyRollingLogShader } from './render/rollingLog.js';
-import { buildHeroMesh, buildSlimeMesh, descartar } from './render/modelos.js';
+import { criarHeroi, posar } from './render/heroi.js';
+import { buildSlimeMesh, descartar } from './render/modelos.js';
 
 const THREE = globalThis.THREE;
 
@@ -128,9 +131,9 @@ window.addEventListener('DOMContentLoaded', () => {
     overworldGroup.add(ground);
 
     // ============================================================
-    // 5. PERSONAGEM PRINCIPAL (Herói <= 256 tri)
+    // 5. PERSONAGEM PRINCIPAL (Herói, 256 tri)
     // ============================================================
-    const player = buildHeroMesh();
+    const player = criarHeroi();
     overworldGroup.add(player);
 
     // ============================================================
@@ -158,7 +161,7 @@ window.addEventListener('DOMContentLoaded', () => {
     battleGround.receiveShadow = true;
     battleRoom.add(battleGround);
 
-    const battleHero = buildHeroMesh();
+    const battleHero = criarHeroi();
     battleHero.position.set(-4.2, 0, 0);
     battleHero.rotation.y = Math.PI / 2;
     battleRoom.add(battleHero);
@@ -224,25 +227,25 @@ window.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => el.remove(), 920);
     }
 
-    function playSlash180Animation(heroMesh, onSweepMid) {
-      const pivot = heroMesh.getObjectByName('SlashPivot');
-      const arc = heroMesh.getObjectByName('SlashArc');
-      if (!pivot) return Promise.resolve();
+    // Soco do Herói. O braço se move em moverHeroi(); aqui fica o momento em que acerta.
+    async function animarSoco(heroi, aoAcertar) {
+      heroi.userData.soco = relogio.agora();
+      let acertou = false;
+      await animar(520, (t) => {
+        if (!acertou && t >= 0.45) {
+          acertou = true;
+          if (aoAcertar) aoAcertar();
+        }
+      });
+      await relogio.esperar(260);
+    }
 
-      return (async () => {
-        if (arc) arc.visible = true;
-        let midFired = false;
-        await animar(520, (t) => {
-          pivot.rotation.y = -Math.PI / 2 + Math.PI * t;
-          if (!midFired && t >= 0.45) {
-            midFired = true;
-            if (onSweepMid) onSweepMid();
-          }
-        });
-        await relogio.esperar(260);
-        pivot.rotation.y = 0;
-        if (arc) arc.visible = false;
-      })();
+    // Põe o Herói na pose deste instante: a de base e, por cima, o golpe ou a esquiva
+    function moverHeroi(heroi, base, correndoQuanto = 0) {
+      const desde = (inicio) => (inicio === null ? -1 : relogio.agora() - inicio);
+      const { soco: socoEm, esquiva: esquivaEm } = heroi.userData;
+      const golpe = comPernasDe(soco(desde(socoEm), base, SOCO), base, correndoQuanto);
+      posar(heroi, esquiva(desde(esquivaEm), golpe, ESQUIVA));
     }
 
     // Com o celular em pé a tela é estreita: a câmera recua e sobe para caber o grupo inteiro.
@@ -548,7 +551,7 @@ window.addEventListener('DOMContentLoaded', () => {
           alvo: target.homePos,
           doJogador: true,
           aoAvancar: () => {
-            playSlash180Animation(member.mesh);
+            animarSoco(member.mesh);
           },
           aoImpacto: () => {
             target.hp = Math.max(0, target.hp - dmg);
@@ -618,6 +621,7 @@ window.addEventListener('DOMContentLoaded', () => {
                   ? 'Esquiva perfeita! Nesse tempo, o parry também acerta.'
                   : `${victim.name} esquivou!`;
                 const lado = victim.homePos.z >= 0 ? 0.55 : -0.55;
+                victim.mesh.userData.esquiva = relogio.agora();
                 animar(280, (p) => {
                   victim.mesh.position.z = victim.homePos.z + (p < 1 ? lado : 0);
                 });
@@ -643,7 +647,7 @@ window.addEventListener('DOMContentLoaded', () => {
               alvo: en.homePos,
               doJogador: true,
               aoAvancar: () => {
-                playSlash180Animation(victim.mesh);
+                animarSoco(victim.mesh);
               },
               aoImpacto: () => {
                 en.hp = Math.max(0, en.hp - counterDmg);
@@ -805,7 +809,7 @@ window.addEventListener('DOMContentLoaded', () => {
         return;
       state.isOverworldAttacking = true;
 
-      playSlash180Animation(player, () => {
+      animarSoco(player, () => {
         const forward = new THREE.Vector3(Math.sin(state.playerAngle), 0, Math.cos(state.playerAngle));
         for (const en of enemies) {
           if (relogio.agora() < en.cooldownUntil) continue;
@@ -938,6 +942,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // 10. LOOP PRINCIPAL
     // ============================================================
     let elapsedTotal = 0;
+    const corrida = { fase: 0, quanto: 0 }; // quanto: 0 parado, 1 correndo
 
     function animate(now) {
       requestAnimationFrame(animate);
@@ -960,8 +965,9 @@ window.addEventListener('DOMContentLoaded', () => {
           if (state.keys.s) my += 1;
 
           const inputLen = Math.hypot(mx, my);
+          const andando = inputLen > 0.08 && !state.isTransitioningToBattle;
 
-          if (inputLen > 0.08 && !state.isTransitioningToBattle) {
+          if (andando) {
             const nx = mx / Math.max(1, inputLen);
             const nz = my / Math.max(1, inputLen);
             const stepDist = state.moveSpeed * dt;
@@ -973,10 +979,13 @@ window.addEventListener('DOMContentLoaded', () => {
             if (podeAndar(state.playerPos.x, nextZ)) state.playerPos.z = nextZ;
 
             state.playerAngle = Math.atan2(nx, nz);
+            corrida.fase += Math.hypot(nx, nz) * stepDist * 2.1;
           }
           player.rotation.y = state.playerAngle;
 
           player.position.set(state.playerPos.x, 0, state.playerPos.z);
+          corrida.quanto += ((andando ? 1 : 0) - corrida.quanto) * Math.min(1, dt * 12);
+          moverHeroi(player, misturar(parado(elapsedTotal), correndo(corrida.fase), corrida.quanto), corrida.quanto);
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
 
@@ -1027,6 +1036,8 @@ window.addEventListener('DOMContentLoaded', () => {
           }
 
         } else {
+          moverHeroi(battleHero, guarda(elapsedTotal));
+
           // Parada durante a luta toda
           camera.position.copy(cameraBatalha().pos);
           camera.lookAt(cameraBatalha().lookAt);
