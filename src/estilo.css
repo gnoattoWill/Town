@@ -118,6 +118,34 @@ canvas {
   transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
+#battle-actions {
+  position: fixed;
+  right: 0;
+  bottom: calc(136px + env(safe-area-inset-bottom));
+  width: 156px;
+  height: 172px;
+  pointer-events: auto;
+  touch-action: none;
+}
+#battle-actions button {
+  position: absolute;
+  top: 60px; /* o meio; cada uma se afasta dele pelo main.js */
+  right: 0;
+  width: 144px;
+  height: 52px;
+  border: none;
+  color: #ffffff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  transform-origin: right center;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.3);
+}
+#battle-actions .no-meio { box-shadow: 0 0 0 3px #ffffff, 0 4px 12px rgba(15, 23, 42, 0.4); }
+@media (orientation: landscape) {
+  #battle-actions { bottom: calc(50% - 86px); }
+}
+
 .enemy-overhead-hp {
   position: fixed;
   z-index: 31;

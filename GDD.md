@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.6 (sem cristais) |
+| Versão | 0.7 (carrossel de batalha, sem emojis) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -167,9 +167,9 @@ Cada nível dá +15 de vida, +5 de MP e +4 de ataque.
 
 | Inimigo | Vida | ATQ | XP | Golpe próprio `[PROPOSTA]` |
 |---|---|---|---|---|
-| Slime Esmeralda | 48 | 12 | 20 | Um golpe simples: ensina o tempo básico |
-| Slime Cobalto | 58 | 15 | 26 | Demora mais para saltar: castiga quem toca cedo |
-| Slime Rubi | 66 | 18 | 32 | Dois golpes seguidos |
+| Slime Verde | 48 | 12 | 20 | Um golpe simples: ensina o tempo básico |
+| Slime Azul | 58 | 15 | 26 | Demora mais para saltar: castiga quem toca cedo |
+| Slime Vermelho | 66 | 18 | 32 | Dois golpes seguidos |
 
 Depois: um inimigo por bioma (campo, deserto, floresta) e um chefe com 2 fases que junta tudo.
 
@@ -221,6 +221,8 @@ Para a 1.0, haverá um **único** mapa grande, com a cidade e as três áreas de
 
 - Orientação: em pé, jogável com uma mão `[PROPOSTA]`. O protótipo já foi desenhado assim; deitado também funciona.
 - Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom. `[JÁ EXISTE]`
+- Batalha: as opções (Atacar, Feroz, Defender, Fugir) ficam em um carrossel na direita da tela. Deslizar gira, tocar na do meio usa, e tocar em outra traz para o meio. Cada batalha começa em Atacar. `[JÁ EXISTE]`
+- O jogo não usa emojis, e as cores têm nomes simples (verde, azul, vermelho).
 - Gestos de defesa não devem começar nas bordas usadas pelo Android.
 - Respeitar o recorte da câmera (`env(safe-area-inset-*)`).
 - Botão Voltar do Android: abre a pausa, nunca fecha o jogo direto.

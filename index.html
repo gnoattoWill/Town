@@ -28,20 +28,14 @@
     <div class="flex flex-col gap-2 max-w-md w-full mx-auto">
       <div id="battle-targets" class="flex flex-wrap justify-center gap-1.5 pointer-events-auto" style="display: none;"></div>
       <div id="battle-player-panel" class="pointer-events-auto"></div>
-      <div id="battle-actions" class="grid grid-cols-2 gap-2 pointer-events-auto">
-        <button id="btn-attack" class="bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm py-3 shadow-lg active:scale-95 transition">
-          ⚔️ Atacar
-        </button>
-        <button id="btn-skill" class="bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm py-3 shadow-lg active:scale-95 transition">
-          🔥 Feroz (10 MP)
-        </button>
-        <button id="btn-defend" class="bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-sm py-3 shadow-lg active:scale-95 transition">
-          🛡️ Defender
-        </button>
-        <button id="btn-flee" class="bg-slate-700 hover:bg-slate-800 text-white font-extrabold text-sm py-3 shadow-lg active:scale-95 transition">
-          💨 Fugir
-        </button>
-      </div>
+    </div>
+
+    <!-- Carrossel: deslizar gira, tocar na opção do meio usa -->
+    <div id="battle-actions">
+      <button data-acao="attack" class="bg-rose-600">Atacar</button>
+      <button data-acao="skill" class="bg-amber-500">Feroz (10 MP)</button>
+      <button data-acao="defend" class="bg-sky-600">Defender</button>
+      <button data-acao="flee" class="bg-slate-700">Fugir</button>
     </div>
   </div>
 
@@ -55,7 +49,7 @@
   <!-- UI reativa estilo Expedition 33 (Indicador no topo + gestos na tela) -->
   <div id="reaction-ui">
     <div id="reaction-timing-bar"><div id="reaction-timing-fill"></div></div>
-    <div id="reaction-hint">Toque: PARRY • Deslize ↓: ESQUIVA</div>
+    <div id="reaction-hint">Toque: PARRY • Deslize para baixo: ESQUIVA</div>
   </div>
 
   <script src="vendor/three.min.js"></script>

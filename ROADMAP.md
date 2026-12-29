@@ -49,9 +49,10 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Chão quadriculado sem biomas e câmera parada na batalha
 - [x] Exploração sem mostradores, botões, minimapa e paredes
 - [x] Retirar os cristais e o marcador amarelo dos slimes
+- [x] Opções de batalha em carrossel, nomes de cor simples e jogo sem emojis
 - [ ] Som do parry, do golpe e do aviso
 - [ ] Faísca no ponto de contato
-- [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi
+- [ ] Golpe atrasado do Slime Azul e golpe duplo do Slime Vermelho
 - [ ] Decidir cura, MP, derrota, moeda e reaparecimento (GDD, seção 14)
 - [ ] Tela de calibração
 - [ ] Animação de andar, de levar dano e de cair

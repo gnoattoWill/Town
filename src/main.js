@@ -1,5 +1,6 @@
 import { JANELA, avaliarDefesa, calcularToque, toleranciaFinal } from './combat/defesa.js';
 import { danoRecebido, ganharXp } from './combat/regras.js';
+import { lugarNoCarrossel, opcaoNoMeio } from './core/carrossel.js';
 import { criarRelogio } from './core/relogio.js';
 import { SLIMES } from './data/inimigos.js';
 import { PARTY_INICIAL } from './data/party.js';
@@ -184,10 +185,6 @@ window.addEventListener('DOMContentLoaded', () => {
     const reactionUi = document.getElementById('reaction-ui');
     const reactionTimingFill = document.getElementById('reaction-timing-fill');
 
-    const btnAttack = document.getElementById('btn-attack');
-    const btnSkill = document.getElementById('btn-skill');
-    const btnDefend = document.getElementById('btn-defend');
-    const btnFlee = document.getElementById('btn-flee');
 
     // Animações ligadas ao relógio do jogo: param junto com a pausa e o hit stop.
     const animacoes = new Set();
@@ -384,6 +381,7 @@ window.addEventListener('DOMContentLoaded', () => {
         rollingLogUniforms.uCurve.value = 0;
 
         battleHud.classList.add('active');
+        desenharCarrossel(0);
 
         for (const old of this.activeEnemies) {
           battleRoom.remove(old.mesh);
@@ -708,10 +706,63 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     };
 
-    btnAttack.addEventListener('click', () => battleSystem.performPartyAction('attack'));
-    btnSkill.addEventListener('click', () => battleSystem.performPartyAction('skill'));
-    btnDefend.addEventListener('click', () => battleSystem.performPartyAction('defend'));
-    btnFlee.addEventListener('click', () => battleSystem.performPartyAction('flee'));
+    // Carrossel de opções na direita da tela
+    const CARROSSEL = { passoPx: 56, recuoPx: 14, encolhe: 0.16, giroMs: 140, arrastePx: 8, puxaoPx: 18 };
+    const opcoes = [...battleActions.children];
+    const carrossel = { posicao: 0, giro: 0, dedo: null, arrastou: false };
+
+    function desenharCarrossel(posicao) {
+      carrossel.posicao = posicao;
+      const meio = opcaoNoMeio(posicao, opcoes.length);
+      opcoes.forEach((botao, i) => {
+        const lugar = lugarNoCarrossel(i, posicao, opcoes.length);
+        const longe = Math.abs(lugar);
+        botao.style.transform = `translate(${longe * CARROSSEL.recuoPx}px, ${lugar * CARROSSEL.passoPx}px) scale(${1 - longe * CARROSSEL.encolhe})`;
+        botao.style.opacity = Math.max(0, longe <= 1 ? 1 - longe * 0.35 : 0.65 * (2 - longe) - 0.1);
+        botao.style.zIndex = i === meio ? 1 : 0;
+        botao.style.pointerEvents = longe > 1.4 ? 'none' : '';
+        botao.classList.toggle('no-meio', i === meio);
+      });
+    }
+    function girarCarrossel(ate) {
+      const de = carrossel.posicao;
+      const este = ++carrossel.giro; // um giro novo cancela o anterior
+      animar(CARROSSEL.giroMs, (p) => {
+        if (este === carrossel.giro) desenharCarrossel(de + (ate - de) * p * (2 - p));
+      });
+    }
+    battleActions.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary) return;
+      carrossel.giro++;
+      carrossel.arrastou = false;
+      carrossel.dedo = { id: e.pointerId, y: e.clientY, de: carrossel.posicao };
+    });
+    window.addEventListener('pointermove', (e) => {
+      const { dedo } = carrossel;
+      if (dedo?.id !== e.pointerId) return;
+      const andou = dedo.y - e.clientY;
+      if (Math.abs(andou) > CARROSSEL.arrastePx) carrossel.arrastou = true;
+      if (carrossel.arrastou) desenharCarrossel(dedo.de + andou / CARROSSEL.passoPx);
+    });
+    function soltarCarrossel(e) {
+      const { dedo } = carrossel;
+      if (dedo?.id !== e.pointerId) return;
+      carrossel.dedo = null;
+      // Um puxão curto já passa uma opção
+      const andou = dedo.y - e.clientY;
+      let ate = Math.round(carrossel.posicao);
+      if (carrossel.arrastou && ate === Math.round(dedo.de) && Math.abs(andou) > CARROSSEL.puxaoPx) ate += Math.sign(andou);
+      if (ate !== carrossel.posicao) girarCarrossel(ate);
+    }
+    window.addEventListener('pointerup', soltarCarrossel);
+    window.addEventListener('pointercancel', soltarCarrossel);
+    battleActions.addEventListener('click', (e) => {
+      const i = opcoes.indexOf(e.target.closest('button'));
+      if (i < 0 || carrossel.arrastou) return; // o arraste termina com um clique, que não conta
+      const lugar = lugarNoCarrossel(i, Math.round(carrossel.posicao), opcoes.length);
+      if (lugar === 0) battleSystem.performPartyAction(opcoes[i].dataset.acao);
+      else girarCarrossel(Math.round(carrossel.posicao) + lugar);
+    });
 
     // Gestos de reação: toque = PARRY, deslizar para baixo = ESQUIVA.
     // O tempo é o de quando o dedo ENCOSTA; o gesto só decide qual é a ação.
