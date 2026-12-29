@@ -130,13 +130,6 @@ export function buildSlimeMesh(color, applyShader = true) {
 
   group.add(body);
 
-  const indMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-  if (applyShader) applyRollingLogShader(indMat);
-  const ind = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), indMat);
-  ind.name = 'Indicator';
-  ind.position.y = 1.55;
-  group.add(ind);
-
   return group;
 }
 

@@ -48,7 +48,7 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Debug room no lugar do mapa, só o Herói no grupo e interface sem cantos arredondados
 - [x] Chão quadriculado sem biomas e câmera parada na batalha
 - [x] Exploração sem mostradores, botões, minimapa e paredes
-- [x] Retirar os cristais
+- [x] Retirar os cristais e o marcador amarelo dos slimes
 - [ ] Som do parry, do golpe e do aviso
 - [ ] Faísca no ponto de contato
 - [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi

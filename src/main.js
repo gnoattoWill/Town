@@ -400,8 +400,6 @@ window.addEventListener('DOMContentLoaded', () => {
           const homePos = new THREE.Vector3(4.2, 0, zSlots[i]);
           mesh.position.copy(homePos);
           mesh.rotation.y = -Math.PI / 2;
-          const ind = mesh.getObjectByName('Indicator');
-          if (ind) ind.visible = false;
           battleRoom.add(mesh);
 
           const hpEl = document.createElement('div');
@@ -945,17 +943,12 @@ window.addEventListener('DOMContentLoaded', () => {
 
           for (const en of enemies) {
             const body = en.mesh.getObjectByName('SlimeBody');
-            const ind = en.mesh.getObjectByName('Indicator');
             const hop = Math.sin(elapsedTotal * 4.2 + en.phase);
             if (body) {
               const sY = 0.9 + Math.max(0, hop) * 0.22;
               const sXZ = 1 / Math.sqrt(sY);
               body.scale.set(sXZ, sY, sXZ);
               body.position.y = Math.max(0, hop) * 0.22;
-            }
-            if (ind) {
-              ind.rotation.y += dt * 2.5;
-              ind.position.y = 1.55 + Math.sin(elapsedTotal * 3 + en.phase) * 0.12;
             }
 
             const dx = state.playerPos.x - en.baseX;
