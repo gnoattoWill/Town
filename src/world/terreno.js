@@ -1,15 +1,16 @@
 // O mundo é uma ilha dentro de um quadrado, com mar em toda a volta. Funções puras.
 import { BIOMAS, CONE } from '../data/biomas.js';
+import { PONTOS_DE_DESCANSO, RAIO_PLANO } from '../data/descanso.js';
 
-export const GRADE = 112;
+export const GRADE = 160;
 export const CELULA = 150 / 64;
-export const WORLD_SIZE = GRADE * CELULA; // 262,5
+export const WORLD_SIZE = GRADE * CELULA; // 375
 export const HALF_WORLD = WORLD_SIZE / 2;
 
 export const distanciaNoMundo = (x1, z1, x2, z2) => Math.hypot(x1 - x2, z1 - z2);
 
 // ------------------------------------------------------------
-// Blocos: o mundo é uma grade de 112 x 112 células. Cada uma tem um nível inteiro de altura
+// Blocos: o mundo é uma grade de 160 x 160 células. Cada uma tem um nível inteiro de altura
 // e pode ser rampa, quando algum canto sobe até o nível da vizinha.
 // ------------------------------------------------------------
 export const ALTURA_NIVEL = 0.7;
@@ -37,7 +38,7 @@ function relevo(wx, wz) {
 
   // Longe do centro o relevo afunda até virar mar. O contorno ondula, para a costa ter baías e pontas.
   const angulo = Math.atan2(wz, wx);
-  const raio = 115 + 6 * Math.sin(angulo * 3 + 0.7) + 5 * Math.sin(angulo * 5 + 2.1) + 2.5 * Math.sin(angulo * 9);
+  const raio = 165 + 8 * Math.sin(angulo * 3 + 0.7) + 6 * Math.sin(angulo * 5 + 2.1) + 4 * Math.sin(angulo * 9);
   const costa = Math.hypot(wx, wz) / raio;
   // Perto da borda da grade o fundo desce de vez, para emendar com o mar aberto
   const borda = Math.max(0, Math.max(Math.abs(wx), Math.abs(wz)) - (HALF_WORLD - 13)) / 10;
@@ -80,9 +81,20 @@ function criarCelula(cx, cz) {
   // Em volta do ponto inicial e da fogueira o chão é plano e sobe aos poucos
   nivelTerra = Math.min(nivelTerra, Math.max(0, Math.floor((dOrigin - 11) / CELULA)));
 
+  // As outras fogueiras ficam num pedaço plano, e o chão em volta se ajusta a ele aos poucos
+  let plano = dOrigin < 9;
+  for (const p of PONTOS_DE_DESCANSO.slice(1)) {
+    const d = Math.hypot(wx - p.x, wz - p.z);
+    const folga = Math.max(0, Math.ceil((d - RAIO_PLANO) / CELULA));
+    nivelTerra = Math.max(p.nivel - folga, Math.min(p.nivel + folga, nivelTerra));
+    if (d < RAIO_PLANO) plano = true;
+  }
+
   let type = 'land';
   let nivel = nivelTerra;
-  if (h < -0.18 && dOrigin > 9) {
+  if (plano) {
+    // Nem água nem montanha
+  } else if (h < -0.18) {
     type = 'ocean';
     nivel = Math.max(NIVEL_MAR_FUNDO, -1 - Math.floor((-0.18 - h) / 0.12));
   } else if (riverDist < 0.055 && h < 0.5 && dOrigin > 7.5) {
@@ -109,7 +121,7 @@ function criarCelula(cx, cz) {
     const escorre = Math.abs(Math.sin(Math.atan2(wz - CONE.z, wx - CONE.x) * 1.5 + 0.8)) < 0.13;
     congelado = false;
     type = doCone < CONE.cratera || escorre ? 'lava' : 'mountain';
-    nivel = NIVEL_MONTANHA - 2 + Math.floor((CONE.raio - Math.max(doCone, CONE.cratera)) / 1.7);
+    nivel = NIVEL_MONTANHA - 2 + Math.floor((CONE.raio - Math.max(doCone, CONE.cratera)) / 1.9);
     if (doCone < CONE.cratera) nivel -= 2;
   }
   const walkable = type === 'land' || type === 'river';
@@ -263,7 +275,7 @@ export function createBiomeColor(info, gx, gy) {
   if (info.type === 'mountain') {
     if (info.biome === 'gelo') return cor(112, 126, 146);
     if (info.biome === 'vulcao') return cor(34, 26, 30);
-    return info.nivel >= NIVEL_MONTANHA + 2 ? cor(112, 118, 128) : cor(62, 70, 82);
+    return info.nivel >= NIVEL_MONTANHA + 2 ? cor(80, 87, 98) : cor(62, 70, 82);
   }
   if (info.biome === 'gelo') return cor(136, 150, 168);
   if (info.biome === 'vulcao') return cor(70, 57, 60);

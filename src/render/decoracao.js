@@ -1,9 +1,10 @@
 // Árvores e cactos. Cada tipo é desenhado de uma vez só, com todas as suas cópias.
 import { applyRollingLogShader } from './rollingLog.js';
-import { DECORACOES } from '../world/decoracao.js';
+import { juntar, peca as pecaSolta } from './pecas.js';
+import { DECORACOES, plantasEmVolta } from '../world/decoracao.js';
 const THREE = globalThis.THREE;
 
-const peca = (geo, cor, x, y, z = 0, giro = 0) => ({ geo: geo.rotateZ(giro).translate(x, y, z), cor });
+const peca = (geo, cor, x, y, z = 0, giro = 0) => pecaSolta(geo, cor, [x, y, z], [0, 0, giro]);
 
 const MODELOS = {
   arvore: () => [
@@ -37,42 +38,52 @@ const MODELOS = {
   ]
 };
 
-// Junta as peças em uma geometria só, com a cor guardada nos vértices.
-function juntar(pecas) {
-  const posicoes = [];
-  const cores = [];
-  for (const { geo, cor } of pecas) {
-    const g = geo.toNonIndexed();
-    const c = new THREE.Color(cor);
-    posicoes.push(...g.attributes.position.array);
-    for (let i = 0; i < g.attributes.position.count; i++) cores.push(c.r, c.g, c.b);
-    g.dispose();
-    geo.dispose();
-  }
-  const junta = new THREE.BufferGeometry();
-  junta.setAttribute('position', new THREE.Float32BufferAttribute(posicoes, 3));
-  junta.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
-  junta.computeVertexNormals();
-  return junta;
-}
-
+// Devolve { grupo, atualizar(px, pz) }. Chamar atualizar a cada quadro: só refaz a lista depois de alguns passos.
+const PASSO_PARA_REFAZER = 5;
 export function criarDecoracao() {
   const grupo = new THREE.Group();
   const material = applyRollingLogShader(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const boneco = new THREE.Object3D();
-  for (const tipo of Object.keys(MODELOS)) {
-    const itens = DECORACOES.filter((d) => d.tipo === tipo);
-    const mesh = new THREE.InstancedMesh(juntar(MODELOS[tipo]()), material, itens.length);
-    itens.forEach((d, i) => {
-      boneco.position.set(d.x, d.y, d.z);
-      boneco.rotation.y = d.giro;
-      boneco.scale.setScalar(d.escala);
-      boneco.updateMatrix();
-      mesh.setMatrixAt(i, boneco.matrix);
-    });
-    mesh.castShadow = true;
-    mesh.frustumCulled = false; // as cópias estão espalhadas pela ilha toda
+  const matrizes = new Map(DECORACOES.map((d) => {
+    boneco.position.set(d.x, d.y, d.z);
+    boneco.rotation.y = d.giro;
+    boneco.scale.setScalar(d.escala);
+    boneco.updateMatrix();
+    return [d, boneco.matrix.clone()];
+  }));
+
+  const criar = (geo, quantas, sombra) => {
+    const mesh = new THREE.InstancedMesh(geo, material, quantas);
+    mesh.castShadow = sombra;
+    mesh.frustumCulled = false; // as cópias estão espalhadas
     grupo.add(mesh);
+    return mesh;
+  };
+  const tipos = {};
+  for (const tipo of Object.keys(MODELOS)) {
+    const quantas = DECORACOES.filter((d) => d.tipo === tipo).length;
+    const geo = juntar(MODELOS[tipo]());
+    tipos[tipo] = { perto: criar(geo, quantas, true), longe: criar(geo, quantas, false) };
   }
-  return grupo;
+
+  let ultimoX = Infinity;
+  let ultimoZ = Infinity;
+  function atualizar(px, pz) {
+    if (Math.hypot(px - ultimoX, pz - ultimoZ) < PASSO_PARA_REFAZER) return;
+    ultimoX = px;
+    ultimoZ = pz;
+    const plantas = plantasEmVolta(px, pz);
+    for (const faixa of ['perto', 'longe']) {
+      for (const t of Object.values(tipos)) t[faixa].count = 0;
+      for (const d of plantas[faixa]) {
+        const mesh = tipos[d.tipo][faixa];
+        mesh.setMatrixAt(mesh.count++, matrizes.get(d));
+      }
+      for (const t of Object.values(tipos)) {
+        t[faixa].visible = t[faixa].count > 0;
+        t[faixa].instanceMatrix.needsUpdate = true;
+      }
+    }
+  }
+  return { grupo, atualizar };
 }

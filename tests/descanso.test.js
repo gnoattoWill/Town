@@ -8,7 +8,8 @@ import {
   recuperarMpDoAtaque
 } from '../src/combat/descanso.js';
 import { DISTANCIA_SEGURA, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from '../src/data/descanso.js';
-import { SLIMES } from '../src/data/inimigos.js';
+import { BIOMAS } from '../src/data/biomas.js';
+import { INIMIGOS, inimigosDoBioma } from '../src/data/inimigos.js';
 import { distanciaNoMundo, getTerrainInfoAt } from '../src/world/terreno.js';
 
 const grupo = () => [
@@ -56,9 +57,9 @@ test('perder enche a vida, mantém o MP e não revive os vencidos', () => {
   assert.deepEqual([i[1].baseX, i[1].baseZ], [-20, 15]);
 });
 
-test('todo slime dá cristais e a recompensa soma o grupo vencido', () => {
-  assert.ok(SLIMES.every((s) => Number.isInteger(s.cristais) && s.cristais > 0));
-  assert.deepEqual(recompensa(SLIMES), { xp: 78, cristais: 6 });
+test('todo inimigo dá cristais e a recompensa soma o grupo vencido', () => {
+  assert.ok(INIMIGOS.every((s) => Number.isInteger(s.cristais) && s.cristais > 0));
+  assert.deepEqual(recompensa(INIMIGOS.slice(0, 3)), { xp: 78, cristais: 6 });
 });
 
 test('a fogueira fica em lugar acessível e o grupo acorda ao lado dela', () => {
@@ -68,4 +69,19 @@ test('a fogueira fica em lugar acessível e o grupo acorda ao lado dela', () => 
     assert.ok(distanciaNoMundo(p.x, p.z, p.chegadaX, p.chegadaZ) < RAIO_DESCANSO);
   }
   assert.ok(DISTANCIA_SEGURA - RAIO_DESCANSO >= 7);
+});
+
+test('cada bioma tem uma fogueira, no próprio bioma', () => {
+  assert.deepEqual(PONTOS_DE_DESCANSO.map((p) => p.bioma).sort(), Object.keys(BIOMAS).sort());
+  for (const p of PONTOS_DE_DESCANSO) assert.equal(getTerrainInfoAt(p.x, p.z).biome, p.bioma);
+});
+
+test('cada bioma tem pelo menos dois inimigos, com tempo para o jogador reagir', () => {
+  for (const nome of Object.keys(BIOMAS)) assert.ok(inimigosDoBioma(nome).length >= 2, nome);
+  assert.equal(new Set(INIMIGOS.map((i) => i.name)).size, INIMIGOS.length);
+  for (const i of INIMIGOS) {
+    assert.ok(BIOMAS[i.bioma], i.name);
+    // A janela de esquiva abre 360 ms antes do impacto: o aviso vem sempre antes dela
+    assert.ok(i.golpe.preparoMs + i.golpe.avancoMs >= 480, i.name);
+  }
 });

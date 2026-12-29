@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.9 (gelo, vulcão e mapa maior) |
+| Versão | 0.10 (inimigos e fogueiras por bioma) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -176,19 +176,32 @@ Cada nível dá +15 de vida, +5 de MP e +4 de ataque.
 
 ## 6. Inimigos
 
-`[JÁ EXISTE]` Três slimes, em grupos de 1 a 3. Hoje mudam só cor e números:
+`[JÁ EXISTE]` Doze inimigos, em grupos de 1 a 3, sempre do mesmo bioma. Cada um tem o seu desenho, a sua força e o seu tempo de golpe:
 
-| Inimigo | Vida | ATQ | XP | Cristais | Golpe próprio `[PROPOSTA]` |
-|---|---|---|---|---|---|
-| Slime Esmeralda | 48 | 12 | 20 | 1 | Um golpe simples: ensina o tempo básico |
-| Slime Cobalto | 58 | 15 | 26 | 2 | Demora mais para saltar: castiga quem toca cedo |
-| Slime Rubi | 66 | 18 | 32 | 3 | Dois golpes seguidos |
+| Bioma | Inimigo | Vida | ATQ | XP | Cristais | Preparo (ms) | Avanço (ms) |
+|---|---|---|---|---|---|---|---|
+| Campo | Slime Esmeralda | 48 | 12 | 20 | 1 | 400 | 260 |
+| Campo | Slime Cobalto | 58 | 15 | 26 | 2 | 400 | 260 |
+| Campo | Slime Rubi | 66 | 18 | 32 | 3 | 400 | 260 |
+| Campo | Javali Bravo | 62 | 16 | 28 | 2 | 560 | 200 |
+| Deserto | Escorpião Dourado | 64 | 18 | 34 | 3 | 300 | 260 |
+| Deserto | Cacto Andante | 84 | 15 | 36 | 3 | 620 | 320 |
+| Floresta | Lobo Cinzento | 62 | 20 | 36 | 3 | 280 | 220 |
+| Floresta | Cogumelo Pulão | 78 | 16 | 36 | 3 | 480 | 380 |
+| Gelo | Pinguim Bravo | 72 | 21 | 42 | 4 | 360 | 240 |
+| Gelo | Golem de Gelo | 120 | 24 | 58 | 5 | 760 | 340 |
+| Vulcão | Morcego de Brasa | 66 | 25 | 50 | 4 | 260 | 300 |
+| Vulcão | Siri de Magma | 110 | 23 | 56 | 5 | 520 | 280 |
 
-Depois: um inimigo por bioma (campo, deserto, floresta) e um chefe com 2 fases que junta tudo.
+- Preparo é o tempo em que o inimigo se encolhe; avanço, do salto ao impacto. Preparo longo castiga quem toca cedo; preparo curto pede reflexo.
+- Campo é o bioma mais fácil; gelo e vulcão são os mais fortes.
+- Todos dão um golpe só por turno. `[PROPOSTA]` Slime Cobalto com golpe atrasado, Slime Rubi com golpe duplo e um golpe especial para cada bioma.
+
+Depois: mais inimigos por bioma e um chefe com 2 fases que junta tudo.
 
 ### Golpes definidos em dados
 
-O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem mexer na lógica. Hoje cada slime tem `preparoMs` e `avancoMs` em `src/data/inimigos.js`. Formato previsto para sequências:
+O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem mexer na lógica. Hoje cada inimigo tem `preparoMs` e `avancoMs` em `src/data/inimigos.js`. Formato previsto para sequências:
 
 ```json
 {
@@ -208,25 +221,25 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 - Cada personagem tem de 6 a 8 habilidades e equipa 4.
 - Equipamentos: arma e 2 amuletos. Amuletos mudam o estilo de jogo (ex.: "parry cura 5% da vida").
 - Uma única moeda, ganha jogando.
-- Cristais: 18 espalhados pelo mapa, que não voltam, e mais os de cada slime vencido (seção 6). Fugir não dá cristais. `[JÁ EXISTE]`
+- Cristais: 80 espalhados pelo mapa, que não voltam, e mais os de cada inimigo vencido (seção 6). Fugir não dá cristais. `[JÁ EXISTE]`
 - `[DECIDIR]` Em que gastar os cristais: hoje só se acumulam e se perdem na derrota.
 - Evolução ajuda, mas não substitui habilidade: evitar exigir repetição de batalhas.
 
 ### Descanso e derrota `[JÁ EXISTE]`
 
-**Descansar:** perto da fogueira do acampamento, ao lado do ponto inicial, aparece o botão Descansar.
+**Descansar:** há uma fogueira em cada bioma. Perto dela aparece o botão Descansar. A do campo é o acampamento, ao lado do ponto inicial.
 
 - Enche vida e MP do grupo todo, inclusive de quem caiu.
-- Todos os slimes vencidos reaparecem. É o preço do descanso.
+- Todos os inimigos vencidos reaparecem. É o preço do descanso.
 - A fogueira vira o último descanso do grupo.
 
 **Perder:** quando o grupo inteiro cai, ele acorda ao lado do último descanso.
 
 - Vida cheia. O MP fica como estava.
 - Perde 20% dos cristais, arredondando para baixo: com menos de 5, não perde nenhum.
-- Os slimes vencidos continuam vencidos: só o descanso os traz de volta.
+- Os inimigos vencidos continuam vencidos: só o descanso os traz de volta.
 
-Antes do primeiro descanso, vale a fogueira do acampamento. Nos dois casos, os slimes que perseguiam o grupo voltam ao lugar de origem, e nenhum nasce perto da fogueira.
+Antes do primeiro descanso, vale a fogueira do acampamento. Nos dois casos, os inimigos que perseguiam o grupo voltam ao lugar de origem, e nenhum nasce perto de uma fogueira. O chão em volta delas é plano.
 
 Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.js`.
 
@@ -242,9 +255,9 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 
 **Tamanho da versão 1.0** `[PROPOSTA]`: 1 cidade, 3 áreas, 3 personagens, 10 a 12 inimigos, 3 chefes, 3 a 5 horas.
 
-**Exploração** `[JÁ EXISTE]`: uma ilha dentro de um quadrado de 262 × 262, cercada de mar até o horizonte, com curvatura ("rolling log"). O mundo não se repete: o mar é o limite. Tem campo no centro e no sul, deserto a oeste, floresta a leste, gelo ao norte e vulcão a nordeste, com rios, mar e montanhas. O minimapa mostra os arredores do grupo; o mapa-múndi, a ilha toda. Essa curvatura é uma boa marca visual do jogo.
+**Exploração** `[JÁ EXISTE]`: uma ilha dentro de um quadrado de 375 × 375, cercada de mar até o horizonte, com curvatura ("rolling log"). O mundo não se repete: o mar é o limite. Tem campo no centro e no sul, deserto a oeste, floresta a leste, gelo ao norte e vulcão a nordeste, com rios, mar e montanhas. O minimapa mostra os arredores do grupo; o mapa-múndi, a ilha toda. Essa curvatura é uma boa marca visual do jogo.
 
-**Relevo em blocos** `[JÁ EXISTE]`: o mundo é uma grade de 64 × 64 blocos com níveis de altura, no estilo dos RPGs táticos.
+**Relevo em blocos** `[JÁ EXISTE]`: o mundo é uma grade de 160 × 160 blocos com níveis de altura, no estilo dos RPGs táticos.
 
 | Terreno | Níveis | Regra |
 |---|---|---|
@@ -254,13 +267,13 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 | Montanha | 6 ou mais | Bloqueia |
 
 - Desnível de 1 bloco: o grupo sobe e desce sozinho, com um pulinho. De 2 ou mais é paredão: precisa dar a volta.
-- Os slimes seguem as mesmas regras. Ninguém ataca, embosca ou coleta através de um paredão.
-- Cristais e slimes só nascem onde se chega a pé.
+- Os inimigos seguem as mesmas regras. Ninguém ataca, embosca ou coleta através de um paredão.
+- Cristais e inimigos só nascem onde se chega a pé.
 - O acampamento e o ponto inicial são planos.
 - A câmera sobe sozinha quando um bloco esconderia o grupo.
 - Gelo: rios e lagos congelam e viram caminho. Vulcão: viram lava, que bloqueia a passagem, com trechos endurecidos para atravessar. A montanha com cratera também bloqueia.
 - Os biomas mudam só o cenário e a passagem. Lava não tira vida e gelo não escorrega.
-- São 32 slimes e 48 cristais na ilha.
+- São 64 inimigos e 80 cristais na ilha.
 - Cada bioma tem a sua planta (`src/data/biomas.js`), sempre nos mesmos lugares. São só visuais: não bloqueiam a passagem.
 - Atmosfera: a cor do bioma toma o céu e o que está longe, que vira silhueta em camadas. Em terra cobre no máximo 84%, e o ar é sempre mais escuro que o céu, para a silhueta nunca sumir. A cor muda aos poucos ao trocar de bioma.
 - A curvatura padrão é 0,0035, com o horizonte a cerca de 47 unidades; objetos altos aparecem além dele.
@@ -335,10 +348,10 @@ Sem Vite por enquanto: o jogo roda direto no GitHub Pages, sem compilar nada. At
 | Item | Meta |
 |---|---|
 | Quadros por segundo | 60, com opção de 30 (falta medir no seu celular) |
-| Chamadas de desenho | até 100 (hoje: até 72 em pé e 108 deitado, no navegador de teste: **acima da meta deitado**) |
-| Triângulos em cena | até 100 mil (hoje: pico de 81 mil) |
+| Chamadas de desenho | até 100 (hoje: até 57 em pé e 93 deitado, no navegador de teste) |
+| Triângulos em cena | até 100 mil (hoje: de 81 a 107 mil, **no limite da meta**) |
 | Resolução (`pixelRatio`) | limitada a 1,5; 2 no modo alto (hoje: 2) |
-| Texturas | até 1024 px |
+| Texturas | até 1024 px (hoje: a do mapa tem 1408 × 1280) |
 | Primeira carga | até 5 s |
 | Download total | até 150 MB |
 

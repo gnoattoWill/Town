@@ -4,7 +4,7 @@ import { descansar, perderBatalha, recompensa, recuperarMpDoAtaque } from './com
 import { danoRecebido, ganharXp } from './combat/regras.js';
 import { criarRelogio } from './core/relogio.js';
 import { DISTANCIA_SEGURA, MP_ATAQUE_BASICO, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from './data/descanso.js';
-import { SLIMES } from './data/inimigos.js';
+import { TOTAL_DE_INIMIGOS, inimigosDoBioma } from './data/inimigos.js';
 import { PARTY_INICIAL } from './data/party.js';
 import { criarTerreno } from './render/terreno3d.js';
 import {
@@ -31,7 +31,8 @@ import { BIOMAS } from './data/biomas.js';
 import { criarDecoracao } from './render/decoracao.js';
 import { apareceNaTela, detalheSoPerto, applyRollingLogShader, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
 import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarEsquiva, posarParry } from './render/animDefesa.js';
-import { buildHeroMesh, buildMageMesh, buildSlimeMesh, buildFogueiraMesh, descartar } from './render/modelos.js';
+import { buildHeroMesh, buildMageMesh, buildFogueiraMesh, descartar } from './render/modelos.js';
+import { alturaDoMob, animarMob, criarMob } from './render/mobs.js';
 
 const THREE = globalThis.THREE;
 
@@ -180,7 +181,8 @@ window.addEventListener('DOMContentLoaded', () => {
     overworldGroup.add(criarTerreno(mapCanvas));
 
     // Árvores e cactos
-    overworldGroup.add(criarDecoracao());
+    const decoracao = criarDecoracao();
+    overworldGroup.add(decoracao.grupo);
 
     // ============================================================
     // 5. PERSONAGEM PRINCIPAL (Herói <= 256 tri) + MAGA (Party)
@@ -199,7 +201,11 @@ window.addEventListener('DOMContentLoaded', () => {
     const crystalGeo = new THREE.OctahedronGeometry(0.42, 0);
     const crystalMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
 
-    for (let i = 0; i < 48; i++) {
+    // Todos os cristais saem em um desenho só; cada um guarda apenas a sua posição
+    const TOTAL_DE_CRISTAIS = 80;
+    const crystalMesh = semCorteAutomatico(new THREE.InstancedMesh(crystalGeo, crystalMat, TOTAL_DE_CRISTAIS));
+    overworldGroup.add(crystalMesh);
+    for (let i = 0; i < TOTAL_DE_CRISTAIS; i++) {
       let cx = 0;
       let cz = 0;
       for (let tries = 0; tries < 40; tries++) {
@@ -211,10 +217,9 @@ window.addEventListener('DOMContentLoaded', () => {
           break;
         }
       }
-      const c = semCorteAutomatico(new THREE.Mesh(crystalGeo, crystalMat));
+      const c = new THREE.Object3D();
       c.position.set(cx, 0.65, cz);
       c.userData = { collected: false, phase: Math.random() * Math.PI * 2, baseX: cx, baseY: alturaDoChao(cx, cz), baseZ: cz };
-      overworldGroup.add(c);
       crystals.push(c);
     }
 
@@ -229,11 +234,11 @@ window.addEventListener('DOMContentLoaded', () => {
       PONTOS_DE_DESCANSO.every((p) => distanciaNoMundo(x, z, p.x, p.z) > DISTANCIA_SEGURA);
 
     // ============================================================
-    // 7. SLIMES COLORIDOS (corpo + olhos + indicador com Rolling Log)
+    // 7. INIMIGOS (cada bioma tem os seus)
     // ============================================================
     const enemies = [];
-    for (let i = 0; i < 32; i++) {
-      const tpl = SLIMES[i % SLIMES.length];
+    const nascidos = {}; // por bioma, para revezar os tipos
+    for (let i = 0; i < TOTAL_DE_INIMIGOS; i++) {
       let ex = 12;
       let ez = 0;
       for (let tries = 0; tries < 40; tries++) {
@@ -245,7 +250,11 @@ window.addEventListener('DOMContentLoaded', () => {
           break;
         }
       }
-      const mesh = semCorteAutomatico(buildSlimeMesh(tpl.color, true));
+      const { biome } = getTerrainInfoAt(ex, ez);
+      const tipos = inimigosDoBioma(biome);
+      nascidos[biome] = (nascidos[biome] ?? 0) + 1;
+      const tpl = tipos[nascidos[biome] % tipos.length];
+      const mesh = semCorteAutomatico(criarMob(tpl, true));
       mesh.position.set(ex, 0, ez);
       overworldGroup.add(mesh);
 
@@ -576,11 +585,12 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         this.activeEnemies = [];
 
+        const vizinhos = inimigosDoBioma(enemyObj.template.bioma);
         const count = 1 + Math.floor(Math.random() * 3);
         const zSlots = count === 1 ? [0] : count === 2 ? [-1.35, 1.35] : [-2.2, 0, 2.2];
         for (let i = 0; i < count; i++) {
-          const tpl = i === 0 ? enemyObj.template : SLIMES[Math.floor(Math.random() * SLIMES.length)];
-          const mesh = buildSlimeMesh(tpl.color, false);
+          const tpl = i === 0 ? enemyObj.template : vizinhos[Math.floor(Math.random() * vizinhos.length)];
+          const mesh = criarMob(tpl, false);
           const homePos = new THREE.Vector3(4.2, 0, zSlots[i]);
           mesh.position.copy(homePos);
           mesh.rotation.y = -Math.PI / 2;
@@ -606,6 +616,7 @@ window.addEventListener('DOMContentLoaded', () => {
             xp: tpl.xp,
             cristais: tpl.cristais,
             golpe: tpl.golpe,
+            template: tpl,
             mesh,
             homePos,
             hpEl
@@ -623,14 +634,14 @@ window.addEventListener('DOMContentLoaded', () => {
         this.cameraOverride = null;
 
         if (initiator === 'ENEMY') {
-          battleLog.textContent = 'Emboscada! Os Slimes atacam primeiro!';
+          battleLog.textContent = 'Emboscada! Os inimigos atacam primeiro!';
           this.phase = 'ENEMY_TURN';
           this.setUiVisible(false);
           this.renderPartyPanel();
           this.renderTargetPills();
           relogio.esperar(700).then(() => this.runEnemyTurns());
         } else {
-          battleLog.textContent = count > 1 ? `${count} Slimes apareceram!` : `${this.activeEnemies[0].name} apareceu!`;
+          battleLog.textContent = count > 1 ? `${count} inimigos apareceram!` : `${this.activeEnemies[0].name} apareceu!`;
           this.beginPlayerTurn();
         }
       },
@@ -919,7 +930,7 @@ window.addEventListener('DOMContentLoaded', () => {
             this.endBattle(false);
             acordarNoDescanso();
             avisarNoMapa(
-              perdidos > 0 ? `Vocês perderam ${perdidos} 💎 na derrota` : 'Vocês acordaram no acampamento'
+              perdidos > 0 ? `Vocês perderam ${perdidos} 💎 na derrota` : `Vocês acordaram: ${state.ultimoDescanso.nome}`
             );
             return;
           }
@@ -996,8 +1007,8 @@ window.addEventListener('DOMContentLoaded', () => {
       som.tocar('descanso');
       const voltaram = descansar(party, enemies);
       for (const en of enemies) en.mesh.visible = true;
-      const slimes = voltaram === 1 ? '1 slime reapareceu' : `${voltaram} slimes reapareceram`;
-      avisarNoMapa(`Vida e MP cheios!${voltaram > 0 ? ` ${slimes}.` : ''}`);
+      const inimigos = voltaram === 1 ? '1 inimigo reapareceu' : `${voltaram} inimigos reapareceram`;
+      avisarNoMapa(`Vida e MP cheios!${voltaram > 0 ? ` ${inimigos}.` : ''}`);
     });
 
     btnAttack.addEventListener('click', () => battleSystem.performPartyAction('attack'));
@@ -1388,6 +1399,7 @@ window.addEventListener('DOMContentLoaded', () => {
           mageFollower.rotation.y = state.playerAngle;
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
+          decoracao.atualizar(state.playerPos.x, state.playerPos.z);
           mudarAtmosfera(getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome, dt, hemiLight);
 
           const effZoom = Math.max(0.55, state.zoomLevel + state.battleTransitionZoomOffset);
@@ -1418,34 +1430,33 @@ window.addEventListener('DOMContentLoaded', () => {
             f.chama.rotation.y = elapsedTotal * 1.5;
           }
 
+          crystalMesh.count = 0;
           for (const c of crystals) {
             if (c.userData.collected) continue;
             c.rotation.y += dt * 1.8;
             c.position.y = c.userData.baseY + 0.65 + Math.sin(elapsedTotal * 2.5 + c.userData.phase) * 0.15;
-            c.visible = apareceNaTela(c.position.x, c.position.y, c.position.z, 0.6);
             const perto = Math.hypot(c.position.x - state.playerPos.x, c.position.z - state.playerPos.z) < 1.35;
             if (perto && mesmoAlcance(state.playerPos.x, state.playerPos.z, c.userData.baseX, c.userData.baseZ)) {
               c.userData.collected = true;
-              c.visible = false;
               state.crystals++;
               som.tocar('cristal');
+              continue;
             }
+            if (!apareceNaTela(c.position.x, c.position.y, c.position.z, 0.6)) continue;
+            c.updateMatrix();
+            crystalMesh.setMatrixAt(crystalMesh.count++, c.matrix);
           }
+
+          crystalMesh.visible = crystalMesh.count > 0;
+          crystalMesh.instanceMatrix.needsUpdate = true;
 
           for (const en of enemies) {
             if (en.defeated) continue;
-            const body = en.mesh.getObjectByName('SlimeBody');
             const ind = en.mesh.getObjectByName('Indicator');
-            const hop = Math.sin(elapsedTotal * 4.2 + en.phase);
-            if (body) {
-              const sY = 0.9 + Math.max(0, hop) * 0.22;
-              const sXZ = 1 / Math.sqrt(sY);
-              body.scale.set(sXZ, sY, sXZ);
-              body.position.y = Math.max(0, hop) * 0.22;
-            }
+            if (en.mesh.visible) animarMob(en.mesh, en.template, elapsedTotal + en.phase);
             if (ind) {
               ind.rotation.y += dt * 2.5;
-              ind.position.y = 1.55 + Math.sin(elapsedTotal * 3 + en.phase) * 0.12;
+              ind.position.y = alturaDoMob(en.template) + 0.55 + Math.sin(elapsedTotal * 3 + en.phase) * 0.12;
             }
 
             const dispX = en.baseX;
@@ -1477,7 +1488,7 @@ window.addEventListener('DOMContentLoaded', () => {
               en.baseZ
             );
             detalheSoPerto(en.mesh);
-            en.mesh.visible = apareceNaTela(en.mesh.position.x, en.mesh.position.y + 0.8, en.mesh.position.z, 1.6);
+            en.mesh.visible = apareceNaTela(en.mesh.position.x, en.mesh.position.y + 1, en.mesh.position.z, 1.9);
           }
 
           updateExploreHud();
@@ -1496,16 +1507,14 @@ window.addEventListener('DOMContentLoaded', () => {
               en.hpEl.style.display = 'none';
               continue;
             }
-            const body = en.mesh.getObjectByName('SlimeBody');
-            if (body) {
-              const hop = Math.sin(elapsedTotal * 4.0);
-              const sY = 0.92 + Math.max(0, hop) * 0.18;
-              body.scale.set(1 / Math.sqrt(sY), sY, 1 / Math.sqrt(sY));
-            }
-            const proj = new THREE.Vector3(en.mesh.position.x, 1.9, 200 + en.mesh.position.z).project(camera);
+            animarMob(en.mesh, en.template, elapsedTotal);
+            const proj = new THREE.Vector3(en.mesh.position.x, alturaDoMob(en.template) + 0.9, 200 + en.mesh.position.z).project(camera);
             if (proj.z < 1) {
               en.hpEl.style.display = 'block';
-              en.hpEl.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+              // Sem sair pela borda da tela
+              const meia = en.hpEl.offsetWidth / 2 + 4;
+              const x = (proj.x * 0.5 + 0.5) * window.innerWidth;
+              en.hpEl.style.left = `${Math.max(meia, Math.min(window.innerWidth - meia, x))}px`;
               en.hpEl.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
               en.hpEl.querySelector('.hp-fill').style.width = `${Math.max(0, (en.hp / en.maxHp) * 100)}%`;
             } else {

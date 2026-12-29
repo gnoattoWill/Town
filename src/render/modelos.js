@@ -174,7 +174,7 @@ export function buildSlimeMesh(color, applyShader = true) {
   if (applyShader) applyRollingLogShader(bodyMat);
 
   const body = new THREE.Group();
-  body.name = 'SlimeBody';
+  body.name = 'Corpo';
 
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.68), bodyMat);
   dome.position.y = 0.28;
@@ -257,6 +257,7 @@ export function buildFogueiraMesh() {
 // Libera a memória de vídeo de um modelo que não será mais usado.
 export function descartar(objeto) {
   objeto.traverse((o) => {
+    if (o.userData.compartilhado) return; // outras cópias ainda usam
     if (o.geometry) o.geometry.dispose();
     if (o.material) o.material.dispose();
   });

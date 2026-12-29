@@ -1,10 +1,10 @@
 // Desenha a ilha de blocos em uma peça só, fixa, e o mar aberto em volta até o horizonte.
 import { applyRollingLogShader } from './rollingLog.js';
-import { ATLAS, PAREDES, montarPedaco } from '../world/blocos.js';
+import { ATLAS, PAREDES, faixasDeMarFundo, montarPedaco } from '../world/blocos.js';
 import { ALTURA_NIVEL, FOLGA_AGUA, GRADE, HALF_WORLD, NIVEL_MAR_FUNDO } from '../world/terreno.js';
 const THREE = globalThis.THREE;
 
-const MAR_ATE = 390; // bem além do horizonte
+const MAR_ATE = 450; // bem além do horizonte
 const PASSO_MAR = 3; // faixas estreitas, para o mar acompanhar a curva
 
 // Cor da parede e da faixa de cima, que continua a cor do topo do bloco
@@ -63,7 +63,7 @@ function geometria(posicoes, extra, nome, tamanho) {
   return g;
 }
 
-// Faixas de um plano em volta da ilha, com um buraco no lugar dela.
+// Um plano feito de faixas: o mar fundo da grade e o mar aberto em volta dela.
 function planoDoMar(y, cor) {
   const posicoes = [];
   const cores = [];
@@ -80,6 +80,7 @@ function planoDoMar(y, cor) {
       faixa(HALF_WORLD, MAR_ATE, z, z1);
     }
   }
+  for (const f of faixasDeMarFundo()) faixa(...f);
   return { posicoes, cores };
 }
 

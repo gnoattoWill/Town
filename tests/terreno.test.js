@@ -4,7 +4,7 @@ import {
   ALTURA_NIVEL, CELULA, GRADE, HALF_WORLD, NIVEL_MAR_FUNDO, WORLD_SIZE,
   acessivel, acompanharChao, alturaDoChao, celulaEm, criarPasso, inclinacaoParaVer, getTerrainInfoAt, podePassar
 } from '../src/world/terreno.js';
-import { montarPedaco } from '../src/world/blocos.js';
+import { ehMarFundo, faixasDeMarFundo, montarPedaco } from '../src/world/blocos.js';
 import { BIOMAS } from '../src/data/biomas.js';
 import { PONTOS_DE_DESCANSO } from '../src/data/descanso.js';
 
@@ -82,7 +82,9 @@ test('quase todo o chão é acessível a pé e o acampamento é plano', () => {
   assert.ok(livres.length / chao.length > 0.95, `${livres.length}/${chao.length}`);
   for (const p of PONTOS_DE_DESCANSO) {
     assert.ok(acessivel(p.chegadaX, p.chegadaZ));
-    for (const [dx, dz] of [[0, 0], [3.36, -2.46], [-1, 1]]) assert.equal(alturaDoChao(p.x + dx, p.z + dz), 0);
+    for (const [dx, dz] of [[0, 0], [3.36, -2.46], [-1, 1], [-2, 1.5]]) {
+      assert.equal(alturaDoChao(p.x + dx, p.z + dz), p.nivel * ALTURA_NIVEL, p.id);
+    }
   }
 });
 
@@ -138,4 +140,12 @@ test('o personagem acompanha a rampa e dá um pulinho no degrau', () => {
   const y = acompanharChao(p, 0.1 + ALTURA_NIVEL, 0.1);
   assert.ok(y > 0.1 + ALTURA_NIVEL / 2);
   assert.equal(acompanharChao(p, 0.1 + ALTURA_NIVEL, 0.2), 0.1 + ALTURA_NIVEL);
+});
+
+test('toda célula é desenhada uma vez: ou como bloco, ou nas faixas do mar fundo', () => {
+  const area = faixasDeMarFundo().reduce((soma, [x0, x1, z0, z1]) => soma + (x1 - x0) * (z1 - z0), 0);
+  assert.ok(Math.abs(area / CELULA ** 2 - todas.filter(ehMarFundo).length) < 1e-6);
+  for (const [x0, x1, z0, z1] of faixasDeMarFundo()) {
+    for (let x = x0 + CELULA / 2; x < x1; x += CELULA) assert.ok(ehMarFundo(getTerrainInfoAt(x, (z0 + z1) / 2)));
+  }
 });

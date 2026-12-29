@@ -1,5 +1,5 @@
 // Transforma a grade de células em triângulos: topos, paredes e água. Funções puras, sem Three.js.
-import { ALTURA_NIVEL, CELULA, FOLGA_AGUA, GRADE, celulaEm, diagonalNoroeste, temAgua } from './terreno.js';
+import { ALTURA_NIVEL, CELULA, FOLGA_AGUA, GRADE, HALF_WORLD, NIVEL_MAR_FUNDO, celulaEm, diagonalNoroeste, temAgua } from './terreno.js';
 
 // A textura tem o mapa à esquerda (8 pixels por bloco) e, à direita, um quadradinho por tipo de parede.
 export const ATLAS = { mapa: GRADE * 8, largura: GRADE * 8 + 128, altura: GRADE * 8, ladrilho: 64 };
@@ -28,7 +28,28 @@ const LADOS = [
 ];
 const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
 
-// Monta um pedaço quadrado do mundo. As posições são relativas ao centro do pedaço.
+// Mar no fundo máximo é todo igual: em vez de bloco a bloco, sai em faixas compridas.
+export const ehMarFundo = (c) => c.type === 'ocean' && c.nivel === NIVEL_MAR_FUNDO;
+
+// Faixas [x0, x1, z0, z1] do mar fundo dentro da grade, uma ou mais por fileira de blocos.
+export function faixasDeMarFundo() {
+  const faixas = [];
+  const borda = (i) => i * CELULA - HALF_WORLD;
+  for (let cz = 0; cz < GRADE; cz++) {
+    let inicio = -1;
+    for (let cx = 0; cx <= GRADE; cx++) {
+      const mar = cx < GRADE && ehMarFundo(celulaEm(cx, cz));
+      if (mar && inicio < 0) inicio = cx;
+      if (!mar && inicio >= 0) {
+        faixas.push([borda(inicio), borda(cx), borda(cz), borda(cz + 1)]);
+        inicio = -1;
+      }
+    }
+  }
+  return faixas;
+}
+
+// Monta um pedaço quadrado do mundo, sem o mar fundo. As posições são relativas ao centro do pedaço.
 export function montarPedaco(cx0, cz0, tamanho) {
   const chao = { posicoes: [], uvs: [] };
   const agua = { posicoes: [], cores: [] };
@@ -37,6 +58,7 @@ export function montarPedaco(cx0, cz0, tamanho) {
   for (let j = 0; j < tamanho; j++) {
     for (let i = 0; i < tamanho; i++) {
       const c = celulaEm(cx0 + i, cz0 + j);
+      if (ehMarFundo(c)) continue;
       const x0 = i * CELULA - meio;
       const z0 = j * CELULA - meio;
       const cantoX = [x0, x0 + CELULA, x0 + CELULA, x0];
