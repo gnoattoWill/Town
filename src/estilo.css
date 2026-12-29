@@ -39,7 +39,6 @@ canvas {
   background: #ef4444;
   color: #ffffff;
   padding: 10px 16px;
-  border-radius: 12px;
   font-size: 12px;
   font-weight: 700;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.28);
@@ -54,26 +53,9 @@ canvas {
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
 }
 
-#top-hud {
-  position: fixed;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  z-index: 20;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  pointer-events: none;
-}
-
-#top-hud > * {
-  pointer-events: auto;
-}
-
 #minimap-wrapper {
   position: fixed;
-  top: 52px;
+  top: calc(10px + env(safe-area-inset-top));
   right: 10px;
   z-index: 20;
   width: 92px;
@@ -145,7 +127,7 @@ canvas {
 #alca {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   height: var(--altura-abas);
 }
 
@@ -168,7 +150,7 @@ canvas {
   background: transparent;
   padding: 6px 0 0;
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   color: #334155;
 }
@@ -178,10 +160,14 @@ canvas {
   color: #ffffff;
 }
 
+/* Embaixo do nome da última aba */
+#btn-toggle-controls { padding-bottom: 9px !important; }
 #versao {
   position: absolute;
-  right: 5px;
-  bottom: 2px;
+  right: 0;
+  bottom: 1px;
+  width: 33.3%;
+  text-align: center;
   font-size: 9px;
   font-weight: 700;
   color: #64748b;
@@ -209,6 +195,60 @@ canvas {
   gap: 10px;
 }
 #controls-panel [hidden] { display: none; }
+
+/* Aba Grupo */
+#vida-na-aba {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: 76px;
+  margin: 3px auto 0;
+}
+#fichas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ficha {
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+}
+.ficha b, .ficha span { display: block; }
+.ficha b { font-size: 13px; }
+.ficha span { margin-top: 6px; font-weight: 600; }
+.medida {
+  display: block;
+  height: 5px;
+  background: #cbd5e1;
+}
+.medida i { display: block; height: 100%; width: 100%; }
+.medida.hp i { background: #10b981; }
+.medida.mp i { background: #0284c7; }
+.medida.xp i { background: #f59e0b; }
+#lugar { margin: 10px 0 0; font-weight: 700; text-align: center; }
+
+/* Controles deslizantes retos */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 28px;
+  margin: 0;
+  background: linear-gradient(#94a3b8, #94a3b8) center / 100% 6px no-repeat;
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 26px;
+  background: #334155;
+}
+input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 26px;
+  border: none;
+  border-radius: 0;
+  background: #334155;
+}
 
 #lista-mochila {
   display: grid;
@@ -414,9 +454,8 @@ canvas {
 #debug {
   position: fixed;
   left: 10px;
-  top: 118px;
+  top: calc(10px + env(safe-area-inset-top));
   white-space: pre-line;
-  border-radius: 8px;
   z-index: 70;
   display: none;
   padding: 3px 8px;
@@ -434,7 +473,6 @@ canvas {
   z-index: 20;
   display: none;
   padding: 14px 28px;
-  border-radius: 9999px;
   background: #c2410c;
   color: #ffffff;
   font-size: 16px;
@@ -453,7 +491,6 @@ canvas {
   z-index: 20;
   display: none;
   padding: 8px 16px;
-  border-radius: 9999px;
   color: #1e293b;
   font-size: 13px;
   font-weight: 700;
@@ -479,7 +516,7 @@ canvas {
 
 #btn-painel-teste {
   position: fixed;
-  top: 152px;
+  top: calc(110px + env(safe-area-inset-top));
   right: 10px;
   z-index: 21;
 }
@@ -492,7 +529,6 @@ canvas {
   z-index: 20;
   width: max-content;
   max-width: 92vw;
-  border-radius: 14px;
   padding: 6px 12px;
   font-size: 11px;
   font-weight: 700;
@@ -510,7 +546,6 @@ canvas {
   width: 236px;
   max-height: calc(100vh - 20px);
   overflow-y: auto;
-  border-radius: 18px;
   padding: 12px;
   display: none;
 }
@@ -529,7 +564,7 @@ canvas {
 
 @media (orientation: portrait) {
   #painel-teste {
-    top: 192px;
+    top: calc(150px + env(safe-area-inset-top));
     right: 10px;
   }
 }
@@ -551,3 +586,5 @@ canvas {
   }
   #world-map-modal > div > :nth-child(3) { grid-column: 2; align-content: start; }
 }
+
+button { border-radius: 0; }

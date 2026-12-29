@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.13 (mochila e mapa simplificado) |
+| Versão | 0.14 (movimento, mira e golpe rápidos) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -295,7 +295,10 @@ Para a 1.0, este é o **único** mapa grande. A cidade e as três áreas ficam d
 ## 9. Interface e controles
 
 - Orientação: em pé, jogável com uma mão `[PROPOSTA]`. O protótipo já foi desenhado assim; deitado também funciona.
-- Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom. A vida e o MP dos dois personagens ficam visíveis. `[JÁ EXISTE]`
+- Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom, tocar no minimapa abre o mapa grande. `[JÁ EXISTE]`
+- Vida, MP, nível, cristais e bioma ficam na aba Grupo da barra de baixo. O botão da aba mostra a vida dos dois em miniatura. `[JÁ EXISTE]`
+- **Mira:** a até 6 passos de um inimigo que dá para alcançar, o Herói passa a olhar para ele, mesmo andando para outro lado, e um losango vermelho marca o alvo. Solta a 7,5 passos ou quando outro chega bem mais perto. Números em `src/data/movimento.js`. `[JÁ EXISTE]`
+- A interface não usa cantos arredondados; só o joystick é redondo.
 - Gestos de defesa não devem começar nas bordas usadas pelo Android.
 - Respeitar o recorte da câmera (`env(safe-area-inset-*)`).
 - Botão Voltar do Android: abre a pausa, nunca fecha o jogo direto.
@@ -323,7 +326,8 @@ O som pode sair atrasado no Android, principalmente com fone Bluetooth. O jogo p
 - Estilo: low poly de blocos, cores vivas e chão quadriculado. `[JÁ EXISTE]`
 - Modelos feitos em código, com meta de até 256 triângulos por personagem. Dispensa programa 3D e computador, o que resolve a maior dificuldade do projeto.
 - `.glb` só se um chefe pedir algo que o código não consiga fazer bem.
-- Falta: animação de andar, de levar dano e de cair. Hoje os personagens deslizam.
+- Andar: o Herói dá passos e os dois se inclinam na corrida. `[JÁ EXISTE]`
+- Falta: animação de levar dano e de cair.
 - Som provisório `[JÁ EXISTE]`: 18 efeitos, 1 música de exploração e 1 de batalha, gerados por código, sem nenhum arquivo. Música e sons desligam separadamente na barra Configurações.
 - Falta: trilha e efeitos definitivos.
 - Animações mínimas por inimigo: parado, cada ataque, dano, postura quebrada, morte.
@@ -357,7 +361,7 @@ Sem Vite por enquanto: o jogo roda direto no GitHub Pages, sem compilar nada. At
 
 | Item | Meta |
 |---|---|
-| Quadros por segundo | 60, com opção de 30 (falta medir no seu celular) |
+| Quadros por segundo | 60, com opção de 30 (no celular do dono: 90 no mapa, mínimo de 89, na v0.13) |
 | Chamadas de desenho | até 100 (hoje: até 28 em pé e 47 deitado, no navegador de teste) |
 | Triângulos em cena | até 100 mil (hoje: até 14 mil em pé e 37 mil deitado) |
 | Resolução (`pixelRatio`) | limitada a 1,5; 2 no modo alto (hoje: automática, de 0,8 a 1,5) |

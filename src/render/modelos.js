@@ -11,13 +11,17 @@ export function buildHeroMesh() {
   const darkMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
   const bladeMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
 
-  const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.45, 0.24), darkMat);
-  leftLeg.position.set(-0.15, 0.225, 0);
+  // Gira no quadril, para dar passos
+  const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.45, 0.24).translate(0, -0.225, 0), darkMat);
+  leftLeg.name = 'PernaE';
+  leftLeg.position.set(-0.15, 0.45, 0);
   leftLeg.castShadow = true;
   hero.add(leftLeg);
 
-  const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.45, 0.24), darkMat);
-  rightLeg.position.set(0.15, 0.225, 0);
+  // Gira no quadril, para dar passos
+  const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.45, 0.24).translate(0, -0.225, 0), darkMat);
+  rightLeg.name = 'PernaD';
+  rightLeg.position.set(0.15, 0.45, 0);
   rightLeg.castShadow = true;
   hero.add(rightLeg);
 
@@ -93,15 +97,6 @@ export function buildHeroMesh() {
   slashArc.visible = false;
   hero.add(slashArc);
 
-  let triCount = 0;
-  hero.traverse((obj) => {
-    if (obj.isMesh && obj.geometry && obj.name !== 'SlashArc') {
-      const g = obj.geometry;
-      triCount += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
-    }
-  });
-  document.getElementById('tri-count').textContent = `Tri: ${Math.round(triCount)} / 256`;
-
   const material = materialDeCores();
   fundir(slashPivot, material);
   fundir(hero, material);
@@ -156,6 +151,16 @@ export function buildMageMesh() {
   fundir(cajado, material);
   fundir(mage, material);
   return mage;
+}
+
+// Marca no chão embaixo do inimigo que está na mira
+export function buildMiraMesh() {
+  const mira = new THREE.Mesh(
+    new THREE.RingGeometry(1.05, 1.3, 4, 1).rotateX(-Math.PI / 2),
+    applyRollingLogShader(new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.9, depthWrite: false }))
+  );
+  mira.visible = false;
+  return mira;
 }
 
 // Ponto de descanso: fogueira com pedras em volta e uma barraca atrás.

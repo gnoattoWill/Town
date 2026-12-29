@@ -37,10 +37,13 @@ import { VERSAO } from './versao.js';
 import { ITENS } from './data/itens.js';
 import { criarMochila, guardarAchados, podeUsar, usarItem } from './combat/mochila.js';
 import { mapaReduzido } from './world/mapa.js';
+import { ESPADA, INVESTIDA_DO_GRUPO, MOVIMENTO } from './data/movimento.js';
+import { acelerar, escolherAlvo, girar } from './world/movimento.js';
+import { animarAndar } from './render/animAndar.js';
 import { criarDecoracao } from './render/decoracao.js';
 import { apareceNaTela, detalheSoPerto, applyRollingLogShader, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
 import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarEsquiva, posarParry } from './render/animDefesa.js';
-import { buildHeroMesh, buildMageMesh, buildFogueiraMesh, descartar } from './render/modelos.js';
+import { buildHeroMesh, buildMageMesh, buildFogueiraMesh, buildMiraMesh, descartar } from './render/modelos.js';
 import { alturaDoMob, animarMob, criarMob } from './render/mobs.js';
 
 const THREE = globalThis.THREE;
@@ -74,7 +77,9 @@ window.addEventListener('DOMContentLoaded', () => {
       mode: 'EXPLORE', // EXPLORE | BATTLE
       playerPos: new THREE.Vector3(0, 0, 0),
       playerAngle: 0,
-      moveSpeed: 7.4,
+      vel: { x: 0, z: 0 },
+      rumo: 0, // para onde o grupo anda; playerAngle é para onde o Herói olha
+      alvo: null, // inimigo na mira
       zoomLevel: 2.15, // Padrão: zoom out máximo
       curveStrength: CURVATURA_PADRAO,
       crystals: 0,
@@ -209,6 +214,9 @@ window.addEventListener('DOMContentLoaded', () => {
     const mageFollower = buildMageMesh();
     mageFollower.position.set(0, 0, -1.6);
     overworldGroup.add(mageFollower);
+
+    const mira = buildMiraMesh();
+    overworldGroup.add(mira);
 
     // ============================================================
     // 6. CRISTAIS COLETÁVEIS (com shader Rolling Log)
@@ -408,14 +416,14 @@ window.addEventListener('DOMContentLoaded', () => {
       return (async () => {
         if (arc) arc.visible = true;
         let midFired = false;
-        await animar(520, (t) => {
+        await animar(ESPADA.giroMs, (t) => {
           pivot.rotation.y = -Math.PI / 2 + Math.PI * t;
-          if (!midFired && t >= 0.45) {
+          if (!midFired && t >= ESPADA.acertoEm) {
             midFired = true;
             if (onSweepMid) onSweepMid();
           }
         });
-        await relogio.esperar(260);
+        await relogio.esperar(ESPADA.seguraMs);
         pivot.rotation.y = 0;
         if (arc) arc.visible = false;
       })();
@@ -507,18 +515,18 @@ window.addEventListener('DOMContentLoaded', () => {
             const hpPct = Math.max(0, (m.hp / m.maxHp) * 100);
             const mpPct = Math.max(0, (m.mp / m.maxMp) * 100);
             return `
-              <div class="glass-pill rounded-2xl p-2 text-xs ${isTurn ? 'party-card-active' : ''}">
+              <div class="glass-pill p-2 text-xs ${isTurn ? 'party-card-active' : ''}">
                 <div class="flex justify-between font-extrabold text-slate-800">
                   <span>${m.name} • NV ${m.level}</span>
                   <span class="text-emerald-600">${m.hp}/${m.maxHp}</span>
                 </div>
-                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1">
+                <div class="w-full h-1.5 bg-slate-200 overflow-hidden mt-1">
                   <div class="h-full bg-emerald-500" style="width:${hpPct}%"></div>
                 </div>
                 <div class="flex justify-between text-[10px] font-bold text-sky-700 mt-1">
                   <span>MP</span><span>${m.mp}/${m.maxMp}</span>
                 </div>
-                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                <div class="w-full h-1.5 bg-slate-200 overflow-hidden">
                   <div class="h-full bg-sky-500" style="width:${mpPct}%"></div>
                 </div>
               </div>
@@ -538,7 +546,7 @@ window.addEventListener('DOMContentLoaded', () => {
           .map((e, idx) => {
             if (e.hp <= 0) return '';
             const active = idx === this.selectedTargetIdx;
-            return `<button data-target-idx="${idx}" class="glass-pill px-3 py-1 rounded-full text-[11px] font-bold text-slate-800 border ${active ? 'target-pill-active' : ''}">${e.name}</button>`;
+            return `<button data-target-idx="${idx}" class="glass-pill px-3 py-1 text-[11px] font-bold text-slate-800 border ${active ? 'target-pill-active' : ''}">${e.name}</button>`;
           })
           .join('');
 
@@ -598,7 +606,6 @@ window.addEventListener('DOMContentLoaded', () => {
         rollingLogUniforms.uCurve.value = 0;
         ATMOSFERA.uForcaAr.value = 0;
 
-        document.getElementById('top-hud').style.display = 'none';
         document.getElementById('minimap-wrapper').style.display = 'none';
         document.getElementById('barra-config').style.display = 'none';
         mostrarTestes(false);
@@ -635,10 +642,10 @@ window.addEventListener('DOMContentLoaded', () => {
           battleRoom.add(mesh);
 
           const hpEl = document.createElement('div');
-          hpEl.className = 'enemy-overhead-hp glass-pill rounded-xl px-2 py-1';
+          hpEl.className = 'enemy-overhead-hp glass-pill px-2 py-1';
           hpEl.innerHTML = `
             <div class="text-[9px] font-extrabold text-slate-800 truncate text-center">${tpl.name}</div>
-            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mt-0.5">
+            <div class="w-full h-1.5 bg-slate-200 overflow-hidden mt-0.5">
               <div class="hp-fill h-full bg-rose-500" style="width:100%"></div>
             </div>
           `;
@@ -706,7 +713,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
       // Investida com câmera em 2 fases. Todos os tempos saem de um único início,
       // para o impacto acontecer exatamente quando a defesa espera.
-      async investir({ mesh, casa, alvo, defensor, doJogador, preparoMs = 0, avancoMs = 260, aoAvancar, aoImpacto }) {
+      async investir({ mesh, casa, alvo, defensor, doJogador, preparoMs = 0, avancoMs = INVESTIDA_DO_GRUPO.avancoMs, aoAvancar, aoImpacto }) {
         const inicio = relogio.agora();
         const inicioAvanco = inicio + CAMERA_MS + preparoMs;
         const impacto = inicioAvanco + avancoMs;
@@ -748,8 +755,8 @@ window.addEventListener('DOMContentLoaded', () => {
         if (!doJogador) await esperarDecisao(relogio, impacto, janela, this.golpe.gestoFeito);
         aoImpacto(doJogador ? null : this.closeReactionWindow());
         triggerHitStop(130);
-        await relogio.esperar(260);
-        await animar(480, (p) => mesh.position.lerpVectors(chegada, casa, p));
+        await relogio.esperar(doJogador ? INVESTIDA_DO_GRUPO.pausaMs : 260);
+        await animar(doJogador ? INVESTIDA_DO_GRUPO.voltaMs : 480, (p) => mesh.position.lerpVectors(chegada, casa, p));
         this.cameraOverride = null;
       },
 
@@ -1008,7 +1015,6 @@ window.addEventListener('DOMContentLoaded', () => {
         ATMOSFERA.uForcaAr.value = 1;
 
         battleHud.classList.remove('active');
-        document.getElementById('top-hud').style.display = 'flex';
         document.getElementById('minimap-wrapper').style.display = 'block';
         document.getElementById('barra-config').style.display = '';
         mostrarTestes(state.teste !== null);
@@ -1041,7 +1047,8 @@ window.addEventListener('DOMContentLoaded', () => {
       const p = state.ultimoDescanso;
       state.moveInput.set(0, 0);
       state.playerPos.set(p.chegadaX, 0, p.chegadaZ);
-      state.playerAngle = Math.atan2(p.x - p.chegadaX, p.z - p.chegadaZ);
+      state.playerAngle = state.rumo = Math.atan2(p.x - p.chegadaX, p.z - p.chegadaZ);
+      state.vel.x = state.vel.z = 0;
       player.rotation.y = state.playerAngle;
       mageFollower.position.set(p.chegadaX - 1.2, 0, p.chegadaZ + 0.8);
     }
@@ -1073,7 +1080,8 @@ window.addEventListener('DOMContentLoaded', () => {
     function levarGrupo(x, z, angulo) {
       state.moveInput.set(0, 0);
       state.playerPos.set(x, 0, z);
-      state.playerAngle = angulo;
+      state.playerAngle = state.rumo = angulo;
+      state.vel.x = state.vel.z = 0;
       player.rotation.y = angulo;
       mageFollower.position.set(x - 1.2, 0, z + 0.8);
       painelTeste.classList.remove('open');
@@ -1128,7 +1136,7 @@ window.addEventListener('DOMContentLoaded', () => {
     ];
     for (const [nome, ir] of lugares) {
       const b = document.createElement('button');
-      b.className = 'bg-slate-700 text-white font-bold py-2 rounded-xl';
+      b.className = 'bg-slate-700 text-white font-bold py-2';
       b.textContent = nome;
       b.addEventListener('click', () => {
         if (!state.isTransitioningToBattle) ir();
@@ -1354,6 +1362,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     const controlsPanel = document.getElementById('controls-panel');
     const ABAS = [
+      { botao: porId('btn-grupo'), folha: porId('folha-grupo') },
       { botao: porId('btn-mochila'), folha: porId('folha-mochila') },
       { botao: porId('btn-toggle-controls'), folha: porId('folha-config') }
     ];
@@ -1393,7 +1402,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const listaMochila = porId('lista-mochila');
     let mochilaMostrada = '';
     function atualizarMochila() {
-      if (abaAtual !== ABAS[0] || !controlsPanel.classList.contains('open')) return;
+      if (abaAtual.folha.id !== 'folha-mochila' || !controlsPanel.classList.contains('open')) return;
       const agora = JSON.stringify([state.mochila, party.map((m) => [m.hp, m.maxHp, m.mp, m.maxMp])]);
       if (agora === mochilaMostrada) return;
       mochilaMostrada = agora;
@@ -1558,7 +1567,6 @@ window.addEventListener('DOMContentLoaded', () => {
       renderMaps();
     }
 
-    document.getElementById('btn-open-map').addEventListener('click', openWorldMap);
     document.getElementById('minimap-wrapper').addEventListener('click', openWorldMap);
     document.getElementById('btn-close-map').addEventListener('click', () => {
       state.worldMapOpen = false;
@@ -1580,16 +1588,36 @@ window.addEventListener('DOMContentLoaded', () => {
       document.getElementById(id).textContent = texto;
     }
 
+    function medir(id, largura) {
+      if (escritos[id] === largura) return;
+      escritos[id] = largura;
+      document.getElementById(id).style.width = largura;
+    }
+
+    // Uma ficha por personagem na aba Grupo, e a vida de cada um em miniatura no botão
+    const linha = (tipo, id) => `<span id="${tipo}-${id}"></span><div class="medida ${tipo}"><i id="barra-${tipo}-${id}"></i></div>`;
+    porId('fichas').innerHTML = party
+      .map(({ id }) => `<div class="ficha"><b id="nome-${id}"></b>${linha('hp', id)}${linha('mp', id)}${linha('xp', id)}</div>`)
+      .join('');
+    porId('vida-na-aba').innerHTML = party.map(({ id }) => `<span class="medida hp"><i id="aba-${id}"></i></span>`).join('');
+
     function updateExploreHud() {
-      escrever('crystal-count', String(state.crystals));
       for (const m of party) {
-        escrever(`hud-${m.id}`, `${m.name} NV ${m.level} • HP ${m.hp}/${m.maxHp} • MP ${m.mp}/${m.maxMp}`);
+        const vida = `${(m.hp / m.maxHp) * 100}%`;
+        medir(`aba-${m.id}`, vida);
+        escrever(`nome-${m.id}`, `${m.name} • nível ${m.level}`);
+        escrever(`hp-${m.id}`, `HP ${m.hp}/${m.maxHp}`);
+        escrever(`mp-${m.id}`, `MP ${m.mp}/${m.maxMp}`);
+        escrever(`xp-${m.id}`, `XP ${m.xp}/${m.nextXp}`);
+        medir(`barra-hp-${m.id}`, vida);
+        medir(`barra-mp-${m.id}`, `${(m.mp / m.maxMp) * 100}%`);
+        medir(`barra-xp-${m.id}`, `${(m.xp / m.nextXp) * 100}%`);
       }
       atualizarMochila();
       btnDescansar.classList.toggle('active', fogueiraPerto() !== null);
       const info = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
       const bioma = BIOMAS[info.biome];
-      escrever('hud-biome', `${bioma.icone} ${bioma.nome}`);
+      escrever('lugar', `💎 ${state.crystals} cristais  •  ${bioma.icone} ${bioma.nome}`);
     }
 
     // ============================================================
@@ -1597,6 +1625,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     let elapsedTotal = 0;
     let vezDaSombra = false;
+    let cicloDePasso = 0;
     const passoJogador = criarPasso();
     const passoMaga = criarPasso();
     let alturaCamera = 0;
@@ -1627,40 +1656,56 @@ window.addEventListener('DOMContentLoaded', () => {
 
           const inputLen = Math.hypot(mx, my);
           const curInfo = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
-          const speedMult = curInfo.type === 'river' ? 0.85 : 1.0;
+          const podeAndar = !state.isTransitioningToBattle && !state.worldMapOpen;
+          const andando = inputLen > 0.08 && podeAndar;
+          const rapidez = andando ? (MOVIMENTO.velocidade * (curInfo.type === 'river' ? MOVIMENTO.noRio : 1)) / Math.max(1, inputLen) : 0;
+          acelerar(state.vel, andando ? mx * rapidez : 0, andando ? my * rapidez : 0, dt);
 
-          if (inputLen > 0.08 && !state.isTransitioningToBattle && !state.worldMapOpen) {
-            const nx = mx / Math.max(1, inputLen);
-            const nz = my / Math.max(1, inputLen);
-            const stepDist = state.moveSpeed * speedMult * dt;
-
-            const nextX = state.playerPos.x + nx * stepDist;
-            const nextZ = state.playerPos.z + nz * stepDist;
-
+          if (podeAndar) {
+            const nextX = state.playerPos.x + state.vel.x * dt;
+            const nextZ = state.playerPos.z + state.vel.z * dt;
             if (podePassar(state.playerPos.x, state.playerPos.z, nextX, state.playerPos.z)) state.playerPos.x = nextX;
+            else state.vel.x = 0;
             if (podePassar(state.playerPos.x, state.playerPos.z, state.playerPos.x, nextZ)) state.playerPos.z = nextZ;
+            else state.vel.z = 0;
+          }
+          if (andando) state.rumo = girar(state.rumo, Math.atan2(mx, my), dt);
 
-            state.playerAngle = Math.atan2(nx, nz);
-            player.rotation.y = state.playerAngle;
+          // Perto de um inimigo, o Herói anda para onde quiser sem parar de olhar para ele
+          state.alvo = escolherAlvo(enemies, state.playerPos.x, state.playerPos.z, state.alvo, (en) =>
+            !en.defeated && relogio.agora() >= en.cooldownUntil && mesmoAlcance(state.playerPos.x, state.playerPos.z, en.baseX, en.baseZ));
+          const olhar = state.alvo
+            ? Math.atan2(state.alvo.baseX - state.playerPos.x, state.alvo.baseZ - state.playerPos.z)
+            : state.rumo;
+          state.playerAngle = girar(state.playerAngle, olhar, dt);
+          player.rotation.y = state.playerAngle;
+          mira.visible = !!state.alvo;
+          if (state.alvo) {
+            mira.position.set(state.alvo.baseX, state.alvo.passo.y + 0.08, state.alvo.baseZ);
+            mira.rotation.y = elapsedTotal * 2;
           }
 
           const alturaJogador = acompanharChao(passoJogador, alturaDoChao(state.playerPos.x, state.playerPos.z), dt);
           player.position.set(state.playerPos.x, alturaJogador, state.playerPos.z);
+          const velocidade = Math.hypot(state.vel.x, state.vel.z);
+          cicloDePasso += velocidade * dt * 1.35;
+          animarAndar(player, cicloDePasso, Math.min(1, velocidade / MOVIMENTO.velocidade));
 
-          // Maga seguindo o Herói 
+          // Maga seguindo o Herói, atrás de onde ele vai
           const followDist = 1.55;
-          const targetMageX = state.playerPos.x - Math.sin(state.playerAngle) * followDist;
-          const targetMageZ = state.playerPos.z - Math.cos(state.playerAngle) * followDist;
-
-          const mageDx = targetMageX - mageFollower.position.x;
-          const mageDz = targetMageZ - mageFollower.position.z;
-          const followLerp = Math.min(1, dt * 6);
-          mageFollower.position.x += mageDx * followLerp;
-          mageFollower.position.z += mageDz * followLerp;
+          const magaX = mageFollower.position.x;
+          const magaZ = mageFollower.position.z;
+          const followLerp = 1 - Math.exp(-11 * dt);
+          const paraX = state.playerPos.x - Math.sin(state.rumo) * followDist;
+          const paraZ = state.playerPos.z - Math.cos(state.rumo) * followDist;
+          mageFollower.position.x += (paraX - magaX) * followLerp;
+          mageFollower.position.z += (paraZ - magaZ) * followLerp;
           // Cortando caminho, a Maga pode passar por cima da água: não afunda até o leito do mar
           const chaoMaga = Math.max(-ALTURA_NIVEL, alturaDoChao(mageFollower.position.x, mageFollower.position.z));
           mageFollower.position.y = acompanharChao(passoMaga, chaoMaga, dt);
-          mageFollower.rotation.y = state.playerAngle;
+          mageFollower.rotation.y = girar(mageFollower.rotation.y, olhar, dt);
+          const velMaga = Math.hypot(mageFollower.position.x - magaX, mageFollower.position.z - magaZ) / dt;
+          animarAndar(mageFollower, cicloDePasso + 1.2, Math.min(1, velMaga / MOVIMENTO.velocidade));
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
           mudarAtmosfera(getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome, dt, hemiLight);

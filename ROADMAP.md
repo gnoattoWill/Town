@@ -31,7 +31,8 @@ Atualizado em 29/12/2026. Acompanha o `GDD.md`.
 - [x] Medidor de FPS e tempo de toque (Configurações → Medidor de FPS), com mínimo e média
 - [x] Enviar tudo para o repositório
 - [ ] Ligar o GitHub Pages: Settings → Pages → Deploy from a branch → `main` / root
-- [ ] Anotar o FPS do seu celular no mapa e na batalha
+- [x] Anotar o FPS do seu celular no mapa (90, mínimo 89)
+- [ ] Anotar o FPS do seu celular na batalha
 
 **Saída:** você abre um link no celular e vê a versão mais nova, sem instalar nada.
 
@@ -58,6 +59,7 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Primeiros inimigos próprios de cada bioma (12 no total) e ilha com o dobro da área
 - [x] Reduzir os triângulos em cena (de 107 mil para até 37 mil; meta: 100 mil)
 - [x] Versão no canto da tela e barra retrátil de configurações
+- [x] Movimento mais rápido e fluido, mira no inimigo próximo e golpe de espada rápido
 - [x] Mochila com 3 itens na barra retrátil e mapa em baixa resolução
 - [x] Reduzir os desenhos por quadro com o celular deitado (meta: 100)
 - [x] Janelas de parry e esquiva mais largas e sem indicador de tempo na tela
