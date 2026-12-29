@@ -48,7 +48,8 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [ ] Som do parry, do golpe e do aviso
 - [ ] Faísca no ponto de contato
 - [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi
-- [ ] Decidir cura, MP, derrota, cristais e reaparecimento (GDD, seção 14)
+- [x] Regras de descanso: cura, MP, derrota, cristais dos slimes e reaparecimento (GDD, seções 4.6 e 7)
+- [ ] Decidir em que gastar os cristais (GDD, seção 14)
 - [ ] Tela de calibração
 - [ ] Animação de andar, de levar dano e de cair
 - [ ] Tirar a batalha de dentro do `main.js`

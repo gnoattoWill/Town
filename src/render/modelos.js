@@ -190,6 +190,55 @@ export function buildSlimeMesh(color, applyShader = true) {
   return group;
 }
 
+// Ponto de descanso: fogueira com pedras em volta e uma barraca atrás.
+export function buildFogueiraMesh() {
+  const grupo = new THREE.Group();
+  const lambert = (color) => applyRollingLogShader(new THREE.MeshLambertMaterial({ color }));
+  const basico = (color) => applyRollingLogShader(new THREE.MeshBasicMaterial({ color }));
+
+  const pedraGeo = new THREE.BoxGeometry(0.34, 0.26, 0.34);
+  const pedraMat = lambert(0x64748b);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const pedra = new THREE.Mesh(pedraGeo, pedraMat);
+    pedra.position.set(Math.cos(a) * 0.85, 0.13, Math.sin(a) * 0.85);
+    pedra.rotation.y = -a;
+    grupo.add(pedra);
+  }
+
+  const lenhaGeo = new THREE.BoxGeometry(1.2, 0.18, 0.2);
+  const lenhaMat = lambert(0x78350f);
+  for (const giro of [0.5, 2.1]) {
+    const lenha = new THREE.Mesh(lenhaGeo, lenhaMat);
+    lenha.position.y = 0.16;
+    lenha.rotation.y = giro;
+    grupo.add(lenha);
+  }
+
+  const chama = new THREE.Group();
+  chama.name = 'Chama';
+  chama.position.y = 0.2;
+  const fora = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.4, 5), basico(0xf97316));
+  fora.position.y = 0.7;
+  chama.add(fora);
+  const dentro = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 5), basico(0xfde047));
+  dentro.position.set(0, 0.42, 0.26);
+  chama.add(dentro);
+  grupo.add(chama);
+
+  const barraca = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2, 4), lambert(0xb45309));
+  barraca.position.set(2.3, 1, -1.4);
+  barraca.rotation.y = Math.PI / 4;
+  barraca.castShadow = true;
+  grupo.add(barraca);
+  const porta = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.1, 3), lambert(0x451a03));
+  porta.scale.z = 0.3;
+  porta.position.set(2.3, 0.55, -0.55);
+  grupo.add(porta);
+
+  return grupo;
+}
+
 // Libera a memória de vídeo de um modelo que não será mais usado.
 export function descartar(objeto) {
   objeto.traverse((o) => {

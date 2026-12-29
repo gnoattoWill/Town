@@ -17,6 +17,11 @@ export function wrapRelativeCoord(val, playerVal, size = WORLD_SIZE) {
   return playerVal + d;
 }
 
+// Menor distância entre dois pontos, contando a passagem pela borda.
+export function distanciaNoMundo(x1, z1, x2, z2) {
+  return Math.hypot(wrapRelativeCoord(x1, x2) - x2, wrapRelativeCoord(z1, z2) - z2);
+}
+
 export function getTerrainInfoAt(x, z) {
   const wx = wrapCoord(x);
   const wz = wrapCoord(z);

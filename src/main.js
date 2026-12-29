@@ -1,6 +1,8 @@
 import { JANELA, avaliarDefesa, calcularToque, toleranciaFinal } from './combat/defesa.js';
+import { descansar, perderBatalha, recompensa, recuperarMpDoAtaque } from './combat/descanso.js';
 import { danoRecebido, ganharXp } from './combat/regras.js';
 import { criarRelogio } from './core/relogio.js';
+import { DISTANCIA_SEGURA, MP_ATAQUE_BASICO, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from './data/descanso.js';
 import { SLIMES } from './data/inimigos.js';
 import { PARTY_INICIAL } from './data/party.js';
 import {
@@ -8,11 +10,12 @@ import {
   HALF_WORLD,
   wrapCoord,
   wrapRelativeCoord,
+  distanciaNoMundo,
   getTerrainInfoAt,
   createBiomeColor
 } from './world/terreno.js';
 import { rollingLogUniforms, applyRollingLogShader } from './render/rollingLog.js';
-import { buildHeroMesh, buildMageMesh, buildSlimeMesh, descartar } from './render/modelos.js';
+import { buildHeroMesh, buildMageMesh, buildSlimeMesh, buildFogueiraMesh, descartar } from './render/modelos.js';
 
 const THREE = globalThis.THREE;
 
@@ -47,6 +50,7 @@ window.addEventListener('DOMContentLoaded', () => {
       zoomLevel: 2.15, // Padrão: zoom out máximo
       curveStrength: 0.012,
       crystals: 0,
+      ultimoDescanso: PONTOS_DE_DESCANSO[0],
       moveInput: new THREE.Vector2(0, 0),
       isOverworldAttacking: false,
       isTransitioningToBattle: false,
@@ -277,6 +281,15 @@ window.addEventListener('DOMContentLoaded', () => {
       crystals.push(c);
     }
 
+    // Pontos de descanso
+    const fogueiras = PONTOS_DE_DESCANSO.map((ponto) => {
+      const mesh = buildFogueiraMesh();
+      overworldGroup.add(mesh);
+      return { ponto, mesh, chama: mesh.getObjectByName('Chama') };
+    });
+    const longeDasFogueiras = (x, z) =>
+      PONTOS_DE_DESCANSO.every((p) => distanciaNoMundo(x, z, p.x, p.z) > DISTANCIA_SEGURA);
+
     // ============================================================
     // 7. SLIMES COLORIDOS (corpo + olhos + indicador com Rolling Log)
     // ============================================================
@@ -288,7 +301,7 @@ window.addEventListener('DOMContentLoaded', () => {
       for (let tries = 0; tries < 25; tries++) {
         const tx = (Math.random() - 0.5) * 120;
         const tz = (Math.random() - 0.5) * 120;
-        if (Math.hypot(tx, tz) > 10 && getTerrainInfoAt(tx, tz).walkable) {
+        if (Math.hypot(tx, tz) > 10 && longeDasFogueiras(tx, tz) && getTerrainInfoAt(tx, tz).walkable) {
           ex = tx;
           ez = tz;
           break;
@@ -304,6 +317,8 @@ window.addEventListener('DOMContentLoaded', () => {
         mesh,
         baseX: ex,
         baseZ: ez,
+        origemX: ex,
+        origemZ: ez,
         defeated: false,
         cooldownUntil: 0,
         phase: Math.random() * Math.PI * 2
@@ -477,9 +492,10 @@ window.addEventListener('DOMContentLoaded', () => {
       },
 
       vencer(texto) {
-        const totalXp = this.activeEnemies.reduce((soma, e) => soma + e.xp, 0);
-        party.forEach((m) => ganharXp(m, totalXp));
-        battleLog.textContent = `${texto} +${totalXp} XP!`;
+        const { xp, cristais } = recompensa(this.activeEnemies);
+        party.forEach((m) => ganharXp(m, xp));
+        state.crystals += cristais;
+        battleLog.textContent = `${texto} +${xp} XP e +${cristais} 💎`;
       },
 
       setUiVisible(visible) {
@@ -542,12 +558,12 @@ window.addEventListener('DOMContentLoaded', () => {
         const m = party[this.activePartyIdx];
         if (!m) return;
         if (m.id === 'hero') {
-          btnAttack.textContent = '⚔️ Atacar';
+          btnAttack.textContent = `⚔️ Atacar (+${MP_ATAQUE_BASICO} MP)`;
           btnSkill.textContent = '🔥 Feroz (10 MP)';
           btnDefend.textContent = '🛡️ Defender';
           btnFlee.textContent = '💨 Fugir';
         } else {
-          btnAttack.textContent = '🪄 Cajado';
+          btnAttack.textContent = `🪄 Cajado (+${MP_ATAQUE_BASICO} MP)`;
           btnSkill.textContent = '⚡ Raio (10 MP)';
           btnDefend.textContent = '💚 Cura (10 MP)';
           btnFlee.textContent = '🛡️ Defender';
@@ -585,6 +601,8 @@ window.addEventListener('DOMContentLoaded', () => {
         document.getElementById('top-hud').style.display = 'none';
         document.getElementById('minimap-wrapper').style.display = 'none';
         document.getElementById('controls-panel').classList.remove('open');
+        btnDescansar.classList.remove('active');
+        avisoMapa.classList.remove('active');
         battleHud.classList.add('active');
 
         const biome = getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome;
@@ -627,6 +645,7 @@ window.addEventListener('DOMContentLoaded', () => {
             maxHp: tpl.hp,
             atk: tpl.atk,
             xp: tpl.xp,
+            cristais: tpl.cristais,
             golpe: tpl.golpe,
             mesh,
             homePos,
@@ -813,6 +832,8 @@ window.addEventListener('DOMContentLoaded', () => {
               `-${dmg}`,
               isSkill ? '#fb923c' : '#fef08a'
             );
+            const mpGanho = isSkill ? 0 : recuperarMpDoAtaque(member);
+            if (mpGanho > 0) battleLog.textContent = `${member.name} usou Ataque! +${mpGanho} MP`;
             if (target.hp <= 0) {
               target.mesh.visible = false;
               target.hpEl.style.display = 'none';
@@ -924,13 +945,15 @@ window.addEventListener('DOMContentLoaded', () => {
           }
 
           if (party.every((m) => m.hp <= 0)) {
-            battleLog.textContent = 'A party foi derrotada! Restaurando...';
-            await relogio.esperar(1000);
-            party.forEach((m) => {
-              m.hp = m.maxHp;
-              m.mp = m.maxMp;
-            });
+            battleLog.textContent = 'O grupo caiu! Voltando ao último descanso...';
+            await relogio.esperar(1400);
+            const perdidos = perderBatalha(party, enemies, state.crystals);
+            state.crystals -= perdidos;
             this.endBattle(false);
+            acordarNoDescanso();
+            avisarNoMapa(
+              perdidos > 0 ? `Vocês perderam ${perdidos} 💎 na derrota` : 'Vocês acordaram no acampamento'
+            );
             return;
           }
         }
@@ -967,6 +990,45 @@ window.addEventListener('DOMContentLoaded', () => {
         state.mode = 'EXPLORE';
       }
     };
+
+    // Descanso no mapa
+    const btnDescansar = document.getElementById('btn-descansar');
+    const avisoMapa = document.getElementById('aviso-mapa');
+    let avisoAtual = 0;
+    function avisarNoMapa(texto) {
+      const este = ++avisoAtual;
+      avisoMapa.textContent = texto;
+      avisoMapa.classList.add('active');
+      relogio.esperar(3500).then(() => {
+        if (este === avisoAtual) avisoMapa.classList.remove('active');
+      });
+    }
+
+    function fogueiraPerto() {
+      if (state.mode !== 'EXPLORE' || state.isTransitioningToBattle || state.worldMapOpen) return null;
+      const { x, z } = state.playerPos;
+      return PONTOS_DE_DESCANSO.find((p) => distanciaNoMundo(x, z, p.x, p.z) < RAIO_DESCANSO) || null;
+    }
+
+    // Depois de perder: o grupo aparece ao lado da última fogueira usada, virado para ela.
+    function acordarNoDescanso() {
+      const p = state.ultimoDescanso;
+      state.moveInput.set(0, 0);
+      state.playerPos.set(p.chegadaX, 0, p.chegadaZ);
+      state.playerAngle = Math.atan2(p.x - p.chegadaX, p.z - p.chegadaZ);
+      player.rotation.y = state.playerAngle;
+      mageFollower.position.set(p.chegadaX - 1.2, 0, p.chegadaZ + 0.8);
+    }
+
+    btnDescansar.addEventListener('click', () => {
+      const ponto = fogueiraPerto();
+      if (!ponto) return;
+      state.ultimoDescanso = ponto;
+      const voltaram = descansar(party, enemies);
+      for (const en of enemies) en.mesh.visible = true;
+      const slimes = voltaram === 1 ? '1 slime reapareceu' : `${voltaram} slimes reapareceram`;
+      avisarNoMapa(`Vida e MP cheios!${voltaram > 0 ? ` ${slimes}.` : ''}`);
+    });
 
     btnAttack.addEventListener('click', () => battleSystem.performPartyAction('attack'));
     btnSkill.addEventListener('click', () => battleSystem.performPartyAction('skill'));
@@ -1202,6 +1264,18 @@ window.addEventListener('DOMContentLoaded', () => {
     const worldmapCanvas = document.getElementById('worldmap-canvas');
     const worldmapCtx = worldmapCanvas.getContext('2d');
 
+    function drawFogueirasOnMap(ctx, size) {
+      ctx.fillStyle = '#f97316';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      for (const p of PONTOS_DE_DESCANSO) {
+        ctx.beginPath();
+        ctx.arc(((p.x + HALF_WORLD) / WORLD_SIZE) * size, ((p.z + HALF_WORLD) / WORLD_SIZE) * size, size * 0.026, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
     function drawPlayerArrowOnMap(ctx, size) {
       const px = ((state.playerPos.x + HALF_WORLD) / WORLD_SIZE) * size;
       const py = ((state.playerPos.z + HALF_WORLD) / WORLD_SIZE) * size;
@@ -1225,10 +1299,12 @@ window.addEventListener('DOMContentLoaded', () => {
     function renderMaps() {
       minimapCtx.imageSmoothingEnabled = false;
       minimapCtx.drawImage(mapCanvas, 0, 0, 92, 92);
+      drawFogueirasOnMap(minimapCtx, 92);
       drawPlayerArrowOnMap(minimapCtx, 92);
       if (state.worldMapOpen) {
         worldmapCtx.imageSmoothingEnabled = false;
         worldmapCtx.drawImage(mapCanvas, 0, 0, 320, 320);
+        drawFogueirasOnMap(worldmapCtx, 320);
         drawPlayerArrowOnMap(worldmapCtx, 320);
       }
     }
@@ -1247,10 +1323,12 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     function updateExploreHud() {
-      const hero = party[0];
       document.getElementById('crystal-count').textContent = String(state.crystals);
-      document.getElementById('hud-level').textContent = `NV ${hero.level}`;
-      document.getElementById('hud-hp').textContent = `HP ${hero.hp}/${hero.maxHp}`;
+      for (const m of party) {
+        document.getElementById(`hud-${m.id}`).textContent =
+          `${m.name} NV ${m.level} • HP ${m.hp}/${m.maxHp} • MP ${m.mp}/${m.maxMp}`;
+      }
+      btnDescansar.classList.toggle('active', fogueiraPerto() !== null);
       const info = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
       const biomeEl = document.getElementById('hud-biome');
       if (info.biome === 'deserto') biomeEl.textContent = '🏜️ Deserto';
@@ -1353,6 +1431,13 @@ window.addEventListener('DOMContentLoaded', () => {
           for (const p of worldProps) {
             p.position.x = wrapRelativeCoord(p.userData.baseX, state.playerPos.x);
             p.position.z = wrapRelativeCoord(p.userData.baseZ, state.playerPos.z);
+          }
+
+          for (const f of fogueiras) {
+            f.mesh.position.x = wrapRelativeCoord(f.ponto.x, state.playerPos.x);
+            f.mesh.position.z = wrapRelativeCoord(f.ponto.z, state.playerPos.z);
+            f.chama.scale.y = 1 + Math.sin(elapsedTotal * 9) * 0.12;
+            f.chama.rotation.y = elapsedTotal * 1.5;
           }
 
           for (const c of crystals) {

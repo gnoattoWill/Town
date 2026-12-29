@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.2 (alinhada ao protótipo feito no Gemini) |
+| Versão | 0.3 (regras de descanso) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -126,10 +126,16 @@ A pausa e a câmera lenta devem congelar também o relógio do combate, para nã
 
 ### 4.6 Mana (MP)
 
-`[JÁ EXISTE]` Habilidades custam 10 MP e cada parry devolve 5 MP.
+`[JÁ EXISTE]` Habilidades custam 10 MP. O MP volta de quatro formas:
 
-- Fora o parry, hoje o MP só volta ao subir de nível ou ao perder. Quem não apara fica sem magia.
-- `[DECIDIR]` como recuperar MP: ataque básico dá MP, item, descanso na cidade ou os três.
+| Como | Quanto |
+|---|---|
+| Ataque básico (Atacar ou Cajado) | +3 para quem atacou |
+| Parry | +5 para quem aparou |
+| Descansar na fogueira | enche o do grupo todo |
+| Subir de nível | enche o de quem subiu |
+
+- O contra-ataque não conta como ataque básico: o parry já deu os 5 MP.
 - O jogo deve ser vencível só com esquiva. O parry é recompensa, não obrigação.
 
 ### 4.7 Postura
@@ -167,11 +173,11 @@ Cada nível dá +15 de vida, +5 de MP e +4 de ataque.
 
 `[JÁ EXISTE]` Três slimes, em grupos de 1 a 3. Hoje mudam só cor e números:
 
-| Inimigo | Vida | ATQ | XP | Golpe próprio `[PROPOSTA]` |
-|---|---|---|---|---|
-| Slime Esmeralda | 48 | 12 | 20 | Um golpe simples: ensina o tempo básico |
-| Slime Cobalto | 58 | 15 | 26 | Demora mais para saltar: castiga quem toca cedo |
-| Slime Rubi | 66 | 18 | 32 | Dois golpes seguidos |
+| Inimigo | Vida | ATQ | XP | Cristais | Golpe próprio `[PROPOSTA]` |
+|---|---|---|---|---|---|
+| Slime Esmeralda | 48 | 12 | 20 | 1 | Um golpe simples: ensina o tempo básico |
+| Slime Cobalto | 58 | 15 | 26 | 2 | Demora mais para saltar: castiga quem toca cedo |
+| Slime Rubi | 66 | 18 | 32 | 3 | Dois golpes seguidos |
 
 Depois: um inimigo por bioma (campo, deserto, floresta) e um chefe com 2 fases que junta tudo.
 
@@ -197,11 +203,27 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 - Cada personagem tem de 6 a 8 habilidades e equipa 4.
 - Equipamentos: arma e 2 amuletos. Amuletos mudam o estilo de jogo (ex.: "parry cura 5% da vida").
 - Uma única moeda, ganha jogando.
-- Slimes vencidos não voltam. Depois dos 12, não há mais batalhas: falta definir o reaparecimento.
-- `[DECIDIR]` Derrota: hoje o grupo volta ao mapa com vida e MP cheios. Isso faz perder ser melhor do que vencer ferido.
-- `[DECIDIR]` Cura fora da batalha: hoje não existe, e quem cai só levanta subindo de nível ou perdendo.
-- `[DECIDIR]` Uso dos cristais: já são coletados (18 no mapa), mas não servem para nada. Podem ser a moeda do jogo.
+- Cristais: 18 espalhados pelo mapa, que não voltam, e mais os de cada slime vencido (seção 6). Fugir não dá cristais. `[JÁ EXISTE]`
+- `[DECIDIR]` Em que gastar os cristais: hoje só se acumulam e se perdem na derrota.
 - Evolução ajuda, mas não substitui habilidade: evitar exigir repetição de batalhas.
+
+### Descanso e derrota `[JÁ EXISTE]`
+
+**Descansar:** perto da fogueira do acampamento, ao lado do ponto inicial, aparece o botão Descansar.
+
+- Enche vida e MP do grupo todo, inclusive de quem caiu.
+- Todos os slimes vencidos reaparecem. É o preço do descanso.
+- A fogueira vira o último descanso do grupo.
+
+**Perder:** quando o grupo inteiro cai, ele acorda ao lado do último descanso.
+
+- Vida cheia. O MP fica como estava.
+- Perde 20% dos cristais, arredondando para baixo: com menos de 5, não perde nenhum.
+- Os slimes vencidos continuam vencidos: só o descanso os traz de volta.
+
+Antes do primeiro descanso, vale a fogueira do acampamento. Nos dois casos, os slimes que perseguiam o grupo voltam ao lugar de origem, e nenhum nasce perto da fogueira.
+
+Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.js`.
 
 ## 8. Mundo e história
 
@@ -222,7 +244,7 @@ Para a 1.0, este é o **único** mapa grande. A cidade e as três áreas ficam d
 ## 9. Interface e controles
 
 - Orientação: em pé, jogável com uma mão `[PROPOSTA]`. O protótipo já foi desenhado assim; deitado também funciona.
-- Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom. `[JÁ EXISTE]`
+- Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom. A vida e o MP dos dois personagens ficam visíveis. `[JÁ EXISTE]`
 - Gestos de defesa não devem começar nas bordas usadas pelo Android.
 - Respeitar o recorte da câmera (`env(safe-area-inset-*)`).
 - Botão Voltar do Android: abre a pausa, nunca fecha o jogo direto.
@@ -264,9 +286,9 @@ O som pode sair atrasado no Android, principalmente com fone Bluetooth. O jogo p
 index.html
 src/
   main.js      cena, batalha, controles e loop (ainda grande: dividir aos poucos)
-  combat/      regras puras: defesa, dano, XP
+  combat/      regras puras: defesa, dano, XP, descanso
   core/        relógio do jogo
-  data/        inimigos e grupo
+  data/        inimigos, grupo e descanso
   render/      modelos e curvatura do mundo
   world/       terreno
 vendor/        Three.js r128 guardado no projeto
@@ -323,12 +345,12 @@ Versão 1.0 offline, sem conta, sem anúncios e sem coleta de dados `[PROPOSTA]`
 
 ## 14. Decisões em aberto
 
-Mais urgentes, porque travam o equilíbrio do jogo:
+Mais urgente, porque trava o equilíbrio do jogo:
 
-- [ ] Como curar e recuperar MP fora da batalha (seções 4.6 e 7)
-- [ ] O que acontece ao perder (seção 7)
-- [ ] Para que servem os cristais (seção 7)
-- [ ] Quando os inimigos reaparecem (seção 7)
+- [x] Como curar e recuperar MP fora da batalha (seções 4.6 e 7)
+- [x] O que acontece ao perder (seção 7)
+- [x] Quando os inimigos reaparecem (seção 7)
+- [ ] Em que gastar os cristais (seção 7)
 
 Depois:
 

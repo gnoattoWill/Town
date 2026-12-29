@@ -382,3 +382,45 @@ canvas {
   font: 11px monospace;
   pointer-events: none;
 }
+
+#btn-descansar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 20;
+  display: none;
+  padding: 14px 28px;
+  border-radius: 9999px;
+  background: #c2410c;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.35);
+}
+#btn-descansar.active { display: block; }
+#btn-descansar:active { background: #9a3412; }
+
+#aviso-mapa {
+  position: fixed;
+  left: 50%;
+  bottom: calc(160px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 20;
+  display: none;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#aviso-mapa.active { display: block; }
+
+@media (orientation: landscape) {
+  #btn-descansar { bottom: calc(20px + env(safe-area-inset-bottom)); }
+  #aviso-mapa { bottom: calc(80px + env(safe-area-inset-bottom)); }
+}

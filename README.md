@@ -5,6 +5,7 @@ JRPG 3D para celular com batalhas por turnos e parry em tempo real. Em desenvolv
 - **Andar:** arraste o dedo
 - **Atacar no mapa:** toque rápido
 - **Zoom:** pinça
+- **Descansar:** botão que aparece perto da fogueira
 - **Parry:** toque no momento do golpe
 - **Esquiva:** deslize para baixo
 
