@@ -211,7 +211,7 @@ export function alturaDoChao(x, z) {
   return h * ALTURA_NIVEL;
 }
 
-// Dois pontos vizinhos se alcançam a pé? Vale para andar, perseguir, atacar e coletar.
+// Dois pontos vizinhos se alcançam a pé? Vale para andar, perseguir e atacar.
 export function mesmoAlcance(x1, z1, x2, z2) {
   return Math.abs(alturaDoChao(x1, z1) - alturaDoChao(x2, z2)) <= DEGRAU_MAX;
 }
@@ -220,7 +220,7 @@ export function podePassar(x1, z1, x2, z2) {
   return getTerrainInfoAt(x2, z2).walkable && mesmoAlcance(x1, z1, x2, z2);
 }
 
-// Células a que se chega andando a partir do início. Cristais e slimes só nascem nelas.
+// Células a que se chega andando a partir do início. Inimigos só nascem nelas.
 const acessiveis = new Set();
 {
   const centro = (i) => (i + 0.5) * CELULA - HALF_WORLD;

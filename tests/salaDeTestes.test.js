@@ -44,13 +44,11 @@ test('da chegada se sobe até o nível 4 pela rampa, mas não pelo paredão', ()
 test('sair dos testes devolve o jogo como estava', () => {
   const grupo = [{ name: 'Herói', hp: 40, maxHp: 100, mp: 5, maxMp: 30, xp: 7, nextXp: 50, level: 1, atk: 22 }];
   const inimigos = [{ defeated: true, baseX: 1, baseZ: 2 }, { defeated: false, baseX: 3, baseZ: 4 }];
-  const coletaveis = [{ collected: true }, { collected: false }];
-  const antes = structuredClone([grupo, inimigos, coletaveis]);
-  const guardado = guardarProgresso(grupo, inimigos, coletaveis, 12);
+  const antes = structuredClone([grupo, inimigos]);
+  const guardado = guardarProgresso(grupo, inimigos, 12);
   ganharXp(grupo[0], 500);
   inimigos[0].defeated = false;
   inimigos[1].baseX = 99;
-  coletaveis[1].collected = true;
-  assert.equal(devolverProgresso(guardado, grupo, inimigos, coletaveis), 12);
-  assert.deepEqual([grupo, inimigos, coletaveis], antes);
+  assert.equal(devolverProgresso(guardado, grupo, inimigos), 12);
+  assert.deepEqual([grupo, inimigos], antes);
 });

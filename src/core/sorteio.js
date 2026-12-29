@@ -1,4 +1,4 @@
-// Sorteio com semente: a mesma semente dá sempre a mesma sequência. Assim os cristais e inimigos
+// Sorteio com semente: a mesma semente dá sempre a mesma sequência. Assim os inimigos
 // nascem nos mesmos lugares em toda partida, e o salvamento pode lembrar deles pela ordem.
 export function criarSorteio(semente) {
   let s = semente >>> 0;

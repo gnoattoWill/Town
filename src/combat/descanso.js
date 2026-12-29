@@ -1,5 +1,5 @@
 // Regras puras de descanso, derrota e recompensa. Não usa Three.js nem DOM.
-import { MP_ATAQUE_BASICO, PERDA_CRISTAIS_PORCENTO } from '../data/descanso.js';
+import { MP_ATAQUE_BASICO, PERDA_OURO_PORCENTO } from '../data/descanso.js';
 
 // Ataque básico devolve MP, sem passar do máximo. Devolve quanto foi recuperado de verdade.
 export function recuperarMpDoAtaque(membro) {
@@ -25,16 +25,16 @@ export function descansar(grupo, inimigos) {
 }
 
 // Arredonda para baixo: o jogador nunca perde mais do que a porcentagem combinada.
-export function cristaisPerdidos(cristais) {
-  return Math.floor((cristais * PERDA_CRISTAIS_PORCENTO) / 100);
+export function ouroPerdido(ouro) {
+  return Math.floor((ouro * PERDA_OURO_PORCENTO) / 100);
 }
 
-// Perder: vida cheia, MP como estava e parte dos cristais perdida. Os vencidos continuam vencidos.
-// Devolve quantos cristais foram perdidos.
-export function perderBatalha(grupo, inimigos, cristais) {
+// Perder: vida cheia, MP como estava e parte do ouro perdida. Os vencidos continuam vencidos.
+// Devolve quanto ouro foi perdido.
+export function perderBatalha(grupo, inimigos, ouro) {
   for (const m of grupo) m.hp = m.maxHp;
   mandarParaCasa(inimigos);
-  return cristaisPerdidos(cristais);
+  return ouroPerdido(ouro);
 }
 
 // Quem perseguia o grupo volta ao lugar de origem, para ninguém ser emboscado na fogueira.
@@ -49,6 +49,6 @@ function mandarParaCasa(inimigos) {
 export function recompensa(vencidos) {
   return {
     xp: vencidos.reduce((soma, e) => soma + e.xp, 0),
-    cristais: vencidos.reduce((soma, e) => soma + e.cristais, 0)
+    ouro: vencidos.reduce((soma, e) => soma + e.ouro, 0)
   };
 }

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.22 (armaduras com resistências) |
+| Versão | 0.23 (animações de golpe e ouro) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -74,7 +74,10 @@ Cidade → preparar grupo → explorar área → batalha → recompensa → melh
 | Fora disso, ou sem tocar | Erra: o inimigo desvia e não leva dano |
 | Mais de 300 ms antes | Ignorado, não gasta a tentativa |
 
-- Uma tentativa por ataque. O corte sai no instante do toque.
+- Uma tentativa por ataque. O golpe sai no instante do toque.
+- **De perto ou de longe:** Atacar, Golpe Feroz, Lâmina Ardente e Punhalada vão até o inimigo. As magias saem do lugar: a arma se ergue, a força junta na ponta e o dano só entra quando o efeito chega (de 0,24 a 0,32 s).
+- **Cada arma tem o seu golpe:** a espada corta na diagonal, a adaga dá dois talhos, a lança estoca, o machado desce de cima, o martelo salta e esmaga, o cajado varre. Movimentos em `src/data/movimento.js`.
+- **Cada habilidade tem o seu desenho**, listado em `src/data/habilidades.js` e feito em `src/render/efeitos.js`.
 - Habilidade errada gasta o MP e não revela a afinidade do inimigo.
 - O contra-ataque é automático e sempre acerta: já foi ganho com o parry.
 - Valores em `src/data/golpes.js`; regra em `src/combat/ataque.js`.
@@ -212,20 +215,20 @@ Cada nível dá +15 de vida, +5 de MP e +4 de ataque.
 
 `[JÁ EXISTE]` Doze inimigos, em grupos de 1 a 3, sempre do mesmo bioma. Cada um tem o seu desenho, a sua força e o seu tempo de golpe:
 
-| Bioma | Inimigo | Vida | ATQ | XP | Cristais | Preparo (ms) | Avanço (ms) |
+| Bioma | Inimigo | Vida | ATQ | XP | Ouro | Preparo (ms) | Avanço (ms) |
 |---|---|---|---|---|---|---|---|
-| Campo | Slime Esmeralda | 48 | 12 | 20 | 1 | 400 | 260 |
-| Campo | Slime Cobalto | 58 | 15 | 26 | 2 | 400 | 260 |
-| Campo | Slime Rubi | 66 | 18 | 32 | 3 | 400 | 260 |
-| Campo | Javali Bravo | 62 | 16 | 28 | 2 | 560 | 200 |
-| Deserto | Escorpião Dourado | 64 | 18 | 34 | 3 | 300 | 260 |
-| Deserto | Cacto Andante | 84 | 15 | 36 | 3 | 620 | 320 |
-| Floresta | Lobo Cinzento | 62 | 20 | 36 | 3 | 280 | 220 |
-| Floresta | Cogumelo Pulão | 78 | 16 | 36 | 3 | 480 | 380 |
-| Gelo | Pinguim Bravo | 72 | 21 | 42 | 4 | 360 | 240 |
-| Gelo | Golem de Gelo | 120 | 24 | 58 | 5 | 760 | 340 |
-| Vulcão | Morcego de Brasa | 66 | 25 | 50 | 4 | 260 | 300 |
-| Vulcão | Siri de Magma | 110 | 23 | 56 | 5 | 520 | 280 |
+| Campo | Slime Esmeralda | 48 | 12 | 20 | 2 | 400 | 260 |
+| Campo | Slime Cobalto | 58 | 15 | 26 | 4 | 400 | 260 |
+| Campo | Slime Rubi | 66 | 18 | 32 | 6 | 400 | 260 |
+| Campo | Javali Bravo | 62 | 16 | 28 | 4 | 560 | 200 |
+| Deserto | Escorpião Dourado | 64 | 18 | 34 | 6 | 300 | 260 |
+| Deserto | Cacto Andante | 84 | 15 | 36 | 6 | 620 | 320 |
+| Floresta | Lobo Cinzento | 62 | 20 | 36 | 6 | 280 | 220 |
+| Floresta | Cogumelo Pulão | 78 | 16 | 36 | 6 | 480 | 380 |
+| Gelo | Pinguim Bravo | 72 | 21 | 42 | 8 | 360 | 240 |
+| Gelo | Golem de Gelo | 120 | 24 | 58 | 10 | 760 | 340 |
+| Vulcão | Morcego de Brasa | 66 | 25 | 50 | 8 | 260 | 300 |
+| Vulcão | Siri de Magma | 110 | 23 | 56 | 10 | 520 | 280 |
 
 - Preparo é o tempo em que o inimigo se encolhe; avanço, do salto ao impacto. Preparo longo castiga quem toca cedo; preparo curto pede reflexo.
 - Campo é o bioma mais fácil; gelo e vulcão são os mais fortes.
@@ -257,8 +260,8 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 - Equipamentos: arma, cabeça, tronco, braços e pernas, comprados no ferreiro (ver abaixo). `[JÁ EXISTE]`
 - `[PROPOSTA]` 2 amuletos, além do equipamento. Amuletos mudam o estilo de jogo (ex.: "parry cura 5% da vida").
 - Uma única moeda, ganha jogando.
-- Cristais: 80 espalhados pelo mapa, que não voltam, e mais os de cada inimigo vencido (seção 6). Fugir não dá cristais. `[JÁ EXISTE]`
-- Cristais servem para comprar equipamento e recrutar. `[JÁ EXISTE]`
+- Ouro: vem só dos inimigos vencidos (seção 6), de 2 a 10 por inimigo. Fugir não dá ouro. No mapa não há nada para coletar. `[JÁ EXISTE]`
+- O ouro serve para comprar equipamento e recrutar. `[JÁ EXISTE]`
 - **Mochila** `[JÁ EXISTE]`: **cada pessoa tem a sua**, com itens e equipamentos juntos, e ela se usa fora da batalha. O Herói começa com 2 Ervas Verdes (40 de vida) e 1 Pena Dourada (levanta quem caiu, com metade da vida); a Maga, com 1 Erva e 2 Gotas Azuis (20 de MP). Quem é recrutado chega sem nada.
 - Cada inimigo vencido pode deixar um item: 20% Erva, 12% Gota, 3% Pena. Item que não faria efeito não é gasto, e perder uma batalha não tira itens. O item vai para a mochila do primeiro do grupo. Os números ficam em `src/data/itens.js`.
 - **Inventário no estilo de Morrowind** `[JÁ EXISTE]`: a pessoa aparece em 3D, com o que veste ao lado, e a grade da mochila embaixo.
@@ -289,7 +292,7 @@ Grupo, recrutas e NPCs usam **o mesmo formato de dados** (`src/data/pessoas.js`)
 - **Vocações:** Combate (Golpe Feroz), Magia (Raio e Cura de 34), Astúcia (Punhalada, ATQ × 2,1) e Cura (Luz e Cura de 55). Todas podem Defender e Fugir.
 - **Atributos** saem sempre da mesma conta: base da pessoa + nível + equipamento.
 - **Rosa** recruta e troca quem vai no grupo. **Tião** vende equipamento. Os dois ficam no acampamento.
-- Recrutas: Bento (8 💎), Téo (14), Iara (18) e Nina (24). Chegam no nível do Herói.
+- Recrutas: Bento (8 💰), Téo (14), Iara (18) e Nina (24). Chegam no nível do Herói.
 - O grupo tem até **3** pessoas; o Herói nunca sai. Os outros esperam no acampamento, ganham a mesma experiência e são curados no descanso.
 - No modo de testes não dá para comprar, recrutar nem mudar ninguém.
 
@@ -304,7 +307,7 @@ Grupo, recrutas e NPCs usam **o mesmo formato de dados** (`src/data/pessoas.js`)
 **Perder:** quando o grupo inteiro cai, ele acorda ao lado do último descanso.
 
 - Vida cheia. O MP fica como estava.
-- Perde 20% dos cristais, arredondando para baixo: com menos de 5, não perde nenhum.
+- Perde 20% do ouro, arredondando para baixo: com menos de 5, não perde nenhum.
 - Os inimigos vencidos continuam vencidos: só o descanso os traz de volta.
 
 Antes do primeiro descanso, vale a fogueira do acampamento. Nos dois casos, os inimigos que perseguiam o grupo voltam ao lugar de origem, e nenhum nasce perto de uma fogueira. O chão em volta delas é plano.
@@ -336,12 +339,12 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 
 - Desnível de 1 bloco: o grupo sobe e desce sozinho, com um pulinho. De 2 ou mais é paredão: precisa dar a volta.
 - Os inimigos seguem as mesmas regras. Ninguém ataca, embosca ou coleta através de um paredão.
-- Cristais e inimigos só nascem onde se chega a pé.
+- Inimigos só nascem onde se chega a pé.
 - O acampamento e o ponto inicial são planos.
 - A câmera sobe sozinha quando um bloco esconderia o grupo.
 - Gelo: rios e lagos congelam e viram caminho. Vulcão: viram lava, que bloqueia a passagem, com trechos endurecidos para atravessar. A montanha com cratera também bloqueia.
 - Os biomas mudam só o cenário e a passagem. Lava não tira vida e gelo não escorrega.
-- São 64 inimigos e 80 cristais na ilha.
+- São 64 inimigos na ilha.
 - Cada bioma tem a sua planta (`src/data/biomas.js`), sempre nos mesmos lugares. São só visuais: não bloqueiam a passagem.
 - Atmosfera: a cor do bioma toma o céu e o que está longe, que vira silhueta em camadas. Em terra cobre no máximo 84%, e o ar é sempre mais escuro que o céu, para a silhueta nunca sumir. A cor muda aos poucos ao trocar de bioma.
 - A curvatura padrão é 0,0035, com o horizonte a cerca de 47 unidades; objetos altos aparecem além dele.
@@ -352,7 +355,7 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 
 - Tem um inimigo de cada, parado até o grupo encostar ou atacar, e faixas dos cinco biomas com rampa, degrau, paredão, montanha e água, lava ou gelo.
 - Uma ficha mostra os números do inimigo próximo e do chão. O painel cura, sobe nível, escolhe quantos inimigos vêm, impede o grupo de cair e leva a cada bioma.
-- Nada do que acontece nos testes vale no jogo: ao sair, nível, vida, cristais, inimigos e posição voltam ao que eram.
+- Nada do que acontece nos testes vale no jogo: ao sair, nível, vida, ouro, inimigos e posição voltam ao que eram.
 - A planta da sala fica em `src/data/salaDeTestes.js`. `[DECIDIR]` Esconder o botão na versão da loja.
 
 Para a 1.0, este é o **único** mapa grande. A cidade e as três áreas ficam dentro dele, uma por bioma `[PROPOSTA]`.
@@ -361,7 +364,7 @@ Para a 1.0, este é o **único** mapa grande. A cidade e as três áreas ficam d
 
 - Orientação: em pé, jogável com uma mão `[PROPOSTA]`. O protótipo já foi desenhado assim; deitado também funciona.
 - Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom, tocar no minimapa abre o mapa grande. `[JÁ EXISTE]`
-- Vida, MP, XP, nível, resistências, cristais e bioma ficam na Mochila, na barra de baixo. O botão mostra a vida de cada um em miniatura. `[JÁ EXISTE]`
+- Vida, MP, XP, nível, resistências, ouro e bioma ficam na Mochila, na barra de baixo. O botão mostra a vida de cada um em miniatura. `[JÁ EXISTE]`
 - **Mira:** a até 6 passos de um inimigo que dá para alcançar, o Herói passa a olhar para ele, mesmo andando para outro lado, e um losango vermelho marca o alvo. Solta a 7,5 passos ou quando outro chega bem mais perto. Números em `src/data/movimento.js`. `[JÁ EXISTE]`
 - A interface não usa cantos arredondados; só o joystick é redondo.
 - Gestos de defesa não devem começar nas bordas usadas pelo Android.
@@ -393,8 +396,9 @@ O som pode sair atrasado no Android, principalmente com fone Bluetooth. O jogo p
 - `.glb` só se um chefe pedir algo que o código não consiga fazer bem.
 - Batalha: cortina de blocos na entrada e na saída, inimigos caem do alto, o grupo entra correndo e pula na vitória. Subir de nível tem quadro próprio com os ganhos; um toque pula. `[JÁ EXISTE]`
 - Andar: o Herói dá passos e os dois se inclinam na corrida. `[JÁ EXISTE]`
-- Falta: animação de levar dano e de cair.
-- Som provisório `[JÁ EXISTE]`: 18 efeitos, 1 música de exploração e 1 de batalha, gerados por código, sem nenhum arquivo. Música e sons desligam separadamente na barra Configurações.
+- Ataque: preparo, golpe com rastro na cor do elemento, estilhaços e tranco em quem apanha. Na vitória, moedas saltam de onde cada inimigo caiu e voam até o grupo. `[JÁ EXISTE]`
+- Falta: animação de cair.
+- Som provisório `[JÁ EXISTE]`: 26 efeitos, 1 música de exploração e 1 de batalha, gerados por código, sem nenhum arquivo. Música e sons desligam separadamente na barra Configurações.
 - Falta: trilha e efeitos definitivos.
 - Animações mínimas por inimigo: parado, cada ataque, dano, postura quebrada, morte.
 - Som: 1 música da cidade, 1 de exploração, 2 de combate, 1 de chefe. O som do parry merece mais capricho que todos os outros.
@@ -448,10 +452,10 @@ Sombras: uma luz só, ou sombra falsa em círculo. Pós-processamento desligado 
 
 ### Salvamento
 
-- 3 espaços, com salvamento automático após batalha, descanso, item usado e cristal pego, e ao sair do jogo. `[JÁ EXISTE]`
+- 3 espaços, com salvamento automático após batalha, descanso, item usado, e ao sair do jogo. `[JÁ EXISTE]`
 - Nada é salvo no modo de testes, nem no meio de uma batalha: fechar o jogo ali volta para antes dela.
 - Todo arquivo leva `versao`, com conversão dos formatos antigos (`src/core/salvamento.js`).
-- Cristais e inimigos nascem sempre nos mesmos lugares. Se esses lugares mudarem, trocar `MUNDO`: o grupo é mantido e o mundo recomeça.
+- Inimigos nascem sempre nos mesmos lugares. Se esses lugares mudarem, trocar `MUNDO`: o grupo é mantido e o mundo recomeça.
 - No app, usar armazenamento nativo do Capacitor, e não só `localStorage`, que o sistema pode limpar.
 - Manter uma cópia de segurança do salvamento anterior, usada quando o atual estraga. `[JÁ EXISTE]`
 
@@ -484,7 +488,7 @@ Mais urgente, porque trava o equilíbrio do jogo:
 - [x] Como curar e recuperar MP fora da batalha (seções 4.6 e 7)
 - [x] O que acontece ao perder (seção 7)
 - [x] Quando os inimigos reaparecem (seção 7)
-- [x] Em que gastar os cristais: equipamento e recrutamento (seção 7)
+- [x] Em que gastar o ouro: equipamento e recrutamento (seção 7)
 
 Depois:
 

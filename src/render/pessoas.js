@@ -1,7 +1,8 @@
 // Monta qualquer pessoa a partir da aparência e do equipamento: grupo, recrutas e NPCs saem daqui.
 // O corpo é o mesmo para todos; roupa, armadura, cabelo e arma vão por cima.
 // Partes que se mexem têm nome: PernaE, PernaD, BracoE, BracoD, Guardada (arma na bainha),
-// SlashPivot (braço direito com a arma na mão) e SlashArc. Ver empunhar().
+// SlashPivot (braço direito com a arma na mão) e SlashArc (rastro do golpe). Ver empunhar().
+import { criarRastro } from './animAtaque.js';
 import { EQUIPAMENTOS } from '../data/equipamentos.js';
 import { caixa, cone, juntar, materialDeCores, peca, tubo } from './pecas.js';
 import { applyRollingLogShader } from './rollingLog.js';
@@ -119,21 +120,13 @@ function guardada({ modelo, cor }, recuo) {
 // O que está nas costas empurra a arma para trás
 const RECUO = { nada: 0, capa: 0.06, bolsa: 0.24 };
 
-function arco() {
-  const geo = new THREE.RingGeometry(0.6, 2.05, 16, 1, 0, Math.PI).rotateX(Math.PI / 2);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.72, side: THREE.DoubleSide }));
-  m.name = 'SlashArc';
-  m.position.set(0, MAO_Y - 0.03, 0.1);
-  m.visible = false;
-  return m;
-}
-
 // Troca o que há no grupo pela pessoa. parado: um desenho só, sem partes que se mexem, com a curva do mundo e a arma guardada.
 export function vestir(grupo, pessoa, parado = false) {
   descartar(grupo);
   grupo.clear();
   delete grupo.userData.membros;
   if (!pessoa) return grupo;
+  grupo.rotation.order = 'YXZ'; // inclina para a frente da pessoa, não do mundo
 
   const { aparencia: ap, equipamento: eq } = pessoa;
   const material = parado ? applyRollingLogShader(materialDeCores()) : materialDeCores();
@@ -189,7 +182,9 @@ export function vestir(grupo, pessoa, parado = false) {
       ...(manopla ? [caixa(manopla, [0.24, 0.25, 0.22], [X, 0, 0.22])] : []),
       ...ARMAS[arma.modelo](arma.cor)
     ], '', [0, 0, 0], pivo);
-    grupo.add(pivo, arco());
+    pivo.rotation.order = 'YXZ'; // primeiro ergue a ponta, depois gira para o lado
+    pivo.userData.modelo = arma.modelo;
+    grupo.add(pivo, criarRastro());
   }
   por(pecas, '');
   empunhar(grupo, false);
@@ -201,6 +196,11 @@ export function empunhar(grupo, sim) {
   const pivo = grupo.getObjectByName('SlashPivot');
   if (!pivo) return;
   pivo.visible = sim;
+  if (!sim) {
+    pivo.rotation.set(0, 0, 0);
+    pivo.position.z = 0;
+    grupo.getObjectByName('SlashArc').visible = false;
+  }
   grupo.getObjectByName('Guardada').visible = !sim;
   grupo.getObjectByName('BracoD').visible = !sim;
 }

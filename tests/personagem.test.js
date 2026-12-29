@@ -49,7 +49,7 @@ test('equipar troca com a mochila da própria pessoa, soma os bônus e tirar nã
   assert.equal(equipar(m, 'cabeca', 'malha'), false); // lugar errado
 });
 
-test('comprar desconta os cristais e o que já vem com alguém não está à venda', () => {
+test('comprar desconta o ouro e o que já vem com alguém não está à venda', () => {
   const mochila = {};
   assert.equal(comprar(mochila, 13, 'lanca'), null);
   assert.equal(comprar(mochila, 14, 'lanca'), 0);

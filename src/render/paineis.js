@@ -40,19 +40,19 @@ export function painelDeAparencia(m) {
 }
 
 // para: id de quem recebe a compra
-export function painelDaLoja(cristais, grupo, todos, para) {
+export function painelDaLoja(ouro, grupo, todos, para) {
   const usados = todos.flatMap((m) => Object.values(m.equipamento));
   const quem = grupo.map((m) => `<button data-para="${m.id}" aria-pressed="${m.id === para}">${m.name}</button>`).join('');
   return `<div class="escolha"><b>Comprar para</b><div>${quem}</div></div>` + Object.entries(LUGARES).map(([lugar, nome]) => {
     const itens = Object.entries(EQUIPAMENTOS).filter(([, e]) => e.lugar === lugar && e.preco > 0);
     return `<h3>${nome}</h3>${itens.map(([id, e]) => {
       const tem = todos.reduce((s, m) => s + (m.mochila[id] ?? 0), 0) + usados.filter((u) => u === id).length;
-      return `<button class="linha" data-comprar="${id}" ${cristais < e.preco ? 'disabled' : ''}><i>${e.icone}</i><span>${e.nome}${tem ? ` (tem ${tem})` : ''}<small>${bonus(e)}</small></span><em>${e.preco} 💎</em></button>`;
+      return `<button class="linha" data-comprar="${id}" ${ouro < e.preco ? 'disabled' : ''}><i>${e.icone}</i><span>${e.nome}${tem ? ` (tem ${tem})` : ''}<small>${bonus(e)}</small></span><em>${e.preco} 💰</em></button>`;
     }).join('')}`;
   }).join('');
 }
 
-export function painelDeRecrutamento(cristais, grupo, reserva) {
+export function painelDeRecrutamento(ouro, grupo, reserva) {
   const cheio = grupo.length >= MAX_NO_GRUPO;
   const meus = [...grupo, ...reserva].map((m, i) => {
     const noGrupo = i < grupo.length;
@@ -62,7 +62,7 @@ export function painelDeRecrutamento(cristais, grupo, reserva) {
   const novos = RECRUTAVEIS.filter((id) => ![...grupo, ...reserva].some((m) => m.id === id)).map((id) => {
     const p = PESSOAS[id];
     const v = VOCACOES[p.vocacao];
-    return `<button class="linha" data-recrutar="${id}" ${cristais < p.custo ? 'disabled' : ''}><i>👤</i><span>${p.nome} • ${v.nome}<small>${p.texto}<br>${nomesDasHabilidades(p.vocacao)}</small></span><em>${p.custo} 💎</em></button>`;
+    return `<button class="linha" data-recrutar="${id}" ${ouro < p.custo ? 'disabled' : ''}><i>👤</i><span>${p.nome} • ${v.nome}<small>${p.texto}<br>${nomesDasHabilidades(p.vocacao)}</small></span><em>${p.custo} 💰</em></button>`;
   });
   return `<h3>Seu grupo (${grupo.length} de ${MAX_NO_GRUPO})</h3>${meus.join('')}${cheio ? '<p>Grupo cheio: para levar outra pessoa, deixe alguém aqui antes. Quem for recrutado agora espera no acampamento.</p>' : ''}<h3>Para recrutar</h3>${novos.join('') || '<p>Todos já estão com você!</p>'}`;
 }
@@ -128,7 +128,7 @@ function detalhe(m, grupo, escolhido, confirmando) {
 
 const valor = (tipo, sigla, tem, cheio) => `<div>${sigla} ${tem}/${cheio}${medida(tipo, tem, cheio)}</div>`;
 
-// onde: cristais e lugar do mundo. escolhido: { id, de: 'mochila' | 'corpo' } ou null. recado: resultado da última ação
+// onde: ouro e lugar do mundo. escolhido: { id, de: 'mochila' | 'corpo' } ou null. recado: resultado da última ação
 export function painelDeInventario(m, grupo, { escolhido, confirmando, recado }, onde) {
   return `<p class="resumo ficha"><span>${VOCACOES[m.vocacao].nome} • nível ${m.level} • ⚔️ ${m.atk} ATQ</span><span>${onde}</span></p>
     <div id="medidas">${valor('hp', 'HP', m.hp, m.maxHp)}${valor('mp', 'MP', m.mp, m.maxMp)}${valor('xp', 'XP', m.xp, m.nextXp)}</div>

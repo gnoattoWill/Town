@@ -17,5 +17,9 @@ export const JANELA_DE_ATAQUE = { antes: 140, depois: 120, escuta: 300 };
 // Quanto o quadrado leva para fechar
 export const PREPARO_DO_ATAQUE_MS = 450;
 
+// Estilhaços do golpe comum, na cor do elemento, e o tranco de quem apanha
+export const IMPACTO_MS = 300;
+export const TRANCO_MS = 230;
+
 // Inimigo saindo do golpe que errou o tempo
 export const DESVIO_MS = 420;

@@ -9,8 +9,8 @@ const PARTY_INICIAL = ['hero', 'mage'].map((id) => criarMembro(id));
 import { LETRAS, TITULOS } from '../src/data/letras.js';
 
 const jogo = (extra = {}) => empacotar({
-  grupo: PARTY_INICIAL.map((m) => ({ ...m, mesh: {}, hp: 0 })), reserva: [Object.assign(criarMembro('teo', 3), { mochila: { lanca: 1 } })], descobertas: { 'Slime Rubi': ['gelo'] }, cristais: 7,
-  coletados: [true, false, true], vencidos: [false, true], descanso: 'gelo', posicao: [1.234, 5, 0.5],
+  grupo: PARTY_INICIAL.map((m) => ({ ...m, mesh: {}, hp: 0 })), reserva: [Object.assign(criarMembro('teo', 3), { mochila: { lanca: 1 } })], descobertas: { 'Slime Rubi': ['gelo'] }, ouro: 7,
+  vencidos: [false, true], descanso: 'gelo', posicao: [1.234, 5, 0.5],
   tempo: 61.4, quando: 1000, bioma: 'gelo', ...extra
 });
 function guardaFalsa() {
@@ -23,7 +23,6 @@ test('salvar e abrir devolve o mesmo jogo, sem levar modelos 3D junto', () => {
   const aberto = abrir(JSON.stringify(d));
   for (const m of [...aberto.grupo, ...aberto.reserva]) delete m.vocacao; // vem dos dados da pessoa
   assert.deepEqual(aberto, d);
-  assert.deepEqual(d.coletados, [0, 2]);
   assert.deepEqual(d.vencidos, [1]);
   assert.equal(d.grupo[0].mesh, undefined);
   assert.equal(d.grupo[0].hp, 0);
@@ -32,28 +31,28 @@ test('salvar e abrir devolve o mesmo jogo, sem levar modelos 3D junto', () => {
 test('arquivo estragado, de outra versão ou com número inválido não abre', () => {
   for (const ruim of ['', '{', 'null', '[]', '{"versao":1}']) assert.equal(abrir(ruim), null);
   assert.equal(abrir(JSON.stringify({ ...jogo(), versao: 99 })), null);
-  assert.equal(abrir(JSON.stringify({ ...jogo(), cristais: -1 })), null);
+  assert.equal(abrir(JSON.stringify({ ...jogo(), ouro: -1 })), null);
   assert.equal(abrir(JSON.stringify({ ...jogo(), posicao: [null, 0, 0] })), null);
 });
 
-test('se o mundo mudou, o grupo continua e só os cristais e inimigos recomeçam', () => {
+test('se o mundo mudou, o grupo continua e só os inimigos recomeçam', () => {
   const d = abrir(JSON.stringify({ ...jogo(), mundo: MUNDO + 1 }));
-  assert.equal(d.cristais, 7);
-  assert.deepEqual([d.coletados, d.vencidos], [[], []]);
+  assert.equal(d.ouro, 7);
+  assert.deepEqual(d.vencidos, []);
 });
 
 test('a cópia de segurança salva o jogo quando o arquivo principal estraga', () => {
   const g = guardaFalsa();
   const a = criarArmazem(() => g);
   assert.equal(a.ler(1).situacao, 'vazio');
-  a.gravar(1, jogo({ cristais: 1 }));
-  a.gravar(1, jogo({ cristais: 2 }));
-  assert.equal(a.ler(1).dados.cristais, 2);
+  a.gravar(1, jogo({ ouro: 1 }));
+  a.gravar(1, jogo({ ouro: 2 }));
+  assert.equal(a.ler(1).dados.ouro, 2);
   g.m.set('town-jogo-1', 'lixo');
-  assert.deepEqual([a.ler(1).situacao, a.ler(1).dados.cristais], ['copia', 1]);
-  a.gravar(1, jogo({ cristais: 3 })); // o lixo não pode virar cópia
+  assert.deepEqual([a.ler(1).situacao, a.ler(1).dados.ouro], ['copia', 1]);
+  a.gravar(1, jogo({ ouro: 3 })); // o lixo não pode virar cópia
   g.m.set('town-jogo-1', 'lixo');
-  assert.equal(a.ler(1).dados.cristais, 1);
+  assert.equal(a.ler(1).dados.ouro, 1);
   assert.equal(a.ler(2).situacao, 'vazio');
   a.apagar(1);
   assert.equal(a.ler(1).situacao, 'vazio');
@@ -93,11 +92,11 @@ test('todas as letras dos títulos existem e têm 8 linhas iguais', () => {
 });
 
 test('salvamento da versão antiga abre com aparência e equipamento padrão', () => {
-  const { reserva, descobertas, ...antigo } = jogo();
-  Object.assign(antigo, { versao: 1, mochila: { erva: 2 } });
+  const { reserva, descobertas, ouro, ...antigo } = jogo();
+  Object.assign(antigo, { versao: 1, cristais: ouro, mochila: { erva: 2 } });
   antigo.grupo = antigo.grupo.map(({ name, aparencia, equipamento, mochila, ...m }) => ({ ...m, level: 4 }));
   const d = abrir(JSON.stringify(antigo));
-  assert.equal(d.versao, 3);
+  assert.deepEqual([d.versao, d.ouro], [4, 7]);
   assert.deepEqual([d.reserva, d.descobertas, d.grupo.map((m) => m.mochila)], [[], {}, [{ erva: 2 }, {}]]);
   assert.deepEqual(d.grupo.map((m) => [m.name, m.level, m.equipamento.arma]), [['Herói', 4, 'espada'], ['Maga', 4, 'cajado']]);
 });
@@ -116,7 +115,7 @@ test('salvamento com pessoa desconhecida ou repetida não abre; escolha inválid
 });
 
 test('do formato 2 para o 3, tudo que era do grupo fica com o primeiro e nada se perde', () => {
-  const v2 = { ...jogo(), versao: 2, mochila: { erva: 5, gota: 0 }, bau: { machado: 2, sumiu: 3 } };
+  const v2 = { ...jogo(), versao: 2, cristais: 7, mochila: { erva: 5, gota: 0 }, bau: { machado: 2, sumiu: 3 } };
   for (const m of [...v2.grupo, ...v2.reserva]) delete m.mochila;
   const d = abrir(JSON.stringify(v2));
   assert.deepEqual([...d.grupo, ...d.reserva].map((m) => m.mochila), [{ erva: 5, machado: 2 }, {}, {}]);
@@ -128,4 +127,11 @@ test('mochila com quantidade inválida perde só o que está errado', () => {
   const d = jogo();
   d.grupo[0].mochila = { erva: 3, gota: -1, pena: 'x', machado: 500, constructor: 1 };
   assert.deepEqual(abrir(JSON.stringify(d)).grupo[0].mochila, { erva: 3, machado: 99 });
+});
+
+test('salvamento com cristais abre com a mesma quantia em ouro', () => {
+  const { ouro, ...resto } = jogo({ ouro: 37 });
+  const d = abrir(JSON.stringify({ ...resto, versao: 3, mundo: 1, cristais: 37, coletados: [0, 4] }));
+  assert.equal(d.ouro, 37);
+  assert.deepEqual([d.cristais, d.coletados, d.vencidos], [undefined, undefined, []]);
 });

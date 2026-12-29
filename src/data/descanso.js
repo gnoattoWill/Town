@@ -1,7 +1,7 @@
 // Números das regras de descanso, MP e derrota. Explicados no GDD, seções 4.6 e 7.
 
 export const MP_ATAQUE_BASICO = 3;
-export const PERDA_CRISTAIS_PORCENTO = 20;
+export const PERDA_OURO_PORCENTO = 20;
 
 // Distância até a fogueira em que o botão Descansar aparece.
 export const RAIO_DESCANSO = 3;

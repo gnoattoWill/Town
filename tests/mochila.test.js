@@ -50,13 +50,13 @@ let i = 0;
 test('nada que se faz com as pessoas no modo de testes vale no jogo', () => {
   const m = criarMembro('hero');
   const antes = structuredClone(m);
-  const guardado = guardarProgresso([m], [], [], 7);
+  const guardado = guardarProgresso([m], [], 7);
   usarItem(m.mochila, 'erva', Object.assign(m, { hp: 1 }));
   m.mochila.malha = 1;
   equipar(m, 'corpo', 'malha');
   m.aparencia.cabelo = 'moicano';
   m.name = 'Outro';
-  assert.equal(devolverProgresso(guardado, [m], [], []), 7);
+  assert.equal(devolverProgresso(guardado, [m], []), 7);
   assert.deepEqual(m, antes);
 });
 

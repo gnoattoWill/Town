@@ -46,18 +46,20 @@ import { ESPACOS, MUNDO, criarArmazem, empacotar } from './core/salvamento.js';
 import { TITULOS } from './data/letras.js';
 import { desenharLetreiro } from './render/letreiro.js';
 import { criarCortina } from './render/cortina.js';
+import { criarCarga, criarEfeito, criarMoedas } from './render/efeitos.js';
+import { armarGolpe, endireitar, erguerArma, jeitoDaArma, pontaDaArma, posarGolpe, posarMagia, posarTranco, sumirRastro } from './render/animAtaque.js';
 import { criarBrilho } from './render/brilho.js';
-import { CONTRA_ATAQUE, DESVIO_MS, GOLPE_DUPLO, JANELA_DE_ATAQUE, MP_POR_PARRY, PREPARO_DO_ATAQUE_MS } from './data/golpes.js';
+import { CONTRA_ATAQUE, DESVIO_MS, GOLPE_DUPLO, IMPACTO_MS, JANELA_DE_ATAQUE, MP_POR_PARRY, PREPARO_DO_ATAQUE_MS, TRANCO_MS } from './data/golpes.js';
 import { AFINIDADES, ELEMENTOS } from './data/elementos.js';
 import { HABILIDADES } from './data/habilidades.js';
 import { afinidadeDaPessoa, afinidadeDoInimigo, anotarDescoberta, danoNaPessoa, elementoDaArma, ganhaTurno, resolverGolpe } from './combat/elementos.js';
 import { avaliarAtaque } from './combat/ataque.js';
 import { criarMiraDeAtaque } from './render/mira.js';
-import { ESPADA, INVESTIDA_DO_GRUPO, MOVIMENTO } from './data/movimento.js';
+import { CONJURAR, ESPADA, INVESTIDA_DO_GRUPO, JEITOS, MOVIMENTO } from './data/movimento.js';
 import { acelerar, escolherAlvo, girar } from './world/movimento.js';
 import { animarAndar } from './render/animAndar.js';
 import { criarDecoracao } from './render/decoracao.js';
-import { apareceNaTela, detalheSoPerto, applyRollingLogShader, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
+import { apareceNaTela, detalheSoPerto, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
 import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarDesvio, posarEsquiva, posarParry } from './render/animDefesa.js';
 import { buildFogueiraMesh, buildMiraMesh, descartar } from './render/modelos.js';
 import { alturaDoMob, animarMob, criarMob } from './render/mobs.js';
@@ -100,7 +102,7 @@ window.addEventListener('DOMContentLoaded', () => {
       alvo: null, // inimigo na mira
       zoomLevel: 2.15, // Padrão: zoom out máximo
       curveStrength: CURVATURA_PADRAO,
-      crystals: 0,
+      ouro: 0,
       reserva: [], // recrutados que esperam no acampamento
       descobertas: {}, // afinidades que o jogador já viu: { inimigo: [elementos] }
       painel: null, // painel aberto: { tipo: 'pessoa' | 'loja' | 'recrutar', ... }
@@ -250,36 +252,8 @@ window.addEventListener('DOMContentLoaded', () => {
     overworldGroup.add(mira);
 
     // ============================================================
-    // 6. CRISTAIS COLETÁVEIS (com shader Rolling Log)
+    // 6. PONTOS DE DESCANSO
     // ============================================================
-    const crystals = [];
-    const crystalGeo = new THREE.OctahedronGeometry(0.42, 0);
-    const crystalMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
-
-    // Todos os cristais saem em um desenho só; cada um guarda apenas a sua posição
-    const sortearLugar = criarSorteio(MUNDO); // o mesmo mundo em toda partida: o salvamento depende disso
-    const TOTAL_DE_CRISTAIS = 80;
-    const crystalMesh = semCorteAutomatico(new THREE.InstancedMesh(crystalGeo, crystalMat, TOTAL_DE_CRISTAIS));
-    overworldGroup.add(crystalMesh);
-    for (let i = 0; i < TOTAL_DE_CRISTAIS; i++) {
-      let cx = 0;
-      let cz = 0;
-      for (let tries = 0; tries < 40; tries++) {
-        const tx = (sortearLugar() - 0.5) * WORLD_SIZE * 0.86;
-        const tz = (sortearLugar() - 0.5) * WORLD_SIZE * 0.86;
-        if (Math.hypot(tx, tz) > 7 && acessivel(tx, tz)) {
-          cx = tx;
-          cz = tz;
-          break;
-        }
-      }
-      const c = new THREE.Object3D();
-      c.position.set(cx, 0.65, cz);
-      c.userData = { collected: false, phase: Math.random() * Math.PI * 2, baseX: cx, baseY: alturaDoChao(cx, cz), baseZ: cz };
-      crystals.push(c);
-    }
-
-    // Pontos de descanso
     const fogueiras = PONTOS_DE_DESCANSO.map((ponto) => {
       const mesh = semCorteAutomatico(buildFogueiraMesh());
       mesh.position.set(ponto.x, alturaDoChao(ponto.x, ponto.z), ponto.z);
@@ -292,6 +266,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     // 7. INIMIGOS (cada bioma tem os seus)
     // ============================================================
+    const sortearLugar = criarSorteio(MUNDO); // o mesmo mundo em toda partida: o salvamento depende disso
     const enemies = [];
     const nascidos = {}; // por bioma, para revezar os tipos
     for (let i = 0; i < TOTAL_DE_INIMIGOS; i++) {
@@ -516,29 +491,22 @@ window.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => el.remove(), 920);
     }
 
-    // Um corte novo toma o lugar do anterior.
-    function playSlash180Animation(heroMesh, onSweepMid) {
-      const pivot = heroMesh.getObjectByName('SlashPivot');
-      const arc = heroMesh.getObjectByName('SlashArc');
-      if (!pivot) return Promise.resolve();
-
-      return (async () => {
-        const este = (heroMesh.userData.corte = (heroMesh.userData.corte ?? 0) + 1);
-        empunhar(heroMesh, true);
-        if (arc) arc.visible = true;
-        let midFired = false;
-        await animar(ESPADA.giroMs, (t) => {
-          if (este === heroMesh.userData.corte) pivot.rotation.y = -Math.PI / 2 + Math.PI * t;
-          if (!midFired && t >= ESPADA.acertoEm) {
-            midFired = true;
-            if (onSweepMid) onSweepMid();
-          }
-        });
-        await relogio.esperar(ESPADA.seguraMs);
-        if (este !== heroMesh.userData.corte) return;
-        pivot.rotation.y = 0;
-        if (arc) arc.visible = false;
-      })();
+    const COR_DO_RASTRO = new THREE.Color('#fffbeb');
+    // Um golpe com a arma. Um golpe novo toma o lugar do anterior. aoPassar: no instante em que o golpe pega.
+    // base: para onde o corpo olha, ou null para mexer só a arma. Quem chama guarda a arma depois.
+    async function golpear(mesh, { jeito = jeitoDaArma(mesh), base = null, cor = COR_DO_RASTRO, aoPassar = null } = {}) {
+      const este = (mesh.userData.corte = (mesh.userData.corte ?? 0) + 1);
+      const valendo = () => este === mesh.userData.corte;
+      empunhar(mesh, true);
+      let passou = false;
+      await animar(jeito.giroMs ?? ESPADA.giroMs, (t) => {
+        if (valendo()) posarGolpe(mesh, jeito, t, base, cor);
+        if (passou || t < ESPADA.acertoEm) return;
+        passou = true;
+        aoPassar?.();
+      });
+      animar(ESPADA.rastroMs, (p) => { if (valendo()) sumirRastro(mesh, p); });
+      await relogio.esperar(ESPADA.seguraMs);
     }
 
     // Com o celular em pé a tela é estreita: a câmera recua e sobe para caber o grupo inteiro.
@@ -586,6 +554,17 @@ window.addEventListener('DOMContentLoaded', () => {
         }).then(() => {
           if (esta === this.poseAtual) empunhar(mesh, false);
         });
+      },
+
+      // Mostra um efeito na arena até o fim. aoChegar: quando ele acerta
+      async mostrarEfeito(nome, dados, { vaiMs = 0, ficaMs }, aoChegar = () => {}) {
+        const efeito = criarEfeito(nome, dados);
+        battleRoom.add(efeito);
+        if (vaiMs) await animar(vaiMs, (p) => efeito.userData.mover(p, 0));
+        aoChegar();
+        await animar(ficaMs, (p) => efeito.userData.mover(1, p));
+        battleRoom.remove(efeito);
+        descartar(efeito);
       },
 
       soltarFaisca(x, z) {
@@ -648,24 +627,34 @@ window.addEventListener('DOMContentLoaded', () => {
       },
 
       async vencer(texto) {
-        const { xp, cristais } = recompensa(this.activeEnemies);
+        const { xp, ouro } = recompensa(this.activeEnemies);
         const antes = party.map((m) => ({ ...m }));
         party.forEach((m) => ganharXp(m, xp));
         if (!state.teste) state.reserva.forEach((m) => ganharXp(m, xp)); // quem espera no acampamento não fica para trás
         const ganhos = party.map((m, i) => ganhosDeNivel(antes[i], m));
         const subidas = ganhos.filter(Boolean);
-        state.crystals += cristais;
+        state.ouro += ouro;
         som.musica(null);
         som.tocar('vitoria');
         const achados = guardarAchados(party[0].mochila, this.activeEnemies).map((id) => ITENS[id].icone).join('');
-        const premio = `+${xp} XP, +${cristais} 💎${achados && ` e ${achados} para ${party[0].name}`}`;
+        const premio = `+${xp} XP, +${ouro} 💰${achados && ` e ${achados} para ${party[0].name}`}`;
         battleLog.textContent = `${texto} ${premio}`;
         mostrarFaixa('vitoria', premio, 1500);
         const dePe = party.filter((m) => m.hp > 0);
         for (const m of dePe) m.mesh.visible = true;
+        const moedas = criarMoedas(this.activeEnemies.map((e) => ({ ...e.homePos, ouro: e.ouro })), dePe[0].homePos);
+        battleRoom.add(moedas);
+        let pegou = false;
         await animar(1500, (p) => {
+          moedas.userData.mover(p);
+          if (!pegou && p > 0.6) {
+            pegou = true;
+            som.tocar('moedas');
+          }
           for (const m of dePe) m.mesh.position.y = Math.abs(Math.sin(p * Math.PI * 4)) * 0.7 * (1 - p * 0.5);
         });
+        battleRoom.remove(moedas);
+        descartar(moedas);
         for (const m of dePe) m.mesh.position.y = 0;
         if (subidas.length) {
           const brilhos = dePe.filter((m) => ganhos[party.indexOf(m)]).map((m) => {
@@ -857,7 +846,7 @@ window.addEventListener('DOMContentLoaded', () => {
             maxHp: tpl.hp,
             atk: tpl.atk,
             xp: tpl.xp,
-            cristais: tpl.cristais,
+            ouro: tpl.ouro,
             golpe: tpl.golpe,
             template: tpl,
             mesh,
@@ -918,13 +907,14 @@ window.addEventListener('DOMContentLoaded', () => {
 
       // Investida com câmera em 2 fases. Todos os tempos saem de um único início,
       // para o impacto acontecer exatamente quando a defesa espera.
-      // Ataque do inimigo. ritmo: ms até o segundo impacto; vazio é um golpe só.
-      // aoImpacto(tentativa) devolve (ou promete) true para encerrar antes do fim.
-      // Ataque do grupo: um golpe, que pede um toque quando o quadrado fecha no alvo. O corte sai na hora do toque.
-      // Fora do tempo, ou sem toque, o alvo desvia. 
-      async atacar({ membro, alvo, aoAcertar, aoErrar }) {
+      // Ataque do grupo: um golpe, que pede um toque quando o quadrado fecha no alvo. O golpe sai na hora do toque.
+      // Fora do tempo, ou sem toque, o alvo desvia. habilidade: null no ataque comum; sem jeito, é magia e sai de longe.
+      // aoAcertar devolve true se o alvo sentiu o golpe.
+      async atacar({ membro, alvo, habilidade, elemento, aoAcertar, aoErrar }) {
         const { mesh, homePos: casa } = membro;
-        const espada = mesh.getObjectByName('SlashPivot');
+        const frente = Math.PI / 2;
+        const magia = !!habilidade && !habilidade.jeito;
+        const jeito = JEITOS[habilidade?.jeito] ?? jeitoDaArma(mesh);
         this.cameraOverride = {
           pos: new THREE.Vector3(-1.2, 2.1, 202.2 + casa.z * 0.5),
           lookAt: new THREE.Vector3(casa.x, 1.0, 200 + casa.z)
@@ -933,15 +923,32 @@ window.addEventListener('DOMContentLoaded', () => {
         this.cameraOverride = { pos: cameraBatalha().pos, lookAt: cameraBatalha().lookAt };
 
         const chegada = casa.clone().lerp(alvo.homePos, 0.86);
-        const posto = chegada.clone();
-        posto.x -= 1.4;
-        som.tocar('salto');
+        chegada.z += 0.55; // a mão da arma fica na linha do alvo, e o corpo não cobre o golpe
+        const posto = magia ? casa.clone() : chegada.clone().setX(chegada.x - 1.4);
+        if (magia) chegada.copy(casa);
+        const carga = magia ? criarCarga(ELEMENTOS[elemento].cor) : null;
+        // A arena só está deslocada no fundo da cena
+        const pontaNaArena = () => pontaDaArma(mesh).sub(battleRoom.position);
+        const carregar = (p) => carga?.userData.mover(p, casa, pontaNaArena());
+        const preparar = (f) => (magia ? erguerArma(mesh, f, frente) : armarGolpe(mesh, jeito, f, frente));
         empunhar(mesh, true);
-        await animar(INVESTIDA_DO_GRUPO.avancoMs, (p) => mesh.position.lerpVectors(casa, posto, p));
+        if (magia) {
+          som.tocar('magia');
+          preparar(0);
+          carregar(0);
+          battleRoom.add(carga);
+        } else {
+          som.tocar('salto');
+          await animar(INVESTIDA_DO_GRUPO.avancoMs, (p) => {
+            mesh.position.lerpVectors(casa, posto, p);
+            animarAndar(mesh, p * Math.PI * 2, 1 - p * 0.5);
+          });
+          animarAndar(mesh, 0, 0);
+          endireitar(mesh, frente);
+        }
 
         const mira = criarMiraDeAtaque();
         mira.position.set(alvo.homePos.x, 0.9, alvo.homePos.z);
-        let desvio = null;
         const fecha = PREPARO_DO_ATAQUE_MS;
         const a = { hora: relogio.agora() + fecha, toque: null };
         const tocou = new Promise((resolver) => { a.avisar = resolver; });
@@ -951,32 +958,81 @@ window.addEventListener('DOMContentLoaded', () => {
           if (this.ataque !== a) return;
           const passou = t * (fecha + JANELA_DE_ATAQUE.depois);
           mira.userData.mover(passou / fecha, avaliarAtaque(fecha - passou, JANELA_DE_ATAQUE) === 'acertou', camera);
-          const f = Math.min(1, passou / 200);
-          if (espada) espada.rotation.y = (-Math.PI / 2) * f;
-          mesh.position.x = posto.x - 0.35 * f;
+          const f = 1 - (1 - Math.min(1, passou / 240)) ** 2;
+          preparar(f);
+          carregar(passou / fecha);
+          if (!magia) mesh.position.x = posto.x - 0.35 * f;
         });
         await Promise.race([tocou, relogio.esperarAte(a.hora + JANELA_DE_ATAQUE.depois)]);
         this.ataque = null;
         battleRoom.remove(mira);
+        descartar(mira);
 
         const acertou = a.toque !== null && avaliarAtaque(a.toque, JANELA_DE_ATAQUE) === 'acertou';
-        const partida = mesh.position.clone();
-        som.tocar('corte');
-        playSlash180Animation(mesh);
+        const centro = new THREE.Vector3(alvo.homePos.x, 0.9, alvo.homePos.z);
+        const { cor } = ELEMENTOS[elemento];
+        let desvio = null;
         if (!acertou) {
           som.tocar('esquiva');
-          desvio = animar(DESVIO_MS, (p) => posarDesvio(alvo.mesh, alvo.homePos, p));
+          // Fica fora do lugar até a magia acabar
+          const dura = magia ? (habilidade.vaiMs + habilidade.ficaMs) * 1.5 : DESVIO_MS;
+          desvio = animar(dura, (p) => posarDesvio(alvo.mesh, alvo.homePos, p));
           aoErrar(a.toque);
         }
-        await animar(ESPADA.giroMs * ESPADA.acertoEm, (p) => mesh.position.lerpVectors(partida, chegada, p));
-        if (acertou) {
-          aoAcertar();
-          triggerHitStop(130);
+        const pegar = () => {
+          if (!acertou) return;
+          if (aoAcertar()) {
+            const { x } = alvo.homePos;
+            animar(TRANCO_MS, (p) => {
+              posarTranco(alvo.mesh, 0.35, p);
+              alvo.mesh.position.x = x + 0.55 * Math.sin(Math.PI * p ** 0.6);
+            });
+          }
+          triggerHitStop(magia ? 90 : 130);
+        };
+
+        if (magia) {
+          const origem = pontaNaArena();
+          battleRoom.remove(carga);
+          descartar(carga);
+          som.tocar(habilidade.som);
+          animar(CONJURAR.soltaMs, (p) => posarMagia(mesh, p, frente));
+          await this.mostrarEfeito(habilidade.efeito, { alvo: centro, origem, cor }, habilidade, pegar);
+        } else {
+          const atravessa = habilidade?.atravessa;
+          if (atravessa) chegada.x = alvo.homePos.x + 1.7;
+          const partida = mesh.position.clone();
+          const giroMs = jeito.giroMs ?? ESPADA.giroMs;
+          let efeito = null;
+          som.tocar('corte');
+          golpear(mesh, {
+            jeito,
+            base: frente,
+            cor: habilidade || elemento !== 'fisico' ? new THREE.Color(cor) : undefined,
+            aoPassar: () => {
+              pegar();
+              if (acertou) efeito = this.mostrarEfeito(habilidade?.efeito ?? 'corte', { alvo: centro, cor }, { ficaMs: habilidade?.ficaMs ?? IMPACTO_MS });
+            }
+          });
+          await animar(giroMs, (p) => {
+            const f = Math.min(1, p / (atravessa ? 0.7 : ESPADA.acertoEm));
+            mesh.position.lerpVectors(partida, chegada, f);
+            // Sobe durante o preparo do golpe e já está no chão quando ele pega
+            mesh.position.y = jeito.pulo * Math.sin(Math.PI * f) ** 0.8;
+          });
+          await relogio.esperar(INVESTIDA_DO_GRUPO.pausaMs);
+          empunhar(mesh, false);
+          endireitar(mesh, frente);
+          // Volta de um pulo
+          const alto = atravessa ? 2.2 : 0.5;
+          await animar(INVESTIDA_DO_GRUPO.voltaMs, (p) => {
+            mesh.position.lerpVectors(chegada, casa, p);
+            mesh.position.y = Math.sin(Math.PI * p) * alto;
+          });
+          await efeito;
         }
-        descartar(mira);
-        await relogio.esperar(INVESTIDA_DO_GRUPO.pausaMs);
         empunhar(mesh, false);
-        await animar(INVESTIDA_DO_GRUPO.voltaMs, (p) => mesh.position.lerpVectors(chegada, casa, p));
+        endireitar(mesh, frente);
         await desvio;
         this.cameraOverride = null;
       },
@@ -991,6 +1047,8 @@ window.addEventListener('DOMContentLoaded', () => {
         a.avisar();
       },
 
+      // Ataque do inimigo. ritmo: ms até o segundo impacto; vazio é um golpe só.
+      // aoImpacto(tentativa) devolve (ou promete) true para encerrar antes do fim.
       async investir({ mesh, casa, alvo, defensor, preparoMs, avancoMs, ritmo, aoImpacto }) {
         const inicio = relogio.agora();
         const inicioAvanco = inicio + CAMERA_MS + preparoMs;
@@ -1062,16 +1120,18 @@ window.addEventListener('DOMContentLoaded', () => {
         posarParry(mesh, homePos, 1);
         const alvoX = inimigo.mesh.position.x;
         som.tocar('corte');
-        playSlash180Animation(mesh);
+        golpear(mesh, { base: Math.PI / 2 });
         await animar(CONTRA_ATAQUE.idaMs, (p) => { mesh.position.x = homePos.x + 0.6 * p; });
         som.tocar('feroz');
         this.ferir(inimigo, Math.round(membro.atk * CONTRA_ATAQUE.poder) + Math.floor(Math.random() * 5), 'fisico');
         triggerHitStop(90);
+        this.mostrarEfeito('corte', { alvo: new THREE.Vector3(alvoX, 0.9, inimigo.mesh.position.z), cor: '#fde047' }, { ficaMs: IMPACTO_MS });
         await animar(CONTRA_ATAQUE.voltaMs, (p) => {
           mesh.position.x = homePos.x + 0.6 * (1 - p);
           inimigo.mesh.position.x = alvoX + Math.sin(p * Math.PI) * 0.7;
         });
         empunhar(mesh, false);
+        endireitar(mesh, Math.PI / 2);
       },
 
       // Aplica um golpe do grupo em um inimigo, com o elemento. atacante: quem leva o golpe de volta, se refletir.
@@ -1120,6 +1180,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         if (slot === 'defend') {
           member.defending = true;
+          this.phase = 'ANIMATING'; // um segundo toque não abre outro turno
           battleLog.textContent = `${member.name} se protegeu!`;
           this.activePartyIdx++;
           this.setUiVisible(false);
@@ -1141,15 +1202,21 @@ window.addEventListener('DOMContentLoaded', () => {
         if (habilidade) member.mp -= habilidade.custo;
 
         if (habilidade?.cura) {
-          som.tocar(habilidade.som);
           battleLog.textContent = `${member.name} usou ${habilidade.nome} no grupo!`;
-          party.forEach((m) => {
-            if (m.hp > 0) {
+          som.tocar(habilidade.som);
+          empunhar(member.mesh, true);
+          animar(CONJURAR.ergueMs, (p) => erguerArma(member.mesh, p, Math.PI / 2));
+          const dePe = party.filter((m) => m.hp > 0);
+          const cura = this.mostrarEfeito(habilidade.efeito, { alvos: dePe.map((m) => m.homePos) }, habilidade, () => {
+            for (const m of dePe) {
               m.hp = Math.min(m.maxHp, m.hp + habilidade.cura);
               spawnDamagePopup(new THREE.Vector3(m.homePos.x, 1.8, 200 + m.homePos.z), `+${habilidade.cura}`, '#4ade80');
             }
+            this.renderPartyPanel();
           });
-          await relogio.esperar(800);
+          await cura;
+          empunhar(member.mesh, false);
+          endireitar(member.mesh, Math.PI / 2);
           this.activePartyIdx++;
           this.beginPlayerTurn();
           return;
@@ -1163,6 +1230,8 @@ window.addEventListener('DOMContentLoaded', () => {
         await this.atacar({
           membro: member,
           alvo: target,
+          habilidade,
+          elemento,
           aoErrar: (toque) => {
             spawnDamagePopup(new THREE.Vector3(target.homePos.x, 1.85, 200 + target.homePos.z), 'ERROU!', '#e2e8f0');
             const ms = Math.abs(Math.round(toque));
@@ -1173,9 +1242,11 @@ window.addEventListener('DOMContentLoaded', () => {
           },
           aoAcertar: () => {
             afinidade = this.ferir(target, bruto, elemento, member);
-            som.tocar(habilidade ? habilidade.som : 'acerto');
+            if (habilidade?.jeito) som.tocar(habilidade.som);
+            else som.tocar('acerto');
             const mpGanho = habilidade ? 0 : recuperarMpDoAtaque(member);
             battleLog.textContent = `${nome}${mpGanho ? ` +${mpGanho} MP` : ''}`;
+            return target.hp > 0 && ['normal', 'fraco', 'resiste'].includes(afinidade);
           }
         });
 
@@ -1250,6 +1321,9 @@ window.addEventListener('DOMContentLoaded', () => {
                 const dano = danoNaPessoa(danoRecebido(Math.round(bruto), victim.defending), victim, elemento);
                 victim.hp = Math.max(state.teste?.imortal ? 1 : 0, victim.hp - dano);
                 som.tocar('dano');
+                const { x, z } = victim.mesh.position;
+                this.mostrarEfeito('corte', { alvo: new THREE.Vector3(x + 0.2, 0.9, z), cor: corDoElemento }, { ficaMs: IMPACTO_MS });
+                if (victim.hp > 0) animar(TRANCO_MS, (p) => posarTranco(victim.mesh, 0.45, p));
                 aviso(`-${dano}`, '#f43f5e');
                 if (AFINIDADES[afinidade].aviso) aviso(AFINIDADES[afinidade].aviso, corDoElemento, 2.7);
                 if (tentativa) {
@@ -1282,11 +1356,11 @@ window.addEventListener('DOMContentLoaded', () => {
               return;
             }
             await this.sair(false, () => {
-              const perdidos = perderBatalha(party, enemies, state.crystals);
-              state.crystals -= perdidos;
+              const perdidos = perderBatalha(party, enemies, state.ouro);
+              state.ouro -= perdidos;
               acordarNoDescanso();
               avisarNoMapa(
-                perdidos > 0 ? `Vocês perderam ${perdidos} 💎 na derrota` : `Vocês acordaram: ${state.ultimoDescanso.nome}`
+                perdidos > 0 ? `Vocês perderam ${perdidos} 💰 na derrota` : `Vocês acordaram: ${state.ultimoDescanso.nome}`
               );
             });
             return;
@@ -1419,7 +1493,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function ondeEstamos() {
       const { icone, nome } = BIOMAS[getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome];
-      return `💎 ${state.crystals} • ${icone} ${nome}`;
+      return `💰 ${state.ouro} • ${icone} ${nome}`;
     }
     const pessoaDoPainel = () => party.find((m) => m.id === state.painel.id);
     function guardarNome() {
@@ -1435,7 +1509,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const { tipo, aba, novo } = state.painel;
       const naPessoa = tipo === 'pessoa';
       porId('painel-titulo').textContent = naPessoa ? (novo ? 'Crie seu Herói' : pessoaDoPainel().name) : tipo === 'loja' ? 'Ferreiro Tião' : 'Rosa, recrutadora';
-      porId('painel-cristais').textContent = naPessoa ? '' : `💎 ${state.crystals}`;
+      porId('painel-ouro').textContent = naPessoa ? '' : `💰 ${state.ouro}`;
       porId('painel-fechar').textContent = novo ? 'Começar' : 'Fechar';
       porId('painel-abas').hidden = !naPessoa || !!novo;
       for (const b of porId('painel-abas').querySelectorAll('[data-aba]')) b.setAttribute('aria-pressed', String(b.dataset.aba === aba));
@@ -1443,8 +1517,8 @@ window.addEventListener('DOMContentLoaded', () => {
       porId('painel-titulo').classList.toggle('so-leitor', comNomes);
       porId('painel-nomes').innerHTML = comNomes ? nomesDoGrupo(party, state.painel.id) : '';
       porId('vestindo').innerHTML = aba === 'inventario' ? vestindo(pessoaDoPainel(), inventario.escolhido) : '';
-      corpoDoPainel.innerHTML = tipo === 'loja' ? painelDaLoja(state.crystals, party, todos(), state.painel.para)
-        : tipo === 'recrutar' ? painelDeRecrutamento(state.crystals, party, state.reserva)
+      corpoDoPainel.innerHTML = tipo === 'loja' ? painelDaLoja(state.ouro, party, todos(), state.painel.para)
+        : tipo === 'recrutar' ? painelDeRecrutamento(state.ouro, party, state.reserva)
         : aba === 'inventario' ? painelDeInventario(pessoaDoPainel(), party, inventario, ondeEstamos())
         : painelDeAparencia(pessoaDoPainel());
     }
@@ -1475,18 +1549,18 @@ window.addEventListener('DOMContentLoaded', () => {
       } else if (para) {
         state.painel.para = para;
       } else if (compra) {
-        const sobra = comprar(party.find((m) => m.id === state.painel.para).mochila, state.crystals, compra);
+        const sobra = comprar(party.find((m) => m.id === state.painel.para).mochila, state.ouro, compra);
         mudou = sobra !== null;
-        if (mudou) state.crystals = sobra;
+        if (mudou) state.ouro = sobra;
       } else if (novato) {
-        const sobra = recrutar(party, state.reserva, state.crystals, novato);
+        const sobra = recrutar(party, state.reserva, state.ouro, novato);
         mudou = sobra !== null;
-        if (mudou) state.crystals = sobra;
+        if (mudou) state.ouro = sobra;
       } else if (trocar) {
         mudou = trocarDeLugar(party, state.reserva, trocar);
       }
       if (!mudou) return;
-      if (compra || novato) som.tocar('cristal');
+      if (compra || novato) som.tocar('moeda');
       if (!compra && !para) montarGrupo();
       if (novato || trocar) juntarSeguidores(state.playerPos.x, state.playerPos.z);
       desenharPainel();
@@ -1552,7 +1626,7 @@ window.addEventListener('DOMContentLoaded', () => {
         recado = `1 ${nomeDaCoisa(id)} foi para o lixo`;
       }
       if (foi) {
-        if (acao !== 'descartar') som.tocar('cristal');
+        if (acao !== 'descartar') som.tocar('moeda');
         if (acao === 'equipar' || acao === 'tirar') montarGrupo();
         if (acao === 'equipar' && lugar === 'arma') mostrarArma();
         salvar();
@@ -1658,7 +1732,6 @@ window.addEventListener('DOMContentLoaded', () => {
     // ------------------------------------------------------------
     const testeUi = porId('teste-ui');
     const painelTeste = porId('painel-teste');
-    const coletaveis = crystals.map((c) => c.userData);
 
     function mostrarTestes(sim) {
       testeUi.classList.toggle('active', sim);
@@ -1687,7 +1760,7 @@ window.addEventListener('DOMContentLoaded', () => {
       abrirBarra(false);
       salvar(); // o que vem depois não vale no jogo
       state.teste ??= {
-        guardado: guardarProgresso(party, enemies, coletaveis, state.crystals),
+        guardado: guardarProgresso(party, enemies, state.ouro),
         posicao: [state.playerPos.x, state.playerPos.z, state.playerAngle],
         descanso: state.ultimoDescanso,
         quantos: 1,
@@ -1739,7 +1812,7 @@ window.addEventListener('DOMContentLoaded', () => {
     function sairDosTestes() {
       if (state.isTransitioningToBattle || !state.teste) return;
       const { guardado, posicao, descanso } = state.teste;
-      state.crystals = devolverProgresso(guardado, party, enemies, coletaveis);
+      state.ouro = devolverProgresso(guardado, party, enemies);
       montarGrupo();
       for (const en of enemies) en.mesh.visible = !en.defeated;
       state.ultimoDescanso = descanso;
@@ -1828,7 +1901,7 @@ window.addEventListener('DOMContentLoaded', () => {
       state.isOverworldAttacking = true;
 
       som.tocar('corte');
-      playSlash180Animation(player, () => {
+      golpear(player, { aoPassar: () => {
         const forward = new THREE.Vector3(Math.sin(state.playerAngle), 0, Math.cos(state.playerAngle));
         for (const en of enemies) {
           if (en.defeated || relogio.agora() < en.cooldownUntil) continue;
@@ -1841,7 +1914,7 @@ window.addEventListener('DOMContentLoaded', () => {
             break;
           }
         }
-      }).then(async () => {
+      } }).then(async () => {
         state.isOverworldAttacking = false;
         const corte = player.userData.corte;
         await relogio.esperar(ESPADA.guardaMs);
@@ -2342,27 +2415,6 @@ window.addEventListener('DOMContentLoaded', () => {
             if (n.aqui) n.mesh.scale.y = 1 + Math.sin(elapsedTotal * 2.4 + n.x) * 0.018; // respira
           }
 
-          crystalMesh.count = 0;
-          for (const c of crystals) {
-            if (c.userData.collected) continue;
-            c.rotation.y += dt * 1.8;
-            c.position.y = c.userData.baseY + 0.65 + Math.sin(elapsedTotal * 2.5 + c.userData.phase) * 0.15;
-            const perto = Math.hypot(c.position.x - state.playerPos.x, c.position.z - state.playerPos.z) < 1.35;
-            if (perto && mesmoAlcance(state.playerPos.x, state.playerPos.z, c.userData.baseX, c.userData.baseZ)) {
-              c.userData.collected = true;
-              state.crystals++;
-              salvar();
-              som.tocar('cristal');
-              continue;
-            }
-            if (!apareceNaTela(c.position.x, c.position.y, c.position.z, 0.6)) continue;
-            c.updateMatrix();
-            crystalMesh.setMatrixAt(crystalMesh.count++, c.matrix);
-          }
-
-          crystalMesh.visible = crystalMesh.count > 0;
-          crystalMesh.instanceMatrix.needsUpdate = true;
-
           for (const en of enemies) {
             if (en.defeated) {
               if (en.mesh.parent) mostrarNoMundo(en.mesh, false);
@@ -2457,7 +2509,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const armazem = criarArmazem(() => window.localStorage);
     const doMundo = enemies.filter((e) => !e.daSala);
 
-    // Salva sozinho depois de batalha, descanso, item e cristal, e ao sair do jogo. Nunca no modo de testes.
+    // Salva sozinho depois de batalha, descanso, compra e item usado, e ao sair do jogo. Nunca no modo de testes.
     function salvar() {
       if (!state.espaco || state.teste || state.mode !== 'EXPLORE' || state.isTransitioningToBattle) return;
       const { x, z } = state.playerPos;
@@ -2465,8 +2517,7 @@ window.addEventListener('DOMContentLoaded', () => {
         grupo: party,
         reserva: state.reserva,
         descobertas: state.descobertas,
-        cristais: state.crystals,
-        coletados: coletaveis.map((c) => c.collected),
+        ouro: state.ouro,
         vencidos: doMundo.map((e) => e.defeated),
         descanso: state.ultimoDescanso.id,
         posicao: [x, z, state.playerAngle],
@@ -2484,11 +2535,9 @@ window.addEventListener('DOMContentLoaded', () => {
       state.reserva = dados ? dados.reserva.map(recalcular) : [];
       state.descobertas = { ...dados?.descobertas };
       montarGrupo();
-      state.crystals = dados?.cristais ?? 0;
+      state.ouro = dados?.ouro ?? 0;
       state.tempo = dados?.tempo ?? 0;
-      const coletados = new Set(dados?.coletados);
       const vencidos = new Set(dados?.vencidos);
-      coletaveis.forEach((c, i) => { c.collected = coletados.has(i); });
       doMundo.forEach((e, i) => { e.defeated = vencidos.has(i); });
       for (const e of enemies) Object.assign(e, { baseX: e.origemX, baseZ: e.origemZ, cooldownUntil: 0 });
       state.ultimoDescanso = PONTOS_DE_DESCANSO.find((p) => p.id === dados?.descanso) ?? PONTOS_DE_DESCANSO[0];
@@ -2512,7 +2561,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (!dados) return `<div class="espaco"><p>Espaço ${n}: arquivo estragado</p>${apagar}</div>`;
         const lugar = BIOMAS[dados.bioma]?.nome ?? '';
         const nivel = Math.max(...dados.grupo.map((m) => m.level));
-        return `<div class="espaco"><button class="jogar" data-acao="jogar" data-n="${n}"><b>Continuar</b><small>Nível ${nivel} • ${dados.cristais} 💎 • ${lugar} • ${tempoDeJogo(dados.tempo)}${situacao === 'copia' ? ' • cópia de segurança' : ''}</small></button>${apagar}</div>`;
+        return `<div class="espaco"><button class="jogar" data-acao="jogar" data-n="${n}"><b>Continuar</b><small>Nível ${nivel} • ${dados.ouro} 💰 • ${lugar} • ${tempoDeJogo(dados.tempo)}${situacao === 'copia' ? ' • cópia de segurança' : ''}</small></button>${apagar}</div>`;
       }).join('');
       porId('aviso-salvar').textContent = armazem.funciona ? '' : 'Este navegador não deixa salvar: o progresso some ao fechar.';
     }

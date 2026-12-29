@@ -1,4 +1,4 @@
-// Armas e roupas de luta. lugar: onde se usa. preco em cristais; 0 é o que cada um já traz e não está à venda.
+// Armas e roupas de luta. lugar: onde se usa. preco em ouro; 0 é o que cada um já traz e não está à venda.
 // atk, vida e mp somam nos atributos. elemento: do ataque com a arma.
 // res: resistência de cada peça, em %. Soma com a da pessoa e com as outras peças; número negativo enfraquece.
 // modelo e cor: o desenho em src/render/pessoas.js. Tronco, braços e pernas têm uma forma só, então basta a cor.

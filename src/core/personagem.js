@@ -50,21 +50,21 @@ export function compararPeca(m, id) {
   return { atk: novo.atk - m.atk, vida: novo.maxHp - m.maxHp, mp: novo.maxMp - m.maxMp };
 }
 
-// Vai para a mochila de quem compra. Devolve quantos cristais sobram, ou null se não dá.
-export function comprar(mochila, cristais, id) {
+// Vai para a mochila de quem compra. Devolve quanto ouro sobra, ou null se não dá.
+export function comprar(mochila, ouro, id) {
   const preco = EQUIPAMENTOS[id]?.preco;
-  if (!preco || cristais < preco || (mochila[id] ?? 0) >= MAX_POR_ITEM) return null;
+  if (!preco || ouro < preco || (mochila[id] ?? 0) >= MAX_POR_ITEM) return null;
   mochila[id] = (mochila[id] ?? 0) + 1;
-  return cristais - preco;
+  return ouro - preco;
 }
 
 // Quem entra chega no nível do primeiro do grupo. Grupo cheio: espera no acampamento.
-// Devolve quantos cristais sobram, ou null se não dá.
-export function recrutar(grupo, reserva, cristais, id) {
+// Devolve quanto ouro sobra, ou null se não dá.
+export function recrutar(grupo, reserva, ouro, id) {
   const custo = PESSOAS[id]?.custo;
-  if (!custo || cristais < custo || [...grupo, ...reserva].some((m) => m.id === id)) return null;
+  if (!custo || ouro < custo || [...grupo, ...reserva].some((m) => m.id === id)) return null;
   (grupo.length < MAX_NO_GRUPO ? grupo : reserva).push(criarMembro(id, grupo[0].level));
-  return cristais - custo;
+  return ouro - custo;
 }
 
 // Passa alguém do grupo para o acampamento, ou o contrário. O primeiro do grupo nunca sai.

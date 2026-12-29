@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cristaisPerdidos,
+  ouroPerdido,
   descansar,
   perderBatalha,
   recompensa,
@@ -44,8 +44,8 @@ test('descansar faz os vencidos reaparecerem no lugar de origem', () => {
   assert.equal(descansar(grupo(), i), 0);
 });
 
-test('perder tira 20% dos cristais, arredondando para baixo', () => {
-  assert.deepEqual([0, 4, 5, 9, 10, 35, 100].map(cristaisPerdidos), [0, 0, 1, 1, 2, 7, 20]);
+test('perder tira 20% do ouro, arredondando para baixo', () => {
+  assert.deepEqual([0, 4, 5, 9, 10, 35, 100].map(ouroPerdido), [0, 0, 1, 1, 2, 7, 20]);
 });
 
 test('perder enche a vida, mantém o MP e não revive os vencidos', () => {
@@ -57,9 +57,9 @@ test('perder enche a vida, mantém o MP e não revive os vencidos', () => {
   assert.deepEqual([i[1].baseX, i[1].baseZ], [-20, 15]);
 });
 
-test('todo inimigo dá cristais e a recompensa soma o grupo vencido', () => {
-  assert.ok(INIMIGOS.every((s) => Number.isInteger(s.cristais) && s.cristais > 0));
-  assert.deepEqual(recompensa(INIMIGOS.slice(0, 3)), { xp: 78, cristais: 6 });
+test('todo inimigo dá ouro e a recompensa soma o grupo vencido', () => {
+  assert.ok(INIMIGOS.every((s) => Number.isInteger(s.ouro) && s.ouro > 0));
+  assert.deepEqual(recompensa(INIMIGOS.slice(0, 3)), { xp: 78, ouro: 12 });
 });
 
 test('a fogueira fica em lugar acessível e o grupo acorda ao lado dela', () => {

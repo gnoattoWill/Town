@@ -23,7 +23,7 @@ export const PESSOAS = {
     aparencia: olhar('#fde68a', 'longo', '#a21caf', 'nada', 'tunica', '#7e22ce', 'nada', '#7e22ce')
   },
 
-  // Dá para recrutar no acampamento. custo em cristais
+  // Dá para recrutar no acampamento. custo em ouro
   bento: {
     nome: 'Bento', vocacao: 'guerreiro', custo: 8, texto: 'Aguenta muito e bate firme.',
     base: { hp: 120, mp: 20, atk: 20 }, resistencias: { gelo: -30, fisico: 20 }, equipamento: veste('espada'),

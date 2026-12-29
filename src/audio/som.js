@@ -86,6 +86,28 @@ export function criarSom({ criarContexto = () => new AudioContext({ latencyHint:
       tom({ de: 1900, ate: 120, dur: 0.3, volume: 0.2, onda: 'sawtooth' });
       chiado({ de: 5000, ate: 700, dur: 0.35, volume: 0.5 });
     },
+    fogo: () => {
+      chiado({ de: 300, ate: 1500, dur: 0.14, volume: 0.5, q: 0.7 });
+      chiado({ de: 900, ate: 120, dur: 0.5, volume: 0.8, q: 0.6, atraso: 0.08 });
+      tom({ de: 130, ate: 42, dur: 0.4, volume: 0.6, onda: 'triangle' });
+    },
+    gelo: () => {
+      [2093, 2637, 3136, 4186].forEach((f, i) => tom({ de: f, dur: 0.3, volume: 0.12, atraso: i * 0.04 }));
+      chiado({ de: 6500, ate: 2600, dur: 0.3, volume: 0.35, q: 2 });
+    },
+    vento: () => {
+      chiado({ de: 500, ate: 2800, dur: 0.22, volume: 0.6, q: 2 });
+      chiado({ de: 2600, ate: 400, dur: 0.36, volume: 0.6, q: 2, atraso: 0.16 });
+    },
+    sombra: () => {
+      tom({ de: 70, ate: 190, dur: 0.45, volume: 0.45, onda: 'sawtooth' });
+      tom({ de: 310, ate: 58, dur: 0.5, volume: 0.35, onda: 'square' });
+    },
+    luz: () => {
+      melodia(['E5', 'B5', 'E6', 'G#6'], 0.035, 0.55, 0.16, 'sine');
+      chiado({ de: 5000, dur: 0.35, volume: 0.15, filtro: 'highpass' });
+    },
+    magia: () => tom({ de: 260, ate: 780, dur: 0.4, volume: 0.16 }), // juntando força
     cura: () => melodia(['C5', 'E5', 'G5', 'C6'], 0.08, 0.4, 0.2, 'sine'),
     // Aviso: o slime se encolhe. Salto: ele parte para o golpe.
     aviso: () => tom({ de: 300, ate: 150, dur: 0.3, volume: 0.35, onda: 'triangle' }),
@@ -114,7 +136,8 @@ export function criarSom({ criarContexto = () => new AudioContext({ latencyHint:
     },
     derrota: () => melodia(['A4', 'G4', 'E4', 'C4', 'A3'], 0.22, 0.5, 0.3),
     descanso: () => melodia(['C4', 'G4', 'E5', 'D5', 'G5'], 0.16, 0.8, 0.25, 'sine'),
-    cristal: () => melodia(['B5', 'E6'], 0.06, 0.25, 0.16)
+    moeda: () => melodia(['B5', 'E6'], 0.06, 0.25, 0.16),
+    moedas: () => melodia(['B5', 'E6', 'B5', 'E6', 'G#6', 'B6'], 0.075, 0.2, 0.13)
   };
 
   function comecar(nome) {

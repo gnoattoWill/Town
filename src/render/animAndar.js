@@ -9,7 +9,6 @@ export function animarAndar(mesh, ciclo, forca) {
     p[2].rotation.x = -passo * 0.8;
     p[3].rotation.x = passo * 0.8;
   }
-  mesh.rotation.order = 'YXZ'; // inclina para a frente de quem anda, não do mundo
   mesh.rotation.x = 0.13 * forca;
   mesh.rotation.z = Math.sin(ciclo) * 0.05 * forca;
   mesh.position.y += Math.abs(Math.cos(ciclo)) * 0.1 * forca;

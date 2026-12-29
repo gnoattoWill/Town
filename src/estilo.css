@@ -418,7 +418,7 @@ input[type='range']::-moz-range-thumb {
 .com-painel #minimap-wrapper, .com-painel #barra-config, .com-painel #btn-descansar, .com-painel #btn-conversar, .com-painel #teste-ui { display: none !important; }
 #painel-pessoas header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #0f172a; color: #ffffff; }
 #painel-titulo { flex: 1; margin: 0; font-size: 17px; font-weight: 800; }
-#painel-cristais { font-weight: 800; }
+#painel-ouro { font-weight: 800; }
 #painel-pessoas button { min-height: 44px; border: none; font: inherit; font-weight: 700; }
 #painel-fechar { padding: 0 18px; background: #facc15; color: #0f172a; }
 #painel-abas { display: flex; background: #e2e8f0; }
