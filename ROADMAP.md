@@ -45,6 +45,7 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Aviso de "cedo" ou "tarde" em milissegundos
 - [x] Slime se encolhe antes de saltar
 - [x] Câmera de batalha que mostra o grupo inteiro com o celular em pé
+- [x] Debug room no lugar do mapa, só o Herói no grupo e interface sem cantos arredondados
 - [ ] Som do parry, do golpe e do aviso
 - [ ] Faísca no ponto de contato
 - [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi
@@ -64,7 +65,7 @@ Quinze minutos do jogo como ele será no lançamento.
 - [ ] Fechar as decisões em aberto do GDD (seção 14)
 - [ ] Acabamento final do Herói, de 1 inimigo e de 1 bioma
 - [ ] Pequena parte da cidade, 1 área, 3 inimigos e o Chefe 1
-- [ ] Diferencial de defesa do Herói e da Maga; ordem de turnos por velocidade
+- [ ] Diferencial de defesa do Herói; ordem de turnos por velocidade
 - [ ] Nível, recompensa e 1 equipamento
 - [ ] Salvamento com versão e cópia de segurança
 - [ ] Tutorial jogável

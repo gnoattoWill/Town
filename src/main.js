@@ -3,16 +3,9 @@ import { danoRecebido, ganharXp } from './combat/regras.js';
 import { criarRelogio } from './core/relogio.js';
 import { SLIMES } from './data/inimigos.js';
 import { PARTY_INICIAL } from './data/party.js';
-import {
-  WORLD_SIZE,
-  HALF_WORLD,
-  wrapCoord,
-  wrapRelativeCoord,
-  getTerrainInfoAt,
-  createBiomeColor
-} from './world/terreno.js';
+import { BLOCO, LADO, MEIA_SALA, acharNaPlanta, centro, createBiomeColor, getTerrainInfoAt } from './world/terreno.js';
 import { rollingLogUniforms, applyRollingLogShader } from './render/rollingLog.js';
-import { buildHeroMesh, buildMageMesh, buildSlimeMesh, descartar } from './render/modelos.js';
+import { buildHeroMesh, buildSlimeMesh, descartar } from './render/modelos.js';
 
 const THREE = globalThis.THREE;
 
@@ -39,10 +32,11 @@ window.addEventListener('DOMContentLoaded', () => {
     const janela = JANELA;
     const CAMERA_MS = 380;
 
+    const [inicio] = acharNaPlanta('@');
     const state = {
       mode: 'EXPLORE', // EXPLORE | BATTLE
-      playerPos: new THREE.Vector3(0, 0, 0),
-      playerAngle: 0,
+      playerPos: new THREE.Vector3(inicio.x, 0, inicio.z),
+      playerAngle: Math.PI, // de frente para os slimes
       moveSpeed: 7.4,
       zoomLevel: 2.15, // Padrão: zoom out máximo
       curveStrength: 0.012,
@@ -103,21 +97,18 @@ window.addEventListener('DOMContentLoaded', () => {
     // 3. SHADER ROLLING LOG (Eixo Z puro, ancorado em uPlayerPos.z)
     // ============================================================
     // ============================================================
-    // 4. FUNÇÕES TOROIDAIS E TERRENO PROCEDURAL QUADRADO (MINECRAFT)
+    // 4. DEBUG ROOM: chão em blocos, paredes, plantas e montanha
     // ============================================================
-    // Gera textura procedural periódica 512x512 em blocos (estilo Minecraft)
+    // Textura do chão, também usada no minimapa
     const mapCanvas = document.createElement('canvas');
-    mapCanvas.width = 512;
-    mapCanvas.height = 512;
+    const CELL_PX = 8;
+    mapCanvas.width = LADO * CELL_PX;
+    mapCanvas.height = LADO * CELL_PX;
     const mapCtx = mapCanvas.getContext('2d');
-    const GRID_CELLS = 64;
-    const CELL_PX = mapCanvas.width / GRID_CELLS;
 
-    for (let gy = 0; gy < GRID_CELLS; gy++) {
-      const wz = ((gy + 0.5) / GRID_CELLS) * WORLD_SIZE - HALF_WORLD;
-      for (let gx = 0; gx < GRID_CELLS; gx++) {
-        const wx = ((gx + 0.5) / GRID_CELLS) * WORLD_SIZE - HALF_WORLD;
-        const info = getTerrainInfoAt(wx, wz);
+    for (let gy = 0; gy < LADO; gy++) {
+      for (let gx = 0; gx < LADO; gx++) {
+        const info = getTerrainInfoAt(...centro(gx, gy));
         const [r, g, b] = createBiomeColor(info, gx, gy);
 
         mapCtx.fillStyle = `rgb(${Math.max(0, Math.min(255, Math.round(r)))}, ${Math.max(0, Math.min(255, Math.round(g)))}, ${Math.max(0, Math.min(255, Math.round(b)))})`;
@@ -156,123 +147,76 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     const groundTex = new THREE.CanvasTexture(mapCanvas);
-    groundTex.wrapS = THREE.RepeatWrapping;
-    groundTex.wrapT = THREE.RepeatWrapping;
     groundTex.magFilter = THREE.NearestFilter;
     groundTex.minFilter = THREE.NearestFilter;
     groundTex.generateMipmaps = false;
     groundTex.needsUpdate = true;
 
-    // Grade 3x3 de terreno compartilhando a mesma geometria e material (zero bordas vazias)
-    const groundGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 64, 64);
+    const groundGeo = new THREE.PlaneGeometry(LADO * BLOCO, LADO * BLOCO, LADO, LADO);
     groundGeo.rotateX(-Math.PI / 2);
-    const groundMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ map: groundTex }));
+    const ground = new THREE.Mesh(groundGeo, applyRollingLogShader(new THREE.MeshLambertMaterial({ map: groundTex })));
+    ground.receiveShadow = true;
+    overworldGroup.add(ground);
 
-    for (let gz = -1; gz <= 1; gz++) {
-      for (let gx = -1; gx <= 1; gx++) {
-        const tile = new THREE.Mesh(groundGeo, groundMat);
-        tile.position.set(gx * WORLD_SIZE, 0, gz * WORLD_SIZE);
-        tile.receiveShadow = true;
-        overworldGroup.add(tile);
-      }
+    // Paredes. Divididas em blocos para acompanhar a curvatura.
+    const PAREDE = { altura: 1, largura: 0.6 };
+    const wallMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x64748b }));
+    const comprimento = LADO * BLOCO + PAREDE.largura * 2;
+    const afastada = MEIA_SALA + PAREDE.largura / 2;
+    for (const lado of [-1, 1]) {
+      const deitada = new THREE.Mesh(new THREE.BoxGeometry(comprimento, PAREDE.altura, PAREDE.largura), wallMat);
+      deitada.position.set(0, PAREDE.altura / 2, lado * afastada);
+      const emPe = new THREE.Mesh(new THREE.BoxGeometry(PAREDE.largura, PAREDE.altura, LADO * BLOCO, 1, 1, LADO), wallMat);
+      emPe.position.set(lado * afastada, PAREDE.altura / 2, 0);
+      overworldGroup.add(deitada, emPe);
     }
 
-    // Decorações 3D: montanhas intransponíveis e árvores com wrap relativo toroidal
-    const worldProps = [];
     const mountainMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x64748b }));
     const snowCapMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0xf1f5f9 }));
     const trunkMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x78350f }));
     const leafMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x22c55e }));
     const pineMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x15803d }));
     const cactusMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x4d7c0f }));
+    function porPeca(geo, material, x, y, z) {
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      overworldGroup.add(mesh);
+    }
 
-    for (let z = -70; z <= 70; z += 9) {
-      for (let x = -70; x <= 70; x += 9) {
-        const jx = x + Math.sin(x * 1.7 + z * 0.9) * 2.0;
-        const jz = z + Math.cos(z * 1.3 - x * 0.7) * 2.0;
-        if (Math.hypot(jx, jz) < 9.5) continue;
-        const info = getTerrainInfoAt(jx, jz);
-
-        if (info.type === 'mountain') {
-          const mGroup = new THREE.Group();
-          const h = 3.2 + (info.height - 0.54) * 7.5;
-          const peak = new THREE.Mesh(new THREE.ConeGeometry(2.6, h, 5), mountainMat);
-          peak.position.y = h / 2;
-          peak.castShadow = true;
-          mGroup.add(peak);
-
-          const cap = new THREE.Mesh(new THREE.ConeGeometry(1.15, h * 0.35, 5), snowCapMat);
-          cap.position.y = h * 0.84;
-          mGroup.add(cap);
-
-          mGroup.position.set(jx, 0, jz);
-          mGroup.userData = { baseX: jx, baseZ: jz };
-          overworldGroup.add(mGroup);
-          worldProps.push(mGroup);
-        } else if (info.type === 'land' && Math.abs(x * 3 + z * 5) % 3 === 0) {
-          const prop = new THREE.Group();
-          if (info.biome === 'deserto') {
-            const c = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 1.8, 6), cactusMat);
-            c.position.y = 0.9;
-            c.castShadow = true;
-            prop.add(c);
-          } else {
-            const t = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.1, 6), trunkMat);
-            t.position.y = 0.55;
-            t.castShadow = true;
-            prop.add(t);
-
-            const fMat = info.biome === 'floresta' ? pineMat : leafMat;
-            const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.25, 1.9, 6), fMat);
-            c1.position.y = 1.95;
-            c1.castShadow = true;
-            prop.add(c1);
-
-            const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.5, 6), fMat);
-            c2.position.y = 2.95;
-            c2.castShadow = true;
-            prop.add(c2);
-          }
-          prop.position.set(jx, 0, jz);
-          prop.userData = { baseX: jx, baseZ: jz };
-          overworldGroup.add(prop);
-          worldProps.push(prop);
-        }
+    for (const { x, z } of acharNaPlanta('^')) {
+      porPeca(new THREE.ConeGeometry(1.25, 3.2, 5), mountainMat, x, 1.6, z);
+      porPeca(new THREE.ConeGeometry(0.55, 1.12, 5), snowCapMat, x, 2.7, z);
+    }
+    for (const { x, z } of acharNaPlanta('a')) {
+      const { biome } = getTerrainInfoAt(x, z);
+      if (biome === 'deserto') {
+        porPeca(new THREE.CylinderGeometry(0.28, 0.32, 1.8, 6), cactusMat, x, 0.9, z);
+        continue;
       }
+      const copa = biome === 'floresta' ? pineMat : leafMat;
+      porPeca(new THREE.CylinderGeometry(0.22, 0.3, 1.1, 6), trunkMat, x, 0.55, z);
+      porPeca(new THREE.ConeGeometry(1.25, 1.9, 6), copa, x, 1.95, z);
+      porPeca(new THREE.ConeGeometry(0.95, 1.5, 6), copa, x, 2.95, z);
     }
 
     // ============================================================
-    // 5. PERSONAGEM PRINCIPAL (Herói <= 256 tri) + MAGA (Party)
+    // 5. PERSONAGEM PRINCIPAL (Herói <= 256 tri)
     // ============================================================
     const player = buildHeroMesh();
     overworldGroup.add(player);
 
-    const mageFollower = buildMageMesh();
-    mageFollower.position.set(0, 0, -1.6);
-    overworldGroup.add(mageFollower);
-
     // ============================================================
-    // 6. CRISTAIS COLETÁVEIS (com shader Rolling Log + wrap relativo)
+    // 6. CRISTAIS COLETÁVEIS (com shader Rolling Log)
     // ============================================================
     const crystals = [];
     const crystalGeo = new THREE.OctahedronGeometry(0.42, 0);
     const crystalMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
 
-    for (let i = 0; i < 18; i++) {
-      let cx = 0;
-      let cz = 0;
-      for (let tries = 0; tries < 20; tries++) {
-        const tx = (Math.random() - 0.5) * 120;
-        const tz = (Math.random() - 0.5) * 120;
-        if (Math.hypot(tx, tz) > 7 && getTerrainInfoAt(tx, tz).walkable) {
-          cx = tx;
-          cz = tz;
-          break;
-        }
-      }
+    for (const { x, z } of acharNaPlanta('*')) {
       const c = new THREE.Mesh(crystalGeo, crystalMat);
-      c.position.set(cx, 0.65, cz);
-      c.userData = { collected: false, phase: Math.random() * Math.PI * 2, baseX: cx, baseZ: cz };
+      c.position.set(x, 0.65, z);
+      c.userData = { collected: false, phase: Math.random() * Math.PI * 2 };
       overworldGroup.add(c);
       crystals.push(c);
     }
@@ -281,34 +225,13 @@ window.addEventListener('DOMContentLoaded', () => {
     // 7. SLIMES COLORIDOS (corpo + olhos + indicador com Rolling Log)
     // ============================================================
     const enemies = [];
-    for (let i = 0; i < 12; i++) {
-      const tpl = SLIMES[i % SLIMES.length];
-      let ex = 12;
-      let ez = 0;
-      for (let tries = 0; tries < 25; tries++) {
-        const tx = (Math.random() - 0.5) * 120;
-        const tz = (Math.random() - 0.5) * 120;
-        if (Math.hypot(tx, tz) > 10 && getTerrainInfoAt(tx, tz).walkable) {
-          ex = tx;
-          ez = tz;
-          break;
-        }
-      }
+    SLIMES.forEach((tpl, i) => {
+      const [{ x, z }] = acharNaPlanta(String(i + 1));
       const mesh = buildSlimeMesh(tpl.color, true);
-      mesh.position.set(ex, 0, ez);
+      mesh.position.set(x, 0, z);
       overworldGroup.add(mesh);
-
-      enemies.push({
-        id: i,
-        template: tpl,
-        mesh,
-        baseX: ex,
-        baseZ: ez,
-        defeated: false,
-        cooldownUntil: 0,
-        phase: Math.random() * Math.PI * 2
-      });
-    }
+      enemies.push({ id: i, template: tpl, mesh, origem: { x, z }, baseX: x, baseZ: z, cooldownUntil: 0, phase: Math.random() * Math.PI * 2 });
+    });
 
     // ============================================================
     // 8. SALA DE BATALHA (z = 200)
@@ -334,24 +257,18 @@ window.addEventListener('DOMContentLoaded', () => {
     battleRoom.add(battleGround);
 
     const battleHero = buildHeroMesh();
-    battleHero.position.set(-4.2, 0, -1.2);
+    battleHero.position.set(-4.2, 0, 0);
     battleHero.rotation.y = Math.PI / 2;
     battleRoom.add(battleHero);
-
-    const battleMage = buildMageMesh();
-    battleMage.position.set(-4.2, 0, 1.2);
-    battleMage.rotation.y = Math.PI / 2;
-    battleRoom.add(battleMage);
 
     // ============================================================
     // 9. PARTY E SISTEMA DE BATALHA JRPG (Multi-inimigo + Câmera 2 Fases)
     // ============================================================
-    const partyMeshes = { hero: battleHero, mage: battleMage };
     const party = PARTY_INICIAL.map((dados) => ({
       ...dados,
       defending: false,
-      mesh: partyMeshes[dados.id],
-      homePos: partyMeshes[dados.id].position.clone()
+      mesh: battleHero,
+      homePos: battleHero.position.clone()
     }));
 
     const damageLayer = document.getElementById('damage-layer');
@@ -495,18 +412,18 @@ window.addEventListener('DOMContentLoaded', () => {
             const hpPct = Math.max(0, (m.hp / m.maxHp) * 100);
             const mpPct = Math.max(0, (m.mp / m.maxMp) * 100);
             return `
-              <div class="glass-pill rounded-2xl p-2 text-xs ${isTurn ? 'party-card-active' : ''}">
+              <div class="glass-pill p-2 text-xs ${isTurn ? 'party-card-active' : ''}">
                 <div class="flex justify-between font-extrabold text-slate-800">
                   <span>${m.name} • NV ${m.level}</span>
                   <span class="text-emerald-600">${m.hp}/${m.maxHp}</span>
                 </div>
-                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1">
+                <div class="w-full h-1.5 bg-slate-200 overflow-hidden mt-1">
                   <div class="h-full bg-emerald-500" style="width:${hpPct}%"></div>
                 </div>
                 <div class="flex justify-between text-[10px] font-bold text-sky-700 mt-1">
                   <span>MP</span><span>${m.mp}/${m.maxMp}</span>
                 </div>
-                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                <div class="w-full h-1.5 bg-slate-200 overflow-hidden">
                   <div class="h-full bg-sky-500" style="width:${mpPct}%"></div>
                 </div>
               </div>
@@ -526,7 +443,7 @@ window.addEventListener('DOMContentLoaded', () => {
           .map((e, idx) => {
             if (e.hp <= 0) return '';
             const active = idx === this.selectedTargetIdx;
-            return `<button data-target-idx="${idx}" class="glass-pill px-3 py-1 rounded-full text-[11px] font-bold text-slate-800 border ${active ? 'target-pill-active' : ''}">${e.name}</button>`;
+            return `<button data-target-idx="${idx}" class="glass-pill px-3 py-1 text-[11px] font-bold text-slate-800 border ${active ? 'target-pill-active' : ''}">${e.name}</button>`;
           })
           .join('');
 
@@ -536,22 +453,6 @@ window.addEventListener('DOMContentLoaded', () => {
             this.renderTargetPills();
           });
         });
-      },
-
-      updateActionLabels() {
-        const m = party[this.activePartyIdx];
-        if (!m) return;
-        if (m.id === 'hero') {
-          btnAttack.textContent = '⚔️ Atacar';
-          btnSkill.textContent = '🔥 Feroz (10 MP)';
-          btnDefend.textContent = '🛡️ Defender';
-          btnFlee.textContent = '💨 Fugir';
-        } else {
-          btnAttack.textContent = '🪄 Cajado';
-          btnSkill.textContent = '⚡ Raio (10 MP)';
-          btnDefend.textContent = '💚 Cura (10 MP)';
-          btnFlee.textContent = '🛡️ Defender';
-        }
       },
 
       async triggerEncounterTransition(enemyObj, initiator) {
@@ -612,10 +513,10 @@ window.addEventListener('DOMContentLoaded', () => {
           battleRoom.add(mesh);
 
           const hpEl = document.createElement('div');
-          hpEl.className = 'enemy-overhead-hp glass-pill rounded-xl px-2 py-1';
+          hpEl.className = 'enemy-overhead-hp glass-pill px-2 py-1';
           hpEl.innerHTML = `
             <div class="text-[9px] font-extrabold text-slate-800 truncate text-center">${tpl.name}</div>
-            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mt-0.5">
+            <div class="w-full h-1.5 bg-slate-200 overflow-hidden mt-0.5">
               <div class="hp-fill h-full bg-rose-500" style="width:100%"></div>
             </div>
           `;
@@ -672,7 +573,6 @@ window.addEventListener('DOMContentLoaded', () => {
         this.phase = 'PLAYER_TURN';
         party[this.activePartyIdx].defending = false;
         this.cameraOverride = null;
-        this.updateActionLabels();
         this.renderPartyPanel();
         this.renderTargetPills();
         this.setUiVisible(true);
@@ -732,16 +632,6 @@ window.addEventListener('DOMContentLoaded', () => {
         const target = this.activeEnemies[this.selectedTargetIdx];
         if (!member || !target) return;
 
-        if (member.id === 'mage' && slot === 'flee') {
-          member.defending = true;
-          battleLog.textContent = `${member.name} assumiu postura defensiva!`;
-          this.activePartyIdx++;
-          this.setUiVisible(false);
-          await relogio.esperar(600);
-          this.beginPlayerTurn();
-          return;
-        }
-
         if (slot === 'flee') {
           battleLog.textContent = 'Você fugiu da batalha!';
           this.setUiVisible(false);
@@ -750,7 +640,7 @@ window.addEventListener('DOMContentLoaded', () => {
           return;
         }
 
-        if (slot === 'defend' && member.id === 'hero') {
+        if (slot === 'defend') {
           member.defending = true;
           battleLog.textContent = `${member.name} se protegeu!`;
           this.activePartyIdx++;
@@ -762,27 +652,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
         this.phase = 'ANIMATING';
         this.setUiVisible(false);
-
-        if (member.id === 'mage' && slot === 'defend') {
-          if (member.mp < 10) {
-            battleLog.textContent = 'MP insuficiente!';
-            await relogio.esperar(500);
-            this.beginPlayerTurn();
-            return;
-          }
-          member.mp -= 10;
-          battleLog.textContent = `${member.name} lançou Cura no grupo!`;
-          party.forEach((m) => {
-            if (m.hp > 0) {
-              m.hp = Math.min(m.maxHp, m.hp + 34);
-              spawnDamagePopup(new THREE.Vector3(m.homePos.x, 1.8, 200 + m.homePos.z), '+34', '#4ade80');
-            }
-          });
-          await relogio.esperar(800);
-          this.activePartyIdx++;
-          this.beginPlayerTurn();
-          return;
-        }
 
         const isSkill = slot === 'skill';
         if (isSkill && member.mp < 10) {
@@ -796,7 +665,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const baseDmg = isSkill ? Math.round(member.atk * 1.65) : member.atk;
         const dmg = baseDmg + Math.floor(Math.random() * 6);
 
-        battleLog.textContent = `${member.name} usou ${isSkill ? (member.id === 'hero' ? 'Golpe Feroz' : 'Raio') : 'Ataque'}!`;
+        battleLog.textContent = `${member.name} usou ${isSkill ? 'Golpe Feroz' : 'Ataque'}!`;
 
         await this.investir({
           mesh: member.mesh,
@@ -804,7 +673,7 @@ window.addEventListener('DOMContentLoaded', () => {
           alvo: target.homePos,
           doJogador: true,
           aoAvancar: () => {
-            if (member.id === 'hero') playSlash180Animation(member.mesh);
+            playSlash180Animation(member.mesh);
           },
           aoImpacto: () => {
             target.hp = Math.max(0, target.hp - dmg);
@@ -899,7 +768,7 @@ window.addEventListener('DOMContentLoaded', () => {
               alvo: en.homePos,
               doJogador: true,
               aoAvancar: () => {
-                if (victim.id === 'hero') playSlash180Animation(victim.mesh);
+                playSlash180Animation(victim.mesh);
               },
               aoImpacto: () => {
                 en.hp = Math.max(0, en.hp - counterDmg);
@@ -924,7 +793,7 @@ window.addEventListener('DOMContentLoaded', () => {
           }
 
           if (party.every((m) => m.hp <= 0)) {
-            battleLog.textContent = 'A party foi derrotada! Restaurando...';
+            battleLog.textContent = 'Você foi derrotado! Restaurando...';
             await relogio.esperar(1000);
             party.forEach((m) => {
               m.hp = m.maxHp;
@@ -941,12 +810,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
       endBattle(victory) {
         if (this.sourceEnemy) {
-          if (victory) {
-            this.sourceEnemy.defeated = true;
-            this.sourceEnemy.mesh.visible = false;
-          } else {
-            this.sourceEnemy.cooldownUntil = relogio.agora() + 2600;
-          }
+          // Na debug room o slime sempre volta para o lugar dele
+          Object.assign(this.sourceEnemy, { baseX: this.sourceEnemy.origem.x, baseZ: this.sourceEnemy.origem.z });
+          this.sourceEnemy.cooldownUntil = relogio.agora() + 2600;
         }
         for (const e of this.activeEnemies) {
           battleRoom.remove(e.mesh);
@@ -1019,7 +885,7 @@ window.addEventListener('DOMContentLoaded', () => {
       playSlash180Animation(player, () => {
         const forward = new THREE.Vector3(Math.sin(state.playerAngle), 0, Math.cos(state.playerAngle));
         for (const en of enemies) {
-          if (en.defeated || relogio.agora() < en.cooldownUntil) continue;
+          if (relogio.agora() < en.cooldownUntil) continue;
           const toEn = en.mesh.position.clone().sub(state.playerPos);
           toEn.y = 0;
           const d = toEn.length();
@@ -1203,8 +1069,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const worldmapCtx = worldmapCanvas.getContext('2d');
 
     function drawPlayerArrowOnMap(ctx, size) {
-      const px = ((state.playerPos.x + HALF_WORLD) / WORLD_SIZE) * size;
-      const py = ((state.playerPos.z + HALF_WORLD) / WORLD_SIZE) * size;
+      const px = ((state.playerPos.x + MEIA_SALA) / (MEIA_SALA * 2)) * size;
+      const py = ((state.playerPos.z + MEIA_SALA) / (MEIA_SALA * 2)) * size;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(Math.atan2(Math.sin(state.playerAngle), -Math.cos(state.playerAngle)));
@@ -1293,48 +1159,18 @@ window.addEventListener('DOMContentLoaded', () => {
             const nz = my / Math.max(1, inputLen);
             const stepDist = state.moveSpeed * speedMult * dt;
 
-            const nextX = wrapCoord(state.playerPos.x + nx * stepDist);
-            const nextZ = wrapCoord(state.playerPos.z + nz * stepDist);
-
-            const prevPlayerX = state.playerPos.x;
-            const prevPlayerZ = state.playerPos.z;
+            const nextX = state.playerPos.x + nx * stepDist;
+            const nextZ = state.playerPos.z + nz * stepDist;
 
             if (getTerrainInfoAt(nextX, state.playerPos.z).walkable) state.playerPos.x = nextX;
             if (getTerrainInfoAt(state.playerPos.x, nextZ).walkable) state.playerPos.z = nextZ;
 
-            // Se o Herói atravessou a borda toroidal (-75 <-> +75), aplica o mesmo deslocamento à Maga
-            const shiftX = state.playerPos.x - prevPlayerX;
-            const shiftZ = state.playerPos.z - prevPlayerZ;
-            if (shiftX > HALF_WORLD) mageFollower.position.x += WORLD_SIZE;
-            else if (shiftX < -HALF_WORLD) mageFollower.position.x -= WORLD_SIZE;
-            if (shiftZ > HALF_WORLD) mageFollower.position.z += WORLD_SIZE;
-            else if (shiftZ < -HALF_WORLD) mageFollower.position.z -= WORLD_SIZE;
-
             state.playerAngle = Math.atan2(nx, nz);
-            player.rotation.y = state.playerAngle;
           }
+          player.rotation.y = state.playerAngle;
 
           const wadeOffset = curInfo.type === 'river' ? -0.14 : 0;
           player.position.set(state.playerPos.x, wadeOffset, state.playerPos.z);
-
-          // Maga seguindo o Herói usando o menor delta toroidal
-          const followDist = 1.55;
-          const targetMageX = state.playerPos.x - Math.sin(state.playerAngle) * followDist;
-          const targetMageZ = state.playerPos.z - Math.cos(state.playerAngle) * followDist;
-
-          let mageDx = targetMageX - mageFollower.position.x;
-          let mageDz = targetMageZ - mageFollower.position.z;
-          if (mageDx > HALF_WORLD) mageDx -= WORLD_SIZE;
-          else if (mageDx < -HALF_WORLD) mageDx += WORLD_SIZE;
-          if (mageDz > HALF_WORLD) mageDz -= WORLD_SIZE;
-          else if (mageDz < -HALF_WORLD) mageDz += WORLD_SIZE;
-
-          const followLerp = Math.min(1, dt * 6);
-          mageFollower.position.x = wrapRelativeCoord(mageFollower.position.x + mageDx * followLerp, state.playerPos.x);
-          mageFollower.position.z = wrapRelativeCoord(mageFollower.position.z + mageDz * followLerp, state.playerPos.z);
-          mageFollower.position.y =
-            getTerrainInfoAt(mageFollower.position.x, mageFollower.position.z).type === 'river' ? -0.14 : 0;
-          mageFollower.rotation.y = state.playerAngle;
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
 
@@ -1350,16 +1186,9 @@ window.addEventListener('DOMContentLoaded', () => {
           sunLight.position.set(state.playerPos.x + 16, 26, state.playerPos.z + 14);
           sunLight.target.position.copy(state.playerPos);
 
-          for (const p of worldProps) {
-            p.position.x = wrapRelativeCoord(p.userData.baseX, state.playerPos.x);
-            p.position.z = wrapRelativeCoord(p.userData.baseZ, state.playerPos.z);
-          }
-
           for (const c of crystals) {
             if (c.userData.collected) continue;
             c.rotation.y += dt * 1.8;
-            c.position.x = wrapRelativeCoord(c.userData.baseX, state.playerPos.x);
-            c.position.z = wrapRelativeCoord(c.userData.baseZ, state.playerPos.z);
             c.position.y = 0.65 + Math.sin(elapsedTotal * 2.5 + c.userData.phase) * 0.15;
             if (state.playerPos.distanceTo(c.position) < 1.35) {
               c.userData.collected = true;
@@ -1369,7 +1198,6 @@ window.addEventListener('DOMContentLoaded', () => {
           }
 
           for (const en of enemies) {
-            if (en.defeated) continue;
             const body = en.mesh.getObjectByName('SlimeBody');
             const ind = en.mesh.getObjectByName('Indicator');
             const hop = Math.sin(elapsedTotal * 4.2 + en.phase);
@@ -1384,18 +1212,16 @@ window.addEventListener('DOMContentLoaded', () => {
               ind.position.y = 1.55 + Math.sin(elapsedTotal * 3 + en.phase) * 0.12;
             }
 
-            const dispX = wrapRelativeCoord(en.baseX, state.playerPos.x);
-            const dispZ = wrapRelativeCoord(en.baseZ, state.playerPos.z);
-            const dx = state.playerPos.x - dispX;
-            const dz = state.playerPos.z - dispZ;
+            const dx = state.playerPos.x - en.baseX;
+            const dz = state.playerPos.z - en.baseZ;
             const dist = Math.hypot(dx, dz);
 
             if (relogio.agora() >= en.cooldownUntil && !state.isTransitioningToBattle && !state.worldMapOpen) {
               if (dist < 7.5 && dist > 0.1) {
                 const nx = dx / dist;
                 const nz = dz / dist;
-                const tx = wrapCoord(en.baseX + nx * 2.35 * dt);
-                const tz = wrapCoord(en.baseZ + nz * 2.35 * dt);
+                const tx = en.baseX + nx * 2.35 * dt;
+                const tz = en.baseZ + nz * 2.35 * dt;
                 if (getTerrainInfoAt(tx, tz).walkable) {
                   en.baseX = tx;
                   en.baseZ = tz;
@@ -1407,11 +1233,7 @@ window.addEventListener('DOMContentLoaded', () => {
               }
             }
 
-            en.mesh.position.set(
-              wrapRelativeCoord(en.baseX, state.playerPos.x),
-              0,
-              wrapRelativeCoord(en.baseZ, state.playerPos.z)
-            );
+            en.mesh.position.set(en.baseX, 0, en.baseZ);
           }
 
           updateExploreHud();

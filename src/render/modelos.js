@@ -104,47 +104,6 @@ export function buildHeroMesh() {
   return hero;
 }
 
-export function buildMageMesh() {
-  const mage = new THREE.Group();
-  const robeMat = new THREE.MeshLambertMaterial({ color: 0x7e22ce });
-  const trimMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
-  const skinMat = new THREE.MeshLambertMaterial({ color: 0xfde68a });
-  const staffMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
-  const orbMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-
-  const robe = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.05, 6), robeMat);
-  robe.position.y = 0.525;
-  robe.castShadow = true;
-  mage.add(robe);
-
-  const sash = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.5), trimMat);
-  sash.position.y = 0.62;
-  mage.add(sash);
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.42), skinMat);
-  head.position.y = 1.2;
-  head.castShadow = true;
-  mage.add(head);
-
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 6), robeMat);
-  brim.position.y = 1.42;
-  mage.add(brim);
-
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.65, 6), robeMat);
-  hat.position.y = 1.75;
-  mage.add(hat);
-
-  const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.45, 6), staffMat);
-  staff.position.set(0.45, 0.72, 0.15);
-  mage.add(staff);
-
-  const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), orbMat);
-  orb.position.set(0.45, 1.52, 0.15);
-  mage.add(orb);
-
-  return mage;
-}
-
 export function buildSlimeMesh(color, applyShader = true) {
   const group = new THREE.Group();
   const bodyMat = new THREE.MeshLambertMaterial({

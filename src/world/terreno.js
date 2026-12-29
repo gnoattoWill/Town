@@ -1,53 +1,35 @@
-// Mundo em forma de rosca: sair por um lado entra pelo outro. Funções puras.
+// Chão da debug room, lido da planta em src/data/sala.js. Funções puras.
+import { SALA } from '../data/sala.js';
 
-export const WORLD_SIZE = 150;
-export const HALF_WORLD = WORLD_SIZE / 2;
+export const BLOCO = 150 / 64;
+export const LADO = SALA.planta.length; // a sala é quadrada, em blocos
+export const MEIA_SALA = (LADO * BLOCO) / 2;
+const FOLGA = 0.5; // distância entre o corpo e a parede
+const TIPOS = { '=': 'river', '~': 'ocean', '^': 'mountain' };
 
-export function wrapCoord(v) {
-  let r = (v + HALF_WORLD) % WORLD_SIZE;
-  if (r < 0) r += WORLD_SIZE;
-  return r - HALF_WORLD;
-}
+// Centro do bloco na coluna i e linha j
+export const centro = (i, j) => [(i + 0.5) * BLOCO - MEIA_SALA, (j + 0.5) * BLOCO - MEIA_SALA];
 
-export function wrapRelativeCoord(val, playerVal, size = WORLD_SIZE) {
-  const half = size / 2;
-  let d = val - playerVal;
-  while (d > half) d -= size;
-  while (d < -half) d += size;
-  return playerVal + d;
+// Onde está uma letra da planta: lista de { x, z, i, j }
+export function acharNaPlanta(letra) {
+  return SALA.planta.flatMap((linha, j) =>
+    [...linha].flatMap((l, i) => {
+      const [x, z] = centro(i, j);
+      return l === letra ? [{ x, z, i, j }] : [];
+    })
+  );
 }
 
 export function getTerrainInfoAt(x, z) {
-  const wx = wrapCoord(x);
-  const wz = wrapCoord(z);
-  const u = ((wx + HALF_WORLD) / WORLD_SIZE) * Math.PI * 2;
-  const v = ((wz + HALF_WORLD) / WORLD_SIZE) * Math.PI * 2;
-
-  // Ruído periódico para emendar perfeitamente nas bordas
-  const h =
-    0.38 * Math.sin(u * 2.0 + 0.5) * Math.cos(v * 2.0 - 0.3) +
-    0.24 * Math.sin(u * 3.0 - v * 2.0 + 1.1) +
-    0.18 * Math.cos(v * 4.0 + u * 1.0) +
-    0.1 * Math.sin(u * 5.0 + v * 5.0);
-
-  const riverWave = Math.sin(u * 2.0 + 0.8) * 0.18 + Math.cos(u * 1.0 - 0.4) * 0.12;
-  const riverDist = Math.abs(Math.sin(v * 1.0 - riverWave * Math.PI));
-  const dOrigin = Math.hypot(wx, wz);
-
-  let biome = 'campo';
-  if (wx < -25) biome = 'deserto';
-  else if (wx > 25) biome = 'floresta';
-
-  if (h < -0.18 && dOrigin > 9) {
-    return { type: 'ocean', biome, walkable: false, height: h };
-  }
-  if (riverDist < 0.055 && h < 0.5 && dOrigin > 7.5) {
-    return { type: 'river', biome, walkable: true, height: h };
-  }
-  if (h > 0.56 && dOrigin > 10) {
-    return { type: 'mountain', biome, walkable: false, height: h };
-  }
-  return { type: 'land', biome, walkable: true, height: h };
+  const noLimite = (v) => Math.max(0, Math.min(LADO - 1, Math.floor((v + MEIA_SALA) / BLOCO)));
+  const i = noLimite(x);
+  const type = TIPOS[SALA.planta[noLimite(z)][i]] ?? 'land';
+  const dentro = Math.max(Math.abs(x), Math.abs(z)) <= MEIA_SALA - FOLGA;
+  return {
+    type,
+    biome: SALA.biomas[Math.floor((i * SALA.biomas.length) / LADO)],
+    walkable: dentro && type !== 'ocean' && type !== 'mountain'
+  };
 }
 
 export function createBiomeColor(info, gx, gy) {

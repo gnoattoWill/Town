@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.2 (alinhada ao protótipo feito no Gemini) |
+| Versão | 0.3 (debug room, só o Herói) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -59,7 +59,7 @@ Cidade → preparar grupo → explorar área → batalha → recompensa → melh
 
 `[JÁ EXISTE]` O grupo age primeiro, um personagem por vez; depois cada inimigo vivo ataca. Se um slime encostar no jogador no mapa, é emboscada e os inimigos começam. Se o jogador acertar primeiro, o grupo começa.
 
-- **Turno do jogador:** Atacar, Habilidade (custa MP), Defender ou Fugir. A Maga troca Defender por Cura.
+- **Turno do jogador:** Atacar, Habilidade (custa MP), Defender ou Fugir.
 - **Turno do inimigo:** hoje, 1 golpe por ataque. Meta: sequências de 1 a 5 golpes.
 - **Meta:** ordem definida pela Velocidade e visível na tela `[PROPOSTA]`.
 - Vitória quando todos os inimigos caem; derrota quando o grupo inteiro cai.
@@ -150,18 +150,17 @@ Multiplicadores: crítico 1,5; fraqueza 1,3; resistência 0,7; postura quebrada 
 
 ## 5. Personagens
 
-`[JÁ EXISTE]` Herói e Maga, feitos com formas simples em código (o Herói tem 152 triângulos).
+`[JÁ EXISTE]` Só o Herói, feito com formas simples em código (152 triângulos).
 
 | Personagem | Vida | MP | ATQ | Habilidades |
 |---|---|---|---|---|
 | Herói | 100 | 30 | 22 | Golpe Feroz |
-| Maga | 80 | 45 | 14 | Raio (igual a um golpe físico, por enquanto), Cura de 34 no grupo |
 
 Cada nível dá +15 de vida, +5 de MP e +4 de ataque.
 
 - `[DECIDIR]` nomes próprios, personalidade e história.
-- `[PROPOSTA]` um diferencial de defesa para cada um: parrys seguidos do Herói aumentam o próximo ataque; a esquiva perfeita da Maga guarda carga elemental.
-- `[PROPOSTA]` terceiro personagem, uma guardiã que apara no lugar de aliados.
+- `[PROPOSTA]` um diferencial de defesa: parrys seguidos do Herói aumentam o próximo ataque.
+- `[DECIDIR]` se haverá companheiros. `[PROPOSTA]` uma guardiã que apara no lugar de aliados.
 
 ## 6. Inimigos
 
@@ -197,10 +196,10 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 - Cada personagem tem de 6 a 8 habilidades e equipa 4.
 - Equipamentos: arma e 2 amuletos. Amuletos mudam o estilo de jogo (ex.: "parry cura 5% da vida").
 - Uma única moeda, ganha jogando.
-- Slimes vencidos não voltam. Depois dos 12, não há mais batalhas: falta definir o reaparecimento.
-- `[DECIDIR]` Derrota: hoje o grupo volta ao mapa com vida e MP cheios. Isso faz perder ser melhor do que vencer ferido.
-- `[DECIDIR]` Cura fora da batalha: hoje não existe, e quem cai só levanta subindo de nível ou perdendo.
-- `[DECIDIR]` Uso dos cristais: já são coletados (18 no mapa), mas não servem para nada. Podem ser a moeda do jogo.
+- Na debug room, o slime volta ao lugar dele depois de toda batalha. `[DECIDIR]` o reaparecimento no jogo final.
+- `[DECIDIR]` Derrota: hoje o Herói volta à sala com vida e MP cheios. Isso faz perder ser melhor do que vencer ferido.
+- `[DECIDIR]` Cura fora da batalha: hoje não existe, e a vida só volta subindo de nível ou perdendo.
+- `[DECIDIR]` Uso dos cristais: já são coletados (3 na sala), mas não servem para nada. Podem ser a moeda do jogo.
 - Evolução ajuda, mas não substitui habilidade: evitar exigir repetição de batalhas.
 
 ## 8. Mundo e história
@@ -215,9 +214,9 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 
 **Tamanho da versão 1.0** `[PROPOSTA]`: 1 cidade, 3 áreas, 3 personagens, 10 a 12 inimigos, 3 chefes, 3 a 5 horas.
 
-**Exploração** `[JÁ EXISTE]`: mundo de 150 × 150 com curvatura no horizonte ("rolling log") e sem bordas: sair por um lado entra pelo outro. Tem campo, deserto, floresta, rios, mar e montanhas, além de minimapa e mapa-múndi. Essa curvatura é uma boa marca visual do jogo.
+**Exploração** `[JÁ EXISTE]`: por enquanto, só uma **debug room** de 15 × 15 blocos, cercada por paredes, com a curvatura no horizonte ("rolling log"), que é uma boa marca visual do jogo. Tem um slime de cada tipo, os pisos de deserto, campo e floresta (cada um muda o chão da batalha), rio, mar, montanha, plantas e cristais, além de minimapa. A planta fica em `src/data/sala.js`.
 
-Para a 1.0, este é o **único** mapa grande. A cidade e as três áreas ficam dentro dele, uma por bioma `[PROPOSTA]`.
+Para a 1.0, haverá um **único** mapa grande, com a cidade e as três áreas dentro dele, uma por bioma `[PROPOSTA]`.
 
 ## 9. Interface e controles
 
@@ -333,7 +332,7 @@ Mais urgentes, porque travam o equilíbrio do jogo:
 Depois:
 
 - [ ] História, protagonista e antagonista (seção 8)
-- [ ] Nomes do Herói e da Maga, e se haverá terceiro personagem (seção 5)
+- [ ] Nome do Herói, e se haverá companheiros (seção 5)
 - [ ] Onde fica e como é a cidade que dá nome ao jogo (seção 3)
 - [ ] Classificação etária pretendida (seção 2)
 - [ ] Monetização (seção 12)
