@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.25 (cidades, vilas e mapa novo) |
+| Versão | 0.26 (interiores, cavernas e masmorras) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -260,7 +260,7 @@ O tempo mora no arquivo de dados, não no código. Assim dá para ajustar sem me
 - Equipamentos: arma, cabeça, tronco, braços e pernas, comprados no ferreiro (ver abaixo). `[JÁ EXISTE]`
 - `[PROPOSTA]` 2 amuletos, além do equipamento. Amuletos mudam o estilo de jogo (ex.: "parry cura 5% da vida").
 - Uma única moeda, ganha jogando.
-- Ouro: vem só dos inimigos vencidos (seção 6), de 2 a 10 por inimigo. Fugir não dá ouro. No mapa não há nada para coletar. `[JÁ EXISTE]`
+- Ouro: vem dos inimigos vencidos (seção 6), de 2 a 10 por inimigo, e dos baús (seção 8). Fugir não dá ouro. `[JÁ EXISTE]`
 - O ouro serve para comprar equipamento, recrutar e aprender magia. `[JÁ EXISTE]`
 - **Mochila** `[JÁ EXISTE]`: **cada pessoa tem a sua**, com itens e equipamentos juntos, e ela se usa fora da batalha. O Herói começa com 2 Ervas Verdes (40 de vida) e 1 Pena Dourada (levanta quem caiu, com metade da vida); a Maga, com 1 Erva e 2 Gotas Azuis (20 de MP). Quem é recrutado chega sem nada.
 - Cada inimigo vencido pode deixar um item: 20% Erva, 12% Gota, 3% Pena. Item que não faria efeito não é gasto, e perder uma batalha não tira itens. O item vai para a mochila do primeiro do grupo. Os números ficam em `src/data/itens.js`.
@@ -357,11 +357,40 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 | Vila da Brasa | Vila | Vulcão | Fogueira e Ravena |
 
 - Há ainda 11 sítios, com uma casa cada, espalhados pelos cinco biomas.
-- Construções: casa, sobrado, torre, poço e banca, com material próprio de cada bioma. Bloqueiam a passagem; ainda não dá para entrar.
+- Construções: casa, sobrado, torre, poço e banca, com material próprio de cada bioma. Bloqueiam a passagem.
 - Quando uma casa ficaria na frente do grupo, ela abre um furo redondo em volta dele. A câmera não se mexe por causa disso.
 - Oito estradas ligam os lugares, com pontes sobre água e lava. Têm subidas suaves e dá para percorrê-las inteiras.
 - O mapa grande mostra o nome das cidades e vilas; na Mochila, o nome do lugar aparece no lugar do bioma.
 - As plantas são desenhadas com letras em `src/data/lugares.js`: mudar uma cidade é mudar o texto.
+
+**Lado de dentro** `[JÁ EXISTE]`: toda casa, sobrado, torre, farol e moinho tem interior. Andar contra a porta entra; andar para baixo no tapete claro sai.
+
+- São 76 construções com interior mobiliado, sem inimigos, por enquanto só de cenário.
+- O interior é uma grade à parte, longe da ilha: andar, lutar e salvar funcionam igual lá dentro.
+- As paredes do lado sul são baixas, e a câmera é a mesma da ilha. O minimapa mostra o recinto inteiro.
+- Plantas em letras em `src/data/interiores.js`.
+
+**Cavernas e masmorras** `[JÁ EXISTE]`
+
+| Lugar | Tipo | Bioma | Baú do guardião |
+|---|---|---|---|
+| Gruta do Riacho | Caverna | Campo | 15 de ouro, Luvas de Couro |
+| Toca das Raízes | Caverna | Floresta | 20 de ouro, Capuz de Runas |
+| Caverna do Escorpião | Caverna | Deserto | 25 de ouro, Botas de Couro |
+| Caverna de Cristal | Caverna | Gelo | 30 de ouro, Pena, Mangas de Runas |
+| Fenda de Brasa | Caverna | Vulcão | 35 de ouro, Manoplas de Ferro |
+| Cripta dos Esquecidos | Masmorra | Floresta | 40 de ouro, Manto de Runas |
+| Templo do Sol | Masmorra | Deserto | 45 de ouro, Coroa |
+| Forja Antiga | Masmorra | Vulcão | 60 de ouro, Espada de Cristal |
+
+- Usam os inimigos do bioma. O **guardião** é o mais forte dele e luta sempre em trio.
+- Lá dentro ninguém vê, persegue nem ataca através da parede. Vencidos, voltam com o descanso.
+- Perder leva o grupo à última fogueira, como na ilha.
+
+**Pontos de interesse** `[JÁ EXISTE]`: 11, cada um com um baú: Moinho Velho, Círculo de Pedras e Farol do Sul (campo); Árvore Anciã e Cemitério Esquecido (floresta); Ossada Gigante e Ruínas do Sol (deserto); Jardim de Cristais e Navio Preso no Gelo (gelo); Altar de Obsidiana e Vigia Caída (vulcão).
+
+- No mapa grande, cavernas, masmorras e pontos de interesse aparecem como `?` até o grupo passar por eles.
+- São 28 baús ao todo. Cada um se abre uma vez por jogo; o conteúdo vai para a mochila do primeiro do grupo.
 
 **Onde ficam os inimigos** `[JÁ EXISTE]`: 64 na ilha, 16 no campo e 12 em cada outro bioma.
 

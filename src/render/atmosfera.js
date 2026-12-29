@@ -13,9 +13,9 @@ export const ATMOSFERA = {
 
 // Passa aos poucos para as cores do bioma em que o grupo está.
 const alvo = new THREE.Color();
-export function mudarAtmosfera(bioma, dt, luz) {
+// b: um item de BIOMAS ou de AMBIENTES.
+export function mudarAtmosfera(b, dt, luz) {
   const passo = 1 - Math.exp(-1.6 * dt);
-  const b = BIOMAS[bioma];
   ATMOSFERA.uCorCeu.value.lerp(alvo.setHex(b.ceu), passo);
   ATMOSFERA.uCorAr.value.lerp(alvo.setHex(b.ar), passo);
   ATMOSFERA.uCorAlto.value.lerp(alvo.setHex(b.alto), passo);

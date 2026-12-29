@@ -11,7 +11,7 @@ export const VERSAO_DO_ARQUIVO = 5;
 const MAGIAS_DE_ANTES = { mago: ['fagulha', 'geada', 'raio', 'curar'], ladino: ['rajada', 'sombra'], curandeiro: ['clarao', 'brisa', 'curarMais'] };
 export const ESPACOS = [1, 2, 3];
 // Trocar quando os lugares dos inimigos mudarem: o progresso do grupo fica, o mundo recomeça e o grupo acorda na última fogueira.
-export const MUNDO = 3;
+export const MUNDO = 4;
 
 const ATRIBUTOS = ['level', 'xp', 'nextXp', 'hp', 'maxHp', 'mp', 'maxMp', 'atk'];
 const numero = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -37,7 +37,7 @@ const abrirMembro = (m) => {
 };
 const indices = (lista) => lista.flatMap((sim, i) => (sim ? [i] : []));
 
-export function empacotar({ grupo, reserva, descobertas, ouro, vencidos, descanso, posicao, tempo, quando, bioma }) {
+export function empacotar({ grupo, reserva, descobertas, achados = [], ouro, vencidos, descanso, posicao, tempo, quando, bioma }) {
   return {
     versao: VERSAO_DO_ARQUIVO,
     mundo: MUNDO,
@@ -47,6 +47,7 @@ export function empacotar({ grupo, reserva, descobertas, ouro, vencidos, descans
     grupo: grupo.map(guardarMembro),
     reserva: reserva.map(guardarMembro),
     descobertas,
+    achados, // baús abertos e lugares visitados
     ouro,
     vencidos: indices(vencidos),
     descanso,
@@ -90,6 +91,7 @@ export function abrir(texto) {
   // Entrou no meio do formato 2, sem mudar o resto: se faltar ou vier estragado, começa vazio
   const anotado = d.descobertas && typeof d.descobertas === 'object' ? Object.entries(d.descobertas) : [];
   d.descobertas = Object.fromEntries(anotado.filter(([, lista]) => Array.isArray(lista)));
+  d.achados = Array.isArray(d.achados) ? d.achados.filter((id) => typeof id === 'string') : [];
   // Mapa novo: o lugar antigo não vale mais, e o grupo acorda na última fogueira
   return d.mundo === MUNDO ? d : { ...d, vencidos: [], posicao: null };
 }

@@ -69,6 +69,7 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Regras de descanso: cura, MP, derrota, cristais dos slimes e reaparecimento (GDD, seções 4.6 e 7)
 - [x] Decidir em que gastar os cristais: equipamento e recrutamento
 - [x] Personalização, equipamento e armas, com os mesmos dados para grupo, recrutas e NPCs
+- [x] Interior de todas as casas, 5 cavernas, 3 masmorras com guardião e 11 pontos de interesse com baús
 - [x] Mapa novo com 2 cidades, 4 vilas, 11 sítios, estradas e pontes; inimigos redistribuídos por bioma e força
 - [x] Magias aprendidas com professores, um em cada fogueira, e câmera parada na batalha
 - [x] Golpe próprio de cada arma, efeito próprio de cada habilidade e ouro dos inimigos no lugar dos cristais

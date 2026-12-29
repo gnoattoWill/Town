@@ -1,7 +1,8 @@
 // O mundo é uma ilha dentro de um quadrado, com mar em toda a volta. Funções puras.
 import { BIOMAS, CONE } from '../data/biomas.js';
 import { blocoDaSala } from '../data/salaDeTestes.js';
-import { CELULA, ESTRADAS, LUGARES, RIOS, pontoDaPlanta } from '../data/lugares.js';
+import { CELULA, ESTRADAS, LUGARES, RIOS, TIPOS, pontoDaPlanta } from '../data/lugares.js';
+import { INICIO_DE_DENTRO, chaveDe, montarInteriores } from './interiores.js';
 import { espalhar, nivelar, suavizar } from './caminhos.js';
 
 export { CELULA };
@@ -96,9 +97,8 @@ const rios = espalhar(RIOS.map((linha) => ({
   pontos: suavizar(linha).map(([x, z]) => [x + 5 * ruido(z / 14, x / 40, 7), z + 5 * ruido(x / 14, z / 40, 8)])
 })), GRADE, CELULA, 2);
 
-const CONSTRUIDO = 'CSTPB';
 // Aplica a letra da planta na célula
-const PISOS = { '=': 'rua', ':': 'praca', '#': 'muro', '~': 'lago', ...Object.fromEntries([...CONSTRUIDO].map((l) => [l, 'casa'])) };
+const PISOS = { '=': 'rua', ':': 'praca', '#': 'muro', '~': 'lago', U: 'bau', ...Object.fromEntries(Object.keys(TIPOS).map((l) => [l, 'casa'])) };
 
 function criarCelula(cx, cz) {
   const daSala = blocoDaSala(cx, cz);
@@ -172,7 +172,7 @@ function criarCelula(cx, cz) {
     type = 'mountain';
     nivel = nivelTerra + 2;
   } else if (piso === 'lago') type = 'river';
-  const walkable = (type === 'land' || type === 'river') && piso !== 'casa';
+  const walkable = (type === 'land' || type === 'river') && piso !== 'casa' && piso !== 'bau';
   return {
     cx, cz, type, biome, walkable, nivel, nivelTerra, comRampas, costa, congelado, rio: rio || piso === 'lago', praia: false, cantos: null, rampa: false,
     piso, lugar, comPlanta: letra === 'a'
@@ -190,8 +190,12 @@ const MAR_ABERTO = {
   comRampas: false, costa: 9, congelado: false, rio: false, praia: false, rampa: false,
   cantos: [NIVEL_MAR_FUNDO, NIVEL_MAR_FUNDO, NIVEL_MAR_FUNDO, NIVEL_MAR_FUNDO]
 };
+// Lado de dentro das casas, cavernas e masmorras: outra grade, longe da ilha
+const dentro = montarInteriores((x, z) => celulas[indice(z) * GRADE + indice(x)].biome);
+export const INTERIORES = dentro.lista;
+const NADA = { ...MAR_ABERTO, type: 'land', nivel: 0, cantos: [0, 0, 0, 0] };
 export const celulaEm = (cx, cz) =>
-  cx < 0 || cz < 0 || cx >= GRADE || cz >= GRADE ? MAR_ABERTO : celulas[cz * GRADE + cx];
+  cx >= INICIO_DE_DENTRO ? dentro.celulas.get(chaveDe(cx, cz)) ?? NADA : cx < 0 || cz < 0 || cx >= GRADE || cz >= GRADE ? MAR_ABERTO : celulas[cz * GRADE + cx];
 export const temAgua = (c) => c.type === 'ocean' || c.type === 'river';
 
 // O leito do rio fica um nível abaixo da margem mais baixa, para a água nunca sobrar de lado.
@@ -283,7 +287,20 @@ const acessiveis = new Set();
     }
   }
 }
-export const acessivel = (x, z) => acessiveis.has(getTerrainInfoAt(x, z));
+export function acessivel(x, z) {
+  const c = getTerrainInfoAt(x, z);
+  return c.dentro ? c.walkable : acessiveis.has(c);
+}
+
+// Dá para ir em linha reta de um ponto a outro? Lá dentro, ninguém vê nem ataca através da parede.
+export function caminhoLivre(x1, z1, x2, z2) {
+  const passos = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 0.5);
+  for (let i = 1; i <= passos; i++) {
+    const [a, b] = [(i - 1) / passos, i / passos];
+    if (!podePassar(x1 + (x2 - x1) * a, z1 + (z2 - z1) * a, x1 + (x2 - x1) * b, z1 + (z2 - z1) * b)) return false;
+  }
+  return true;
+}
 
 // Inclinação (altura ÷ distância) que a câmera precisa, olhando de +z, para o relevo não tapar o jogador.
 const INCLINACAO_MAX = 1.5;

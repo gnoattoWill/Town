@@ -35,6 +35,12 @@ test('arquivo estragado, de outra versão ou com número inválido não abre', (
   assert.equal(abrir(JSON.stringify({ ...jogo(), posicao: [null, 0, 0] })), null);
 });
 
+test('baús abertos e lugares visitados ficam salvos; arquivo sem eles começa vazio', () => {
+  assert.deepEqual(abrir(JSON.stringify(jogo({ achados: ['bau-farol-0', 'farol'] }))).achados, ['bau-farol-0', 'farol']);
+  const { achados, ...antigo } = jogo();
+  assert.deepEqual(abrir(JSON.stringify(antigo)).achados, []);
+});
+
 test('se o mundo mudou, o grupo continua e só os inimigos recomeçam', () => {
   const d = abrir(JSON.stringify({ ...jogo(), mundo: MUNDO + 1 }));
   assert.equal(d.ouro, 7);

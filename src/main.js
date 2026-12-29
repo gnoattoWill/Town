@@ -5,7 +5,8 @@ import { danoRecebido, ganharXp, ganhosDeNivel } from './combat/regras.js';
 import { criarRelogio } from './core/relogio.js';
 import { MP_ATAQUE_BASICO, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from './data/descanso.js';
 import { inimigosDoBioma } from './data/inimigos.js';
-import { LUGARES, pontoDaPlanta } from './data/lugares.js';
+import { LUGARES, ehHabitado, pontoDaPlanta } from './data/lugares.js';
+import { BAUS, abrirBau } from './world/tesouros.js';
 import { criarNinhos } from './world/ninhos.js';
 import { EQUIPAMENTOS } from './data/equipamentos.js';
 import { GRUPO_INICIAL, LUGARES_DAS_PESSOAS, MAX_NO_GRUPO, PESSOAS, RAIO_DE_CONVERSA } from './data/pessoas.js';
@@ -17,6 +18,9 @@ import {
   ALTURA_NIVEL,
   TOPO_DA_ILHA,
   GRADE,
+  INTERIORES,
+  caminhoLivre,
+  celulaEm,
   CELULA,
   acessivel,
   acompanharChao,
@@ -36,7 +40,7 @@ import { devolverProgresso, guardarProgresso } from './combat/teste.js';
 import { ATLAS } from './world/blocos.js';
 import { CURVATURA_PADRAO } from './world/curvatura.js';
 import { ATMOSFERA, criarCeu, mudarAtmosfera } from './render/atmosfera.js';
-import { BIOMAS } from './data/biomas.js';
+import { AMBIENTES, BIOMAS } from './data/biomas.js';
 import { criarRecorte } from './render/recorte.js';
 import { criarAjusteDeResolucao, criarMedidor } from './core/medidor.js';
 import { VERSAO } from './versao.js';
@@ -61,6 +65,7 @@ import { CONJURAR, ESPADA, INVESTIDA_DO_GRUPO, JEITOS, MOVIMENTO } from './data/
 import { acelerar, escolherAlvo, girar } from './world/movimento.js';
 import { animarAndar } from './render/animAndar.js';
 import { criarConstrucoes } from './render/construcoes.js';
+import { criarBau, criarInterior } from './render/interior.js';
 import { criarDecoracao } from './render/decoracao.js';
 import { apareceNaTela, detalheSoPerto, mirar, rollingLogUniforms, semCorteAutomatico } from './render/rollingLog.js';
 import { ESQUIVA_MS, PARRY_MS, criarFaisca, posarDesvio, posarEsquiva, posarParry } from './render/animDefesa.js';
@@ -106,6 +111,7 @@ window.addEventListener('DOMContentLoaded', () => {
       curveStrength: CURVATURA_PADRAO,
       ouro: 0,
       reserva: [], // recrutados que esperam em Pedra Clara
+      achados: [], // baús abertos e lugares visitados
       descobertas: {}, // afinidades que o jogador já viu: { inimigo: [elementos] }
       painel: null, // painel aberto: { tipo: 'pessoa' | 'loja' | 'recrutar' | 'professor', ... }
       ultimoDescanso: PONTOS_DE_DESCANSO[0],
@@ -143,7 +149,9 @@ window.addEventListener('DOMContentLoaded', () => {
     const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x65a30d, 0.92);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff7ed, 0.95);
+    const LUZ_DO_SOL = 0.95;
+    const LUZ_NA_CAVERNA = 0.55;
+    const sunLight = new THREE.DirectionalLight(0xfff7ed, LUZ_DO_SOL);
     sunLight.position.set(16, 26, 14);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(1024, 1024);
@@ -274,13 +282,18 @@ window.addEventListener('DOMContentLoaded', () => {
     const enemies = [];
     // O mesmo mundo em toda partida: o salvamento depende disso
     for (const { tipo, x, z } of criarNinhos(MUNDO)) porInimigo(tipo, x, z);
+    // Os de dentro das cavernas e masmorras. quantos: o guardião sempre luta em trio
+    for (const dentro of INTERIORES) {
+      for (const { tipo, x, z, quantos } of dentro.inimigos) Object.assign(porInimigo(tipo, x, z), { dentro, quantos });
+    }
 
     function porInimigo(tpl, x, z, daSala = false) {
       const mesh = semCorteAutomatico(criarMob(tpl, true));
       mesh.position.set(x, 0, z);
       overworldGroup.add(mesh);
-      enemies.push({
+      const novo = {
         id: enemies.length,
+        dentro: null,
         template: tpl,
         mesh,
         baseX: x,
@@ -292,8 +305,17 @@ window.addEventListener('DOMContentLoaded', () => {
         cooldownUntil: 0,
         phase: Math.random() * Math.PI * 2,
         passo: criarPasso()
-      });
+      };
+      enemies.push(novo);
+      return novo;
     }
+
+    const baus = BAUS.map((b) => {
+      const { grupo, tampa } = criarBau();
+      semCorteAutomatico(grupo);
+      grupo.position.set(b.x, alturaDoChao(b.x, b.z), b.z);
+      return { ...b, mesh: grupo, tampa };
+    });
 
     // Um de cada na sala de testes, em fila, cada um no seu bioma
     const naSala = (bx, bz) => [(SALA.cx + bx) * CELULA - HALF_WORLD, (SALA.cz + bz) * CELULA - HALF_WORLD];
@@ -804,7 +826,7 @@ window.addEventListener('DOMContentLoaded', () => {
         // No modo de testes dá para escolher quantos, todos iguais ao que foi tocado
         const escolhido = state.teste?.quantos;
         const vizinhos = escolhido ? [enemyObj.template] : inimigosDoBioma(enemyObj.template.bioma);
-        const count = escolhido || 1 + Math.floor(Math.random() * 3);
+        const count = escolhido || enemyObj.quantos || 1 + Math.floor(Math.random() * 3);
         const zSlots = count === 1 ? [0] : count === 2 ? [-1.35, 1.35] : [-2.2, 0, 2.2];
         for (let i = 0; i < count; i++) {
           const tpl = i === 0 ? enemyObj.template : vizinhos[Math.floor(Math.random() * vizinhos.length)];
@@ -1454,7 +1476,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function ondeEstamos() {
       const { biome, lugar } = getTerrainInfoAt(state.playerPos.x, state.playerPos.z);
-      return `💰 ${state.ouro} • ${BIOMAS[biome].icone} ${lugar?.nome ?? BIOMAS[biome].nome}`;
+      return `💰 ${state.ouro} • ${BIOMAS[biome].icone} ${(interiorAtual?.lugar ?? lugar)?.nome ?? BIOMAS[biome].nome}`;
     }
     const pessoaDoPainel = () => party.find((m) => m.id === state.painel.id);
     function guardarNome() {
@@ -1485,7 +1507,80 @@ window.addEventListener('DOMContentLoaded', () => {
         : painelDeAparencia(pessoaDoPainel());
     }
 
+    // ------------------------------------------------------------
+    // Baús, portas e lugares visitados
+    // ------------------------------------------------------------
+    const RAIO_DO_BAU = 2.6;
+    function bauPerto() {
+      if (state.mode !== 'EXPLORE' || state.isTransitioningToBattle || telaAberta() || state.teste) return null;
+      const { x, z } = state.playerPos;
+      return baus.find((b) => !state.achados.includes(b.id) && distanciaNoMundo(x, z, b.x, b.z) < RAIO_DO_BAU && b.dentro === interiorAtual) ?? null;
+    }
+    function abrirOBau(bau) {
+      const ouro = abrirBau(bau, state.achados, party[0].mochila);
+      if (ouro === null) return;
+      state.ouro += ouro;
+      som.tocar('moedas');
+      const coisas = (bau.tesouro.itens ?? []).map((id) => ITENS[id] ?? EQUIPAMENTOS[id]).map((c) => `${c.icone} ${c.nome}`);
+      avisarNoMapa(`Baú: ${[`${ouro} 💰`, ...coisas].join(', ')}`);
+      animar(260, (p) => { bau.tampa.rotation.x = -1.9 * p; }).then(mostrarTampas);
+      salvar();
+    }
+    const mostrarTampas = () => baus.forEach((b) => { b.tampa.rotation.x = state.achados.includes(b.id) ? -1.9 : 0; });
+
+    // O lado de dentro só existe enquanto o grupo está nele. Tudo sai da posição: vale também ao abrir um jogo salvo.
+    let interiorAtual = null;
+    let cenaDeDentro = null;
+    function trocarInterior(novo) {
+      if (cenaDeDentro) {
+        overworldGroup.remove(cenaDeDentro);
+        descartar(cenaDeDentro);
+        cenaDeDentro = null;
+      }
+      interiorAtual = novo;
+      if (novo) overworldGroup.add(cenaDeDentro = criarInterior(novo));
+      for (const g of [terreno.grupo, decoracao.grupo, construcoes.grupo]) g.visible = !novo;
+      sunLight.intensity = novo && novo.ambiente !== 'casa' ? LUZ_NA_CAVERNA : LUZ_DO_SOL;
+      mudarAtmosfera(ambienteAqui(), 99, hemiLight);
+    }
+    function ambienteAqui() {
+      if (interiorAtual) return AMBIENTES[interiorAtual.ambiente];
+      return BIOMAS[getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome];
+    }
+
+    // Andar contra a porta atravessa. my: para onde o jogador empurra, negativo é norte.
+    const NA_PORTA = { lado: 0.85, frente: 0.4 };
+    function portaAtravessada(my) {
+      const { x, z } = state.playerPos;
+      if (interiorAtual) {
+        const { entrada } = interiorAtual;
+        return my > 0.3 && Math.abs(x - entrada.x) < CELULA / 2 && entrada.z + CELULA / 2 - z < NA_PORTA.frente ? interiorAtual : null;
+      }
+      if (my > -0.3) return null;
+      return INTERIORES.find(({ porta }) => Math.abs(x - porta.x) < NA_PORTA.lado && z >= porta.z && z - porta.z < NA_PORTA.frente) ?? null;
+    }
+    async function atravessar({ porta, entrada }) {
+      state.isTransitioningToBattle = true; // segura o jogo durante a cortina
+      const saindo = interiorAtual !== null;
+      som.tocar('porta');
+      await fecharCortina();
+      if (saindo) levarGrupo(porta.x, porta.z + 1.1, 0);
+      else levarGrupo(entrada.x, entrada.z, Math.PI);
+      state.isTransitioningToBattle = false;
+      await abrirCortina();
+      salvar();
+    }
+
+    // Passar por uma caverna, masmorra ou ponto de interesse marca o lugar no mapa
+    function visitar(lugar) {
+      if (!lugar || ehHabitado(lugar) || state.teste || state.mode !== 'EXPLORE' || state.achados.includes(lugar.id)) return;
+      state.achados.push(lugar.id);
+      avisarNoMapa(`Lugar achado: ${lugar.icone} ${lugar.nome}`);
+    }
+
     btnConversar.addEventListener('click', () => {
+      const bau = bauPerto();
+      if (bau) return abrirOBau(bau);
       const n = moradorPerto();
       if (!n) return;
       const { funcao } = PESSOAS[n.id]; // quem é do grupo e ficou aqui abre o painel da Rosa
@@ -1876,7 +1971,7 @@ window.addEventListener('DOMContentLoaded', () => {
           const toEn = en.mesh.position.clone().sub(state.playerPos);
           toEn.y = 0;
           const d = toEn.length();
-          const alcanca = mesmoAlcance(state.playerPos.x, state.playerPos.z, en.baseX, en.baseZ);
+          const alcanca = alcancaDaqui(en);
           if (alcanca && d <= 2.9 && toEn.normalize().dot(forward) >= 0) {
             battleSystem.triggerEncounterTransition(en, 'PLAYER');
             break;
@@ -2142,7 +2237,18 @@ window.addEventListener('DOMContentLoaded', () => {
       ctx.strokeStyle = '#0f172a';
       ctx.fillStyle = '#ffffff';
       for (const l of LUGARES) {
-        if (!l.nome) continue;
+        if (!ehHabitado(l)) {
+          // Só mostra o que é depois de visitar
+          const visto = state.achados.includes(l.id);
+          const [x, z] = pontoDaPlanta(l, (l.planta[0].length - 1) / 2, (l.planta.length - 1) / 2);
+          ctx.font = `bold ${Math.round(size * (visto ? 0.05 : 0.045))}px sans-serif`;
+          ctx.textBaseline = 'middle';
+          const [px, py] = [((x - vista.x) / vista.lado) * size, ((z - vista.z) / vista.lado) * size];
+          if (!visto) ctx.strokeText('?', px, py);
+          ctx.fillText(visto ? l.icone : '?', px, py);
+          ctx.textBaseline = 'top';
+        }
+        if (!l.nome || !ehHabitado(l)) continue;
         const [x, z] = pontoDaPlanta(l, (l.planta[0].length - 1) / 2, l.planta.length);
         const [px, py] = [((x - vista.x) / vista.lado) * size, ((z - vista.z) / vista.lado) * size];
         ctx.font = `bold ${Math.round(size * (l.tipo === 'cidade' ? 0.04 : 0.034))}px sans-serif`;
@@ -2152,8 +2258,10 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     function drawPlayerArrowOnMap(ctx, size, vista) {
-      const px = ((state.playerPos.x - vista.x) / vista.lado) * size;
-      const py = ((state.playerPos.z - vista.z) / vista.lado) * size;
+      // Lá dentro, o mapa da ilha mostra a porta por onde o grupo entrou
+      const { x, z } = interiorAtual && vista === ILHA_TODA ? interiorAtual.porta : state.playerPos;
+      const px = ((x - vista.x) / vista.lado) * size;
+      const py = ((z - vista.z) / vista.lado) * size;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(Math.atan2(Math.sin(state.playerAngle), -Math.cos(state.playerAngle)));
@@ -2171,7 +2279,25 @@ window.addEventListener('DOMContentLoaded', () => {
       ctx.restore();
     }
 
+    // O minimapa do lado de dentro: chão, móveis e saída
+    function drawInteriorOnMap(ctx, size, vista) {
+      const { planta, cx, cz } = interiorAtual;
+      const px = size / (vista.lado / CELULA);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, size, size);
+      planta.forEach((linha, j) => [...linha].forEach((letra, i) => {
+        if (letra === '#') return;
+        ctx.fillStyle = letra === 'e' ? '#fde047' : celulaEm(cx + i, cz + j).walkable ? '#94a3b8' : letra === 'l' ? '#f97316' : letra === 'w' ? '#38bdf8' : '#475569';
+        ctx.fillRect(((cx + i) * CELULA - HALF_WORLD - vista.x) / CELULA * px, ((cz + j) * CELULA - HALF_WORLD - vista.z) / CELULA * px, px + 0.5, px + 0.5);
+      }));
+    }
+
     function drawMap(ctx, size, vista, mapa) {
+      if (interiorAtual && vista !== ILHA_TODA) {
+        drawInteriorOnMap(ctx, size, vista);
+        drawPlayerArrowOnMap(ctx, size, vista);
+        return;
+      }
       drawTerrainOnMap(ctx, size, vista, mapa);
       drawFogueirasOnMap(ctx, size, vista);
       if (vista === ILHA_TODA) drawNomesOnMap(ctx, size, vista);
@@ -2188,7 +2314,14 @@ window.addEventListener('DOMContentLoaded', () => {
       quandoMapa = elapsedTotal;
       // Anda de bloco em bloco, para os quadrados ficarem sempre inteiros
       const canto = (v) => Math.round((v - LADO_MINIMAPA / 2 + HALF_WORLD) / CELULA) * CELULA - HALF_WORLD;
-      const vista = { x: canto(state.playerPos.x), z: canto(state.playerPos.z), lado: LADO_MINIMAPA };
+      let vista = { x: canto(state.playerPos.x), z: canto(state.playerPos.z), lado: LADO_MINIMAPA };
+      if (interiorAtual) {
+        // O recinto inteiro, no meio do quadro
+        const { planta, cx, cz } = interiorAtual;
+        const lado = Math.max(planta.length, planta[0].length) + 2;
+        const de = (inicio, tamanho) => (inicio - (lado - tamanho) / 2) * CELULA - HALF_WORLD;
+        vista = { x: de(cx, planta[0].length), z: de(cz, planta.length), lado: lado * CELULA };
+      }
       drawMap(minimapCtx, minimapCanvas.width, vista, mapaPerto);
       if (state.worldMapOpen) drawMap(worldmapCtx, worldmapCanvas.width, ILHA_TODA, mapaLonge);
     }
@@ -2238,8 +2371,10 @@ window.addEventListener('DOMContentLoaded', () => {
       for (const m of party) medir(`aba-${m.id}`, `${(m.hp / m.maxHp) * 100}%`);
       btnDescansar.classList.toggle('active', fogueiraPerto() !== null);
       const morador = moradorPerto();
-      btnConversar.classList.toggle('active', morador !== null);
-      if (morador) escrever('btn-conversar', `💬 Falar com ${nomeDoMorador(morador)}`);
+      const bau = bauPerto();
+      btnConversar.classList.toggle('active', morador !== null || bau !== null);
+      if (bau) escrever('btn-conversar', '📦 Abrir baú');
+      else if (morador) escrever('btn-conversar', `💬 Falar com ${nomeDoMorador(morador)}`);
     }
 
     // ============================================================
@@ -2251,6 +2386,7 @@ window.addEventListener('DOMContentLoaded', () => {
     let recuoDoTitulo = 1;
     const passoJogador = criarPasso();
     const passos = seguidores.map(() => criarPasso());
+    const alcancaDaqui = (en) => en.dentro === interiorAtual && (interiorAtual ? caminhoLivre : mesmoAlcance)(state.playerPos.x, state.playerPos.z, en.baseX, en.baseZ);
     let forcaDaVitrine = 0; // 0: câmera do jogo; 1: câmera perto de quem está no painel
     const alvoDaVitrine = new THREE.Vector3();
     const [camPos, camOlhar, vitPos, vitOlhar] = [0, 1, 2, 3].map(() => new THREE.Vector3());
@@ -2297,12 +2433,17 @@ window.addEventListener('DOMContentLoaded', () => {
             else state.vel.x = 0;
             if (podePassar(state.playerPos.x, state.playerPos.z, state.playerPos.x, nextZ)) state.playerPos.z = nextZ;
             else state.vel.z = 0;
+            const porta = portaAtravessada(my);
+            if (porta) atravessar(porta);
+            visitar(curInfo.lugar);
           }
+          const dentro = getTerrainInfoAt(state.playerPos.x, state.playerPos.z).dentro ?? null;
+          if (dentro !== interiorAtual) trocarInterior(dentro);
           if (andando) state.rumo = girar(state.rumo, Math.atan2(mx, my), dt);
 
           // Perto de um inimigo, o Herói anda para onde quiser sem parar de olhar para ele
           state.alvo = escolherAlvo(enemies, state.playerPos.x, state.playerPos.z, state.alvo, (en) =>
-            !noTitulo && !en.defeated && relogio.agora() >= en.cooldownUntil && mesmoAlcance(state.playerPos.x, state.playerPos.z, en.baseX, en.baseZ));
+            !noTitulo && !en.defeated && relogio.agora() >= en.cooldownUntil && alcancaDaqui(en));
           const provando = state.painel?.tipo === 'pessoa'; // no provador, o grupo fica lado a lado, de frente
           const olhar = provando ? Math.sin(elapsedTotal * 0.7) * 0.7 - 0.25 : state.alvo
             ? Math.atan2(state.alvo.baseX - state.playerPos.x, state.alvo.baseZ - state.playerPos.z)
@@ -2341,7 +2482,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
           rollingLogUniforms.uAlturaDoGrupo.value = passoJogador.y;
-          mudarAtmosfera(getTerrainInfoAt(state.playerPos.x, state.playerPos.z).biome, dt, hemiLight);
+          mudarAtmosfera(ambienteAqui(), dt, hemiLight);
 
           // Na tela inicial a câmera fica perto e balança devagar; ao começar, recua até o zoom do jogador
           const zoomPedido = noTitulo ? 0.95 : state.zoomLevel + state.battleTransitionZoomOffset;
@@ -2399,6 +2540,8 @@ window.addEventListener('DOMContentLoaded', () => {
             f.chama.rotation.y = elapsedTotal * 1.5;
           }
 
+          for (const b of baus) mostrarNoMundo(b.mesh, b.dentro === interiorAtual && apareceNaTela(b.x, b.mesh.position.y + 0.5, b.z, 1.3));
+
           for (const n of moradores) {
             mostrarNoMundo(n.mesh, n.aqui && apareceNaTela(n.x, n.mesh.position.y + 1, n.z, 1.6));
             if (n.aqui) n.mesh.scale.y = 1 + Math.sin(elapsedTotal * 2.4 + n.x) * 0.018; // respira
@@ -2409,8 +2552,8 @@ window.addEventListener('DOMContentLoaded', () => {
               if (en.mesh.parent) mostrarNoMundo(en.mesh, false);
               continue;
             }
-            // Longe demais para aparecer ou perseguir
-            if (Math.abs(en.baseX - state.playerPos.x) > 170 || Math.abs(en.baseZ - state.playerPos.z) > 170) {
+            // Em outro recinto, ou longe demais para aparecer ou perseguir
+            if (en.dentro !== interiorAtual || Math.abs(en.baseX - state.playerPos.x) > 170 || Math.abs(en.baseZ - state.playerPos.z) > 170) {
               if (en.mesh.parent) mostrarNoMundo(en.mesh, false);
               continue;
             }
@@ -2428,13 +2571,13 @@ window.addEventListener('DOMContentLoaded', () => {
             const dist = Math.hypot(dx, dz);
 
             if (relogio.agora() >= en.cooldownUntil && podeAndar) {
-              if (dist < 7.5 && dist > 0.1 && !en.daSala) {
+              if (dist < 7.5 && dist > 0.1 && !en.daSala && (!interiorAtual || alcancaDaqui(en))) {
                 const nx = dx / dist;
                 const nz = dz / dist;
                 const tx = en.baseX + nx * 2.35 * dt;
                 const tz = en.baseZ + nz * 2.35 * dt;
                 // Nenhum entra nas cidades, nas vilas nem nos sítios
-                if (podePassar(en.baseX, en.baseZ, tx, tz) && !getTerrainInfoAt(tx, tz).lugar) {
+                if (podePassar(en.baseX, en.baseZ, tx, tz) && !(getTerrainInfoAt(tx, tz).lugar && ehHabitado(getTerrainInfoAt(tx, tz).lugar))) {
                   en.baseX = tx;
                   en.baseZ = tz;
                 }
@@ -2503,6 +2646,7 @@ window.addEventListener('DOMContentLoaded', () => {
         grupo: party,
         reserva: state.reserva,
         descobertas: state.descobertas,
+        achados: state.achados,
         ouro: state.ouro,
         vencidos: doMundo.map((e) => e.defeated),
         descanso: state.ultimoDescanso.id,
@@ -2520,6 +2664,8 @@ window.addEventListener('DOMContentLoaded', () => {
       party.splice(0, party.length, ...(dados ? dados.grupo.map(recalcular) : GRUPO_INICIAL.map((id) => criarMembro(id))));
       state.reserva = dados ? dados.reserva.map(recalcular) : [];
       state.descobertas = { ...dados?.descobertas };
+      state.achados = [...(dados?.achados ?? [])];
+      mostrarTampas();
       montarGrupo();
       state.ouro = dados?.ouro ?? 0;
       state.tempo = dados?.tempo ?? 0;

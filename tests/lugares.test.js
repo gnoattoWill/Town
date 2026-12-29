@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BIOMAS } from '../src/data/biomas.js';
 import { DISTANCIA_DA_ESTRADA, DISTANCIA_SEGURA, INIMIGOS_POR_BIOMA, inimigosDoBioma } from '../src/data/inimigos.js';
-import { ESTRADAS, LUGARES } from '../src/data/lugares.js';
+import { ESTRADAS, LUGARES, TIPOS, ehHabitado } from '../src/data/lugares.js';
 import { MUNDO } from '../src/core/salvamento.js';
 import { nivelar, suavizar } from '../src/world/caminhos.js';
 import { CONSTRUCOES } from '../src/world/construcoes.js';
@@ -15,22 +15,22 @@ for (let z = 0; z < GRADE; z++) for (let x = 0; x < GRADE; x++) todas.push(celul
 
 test('há cidades, vilas e casas soltas, e toda região tem um lugar habitado', () => {
   const conta = (tipo) => LUGARES.filter((l) => l.tipo === tipo).length;
-  assert.deepEqual([conta('cidade'), conta('vila'), conta('sitio')], [2, 4, 11]);
-  const vivos = new Set(LUGARES.filter((l) => l.nome).map((l) => l.bioma));
+  assert.deepEqual(['cidade', 'vila', 'sitio', 'caverna', 'masmorra', 'ponto'].map(conta), [2, 4, 11, 5, 3, 11]);
+  const vivos = new Set(LUGARES.filter((l) => l.nome && ehHabitado(l)).map((l) => l.bioma));
   assert.deepEqual([...vivos].sort(), Object.keys(BIOMAS).sort());
   for (const l of LUGARES) assert.ok(l.planta.every((linha) => linha.length === l.planta[0].length), l.id);
 });
 
-test('nenhum lugar encosta em outro, e só o sítio pode dividir bloco com o chão da estrada ao lado', () => {
+test('nenhum lugar ocupa o chão de outro, e cada um fica no bioma anotado', () => {
   const donos = todas.filter((c) => c.lugar);
   const blocos = LUGARES.reduce((s, l) => s + l.planta.length * l.planta[0].length, 0);
   assert.equal(donos.length, blocos);
-  for (const c of donos) if (c.lugar.nome) assert.equal(c.biome, c.lugar.bioma, c.lugar.id);
+  for (const c of donos) if (c.lugar.bioma) assert.equal(c.biome, c.lugar.bioma, c.lugar.id);
 });
 
 test('casas e muralhas bloqueiam; ruas, praças, estradas e pontes se alcançam a pé', () => {
   for (const c of todas) {
-    if (c.piso === 'casa' || c.piso === 'muro') {
+    if (['casa', 'muro', 'bau'].includes(c.piso)) {
       assert.equal(c.walkable, false);
       assert.equal(podePassar(centro(c)[0] - CELULA, centro(c)[1], ...centro(c)), false);
     } else if (c.piso) assert.ok(c.walkable && acessivel(...centro(c)), `${c.piso} ${c.cx},${c.cz} ${c.lugar?.id}`);
@@ -55,11 +55,11 @@ test('a estrada sobe aos poucos e chega na altura de cada ponta', () => {
 
 test('cada letra da planta vira uma construção do tamanho certo, com porta para um lugar livre', () => {
   for (const { lugar, construcoes } of CONSTRUCOES) {
-    const letras = lugar.planta.join('').match(/[CSTPB]/g).length;
+    const letras = [...lugar.planta.join('')].filter((l) => TIPOS[l]).length;
     const area = construcoes.reduce((s, c) => s + (c.largura * c.fundo) / CELULA ** 2, 0);
     assert.ok(Math.abs(area - letras) < 1e-6, lugar.id);
     for (const c of construcoes) {
-      if (c.tipo === 'casa' || c.tipo === 'sobrado') assert.ok(getTerrainInfoAt(c.x, c.z + c.fundo / 2 + 1).walkable, `${lugar.id} ${c.x},${c.z}`);
+      if (c.porta) assert.ok(acessivel(c.porta.x, c.porta.z + 0.2) && acessivel(c.porta.x, c.porta.z + 1.1), `${lugar.id} ${c.x},${c.z}`);
     }
   }
 });

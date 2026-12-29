@@ -28,5 +28,12 @@ export const BIOMAS = {
   }
 };
 
+// Cores do lado de dentro das casas, cavernas e masmorras. Longe do grupo tudo escurece.
+export const AMBIENTES = {
+  casa: { ceu: 0x1f1a17, ar: 0x1f1a17, alto: 0x1f1a17, luz: 0xfff0d8, luzDeBaixo: 0x8a6a48 },
+  caverna: { ceu: 0x0d1016, ar: 0x0d1016, alto: 0x0d1016, luz: 0xb4c3dc, luzDeBaixo: 0x3d4350 },
+  masmorra: { ceu: 0x120e14, ar: 0x120e14, alto: 0x120e14, luz: 0xe8c9a0, luzDeBaixo: 0x4a3a44 }
+};
+
 // Montanha com cratera no bioma de vulcão
 export const CONE = { x: -84, z: -104, raio: 23, cratera: 6 };

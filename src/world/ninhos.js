@@ -1,7 +1,7 @@
 // Onde cada inimigo nasce. Longe das estradas e dos lugares habitados; dentro de cada bioma, os mais fracos
 // ficam perto das casas e os mais fortes, longe. O mesmo resultado em toda partida: o salvamento depende disso.
 import { DISTANCIA_DA_ESTRADA, DISTANCIA_SEGURA, INIMIGOS_POR_BIOMA, inimigosDoBioma } from '../data/inimigos.js';
-import { LUGARES } from '../data/lugares.js';
+import { LUGARES, ehHabitado } from '../data/lugares.js';
 import { criarSorteio } from '../core/sorteio.js';
 import { CELULA, GRADE, HALF_WORLD, acessivel, celulaEm } from './terreno.js';
 
@@ -9,7 +9,7 @@ const centro = (i) => (i + 0.5) * CELULA - HALF_WORLD;
 
 // Distância até a beira do lugar habitado mais próximo; 0 dentro dele
 export function distanciaDeCasa(x, z) {
-  return Math.min(...LUGARES.map((l) => {
+  return Math.min(...LUGARES.filter(ehHabitado).map((l) => {
     const [x0, z0] = [l.cx * CELULA - HALF_WORLD, l.cz * CELULA - HALF_WORLD];
     const [x1, z1] = [x0 + l.planta[0].length * CELULA, z0 + l.planta.length * CELULA];
     return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));

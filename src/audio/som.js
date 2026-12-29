@@ -72,6 +72,10 @@ export function criarSom({ criarContexto = () => new AudioContext({ latencyHint:
     notas.forEach((n, i) => tom({ de: frequencia(n), dur, volume, onda, atraso: i * passo }));
 
   const SONS = {
+    porta: () => {
+      tom({ de: 190, ate: 120, dur: 0.16, volume: 0.3, onda: 'triangle' });
+      chiado({ de: 700, ate: 260, dur: 0.22, volume: 0.25, q: 1.5 });
+    },
     botao: () => tom({ de: 660, ate: 880, dur: 0.06, volume: 0.15, onda: 'triangle' }),
     corte: () => chiado({ de: 900, ate: 4200, dur: 0.18, volume: 0.35, q: 1.2 }),
     acerto: () => {
