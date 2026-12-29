@@ -13,7 +13,6 @@ input { margin: 0; }
 .bg-emerald-500 { background-color: #10b981; }
 .bg-emerald-600 { background-color: #059669; }
 .bg-emerald-800 { background-color: #065f46; }
-.bg-orange-500 { background-color: #f97316; }
 .bg-rose-500 { background-color: #f43f5e; }
 .bg-rose-600 { background-color: #e11d48; }
 .bg-sky-400 { background-color: #38bdf8; }
@@ -86,6 +85,11 @@ input { margin: 0; }
 .justify-center { justify-content: center; }
 .overflow-hidden { overflow: hidden; }
 .pointer-events-auto { pointer-events: auto; }
+.rounded { border-radius: 4px; }
+.rounded-sm { border-radius: 2px; }
+.rounded-xl { border-radius: 12px; }
+.rounded-2xl { border-radius: 16px; }
+.rounded-full { border-radius: 9999px; }
 .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1); }
 .shrink-0 { flex-shrink: 0; }
 .text-center { text-align: center; }

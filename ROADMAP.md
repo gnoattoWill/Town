@@ -28,11 +28,10 @@ Atualizado em 29/12/2026. Acompanha o `GDD.md`.
 - [x] Primeira divisão do código em módulos
 - [x] `GDD.md`, `ROADMAP.md`, `README.md`, `CLAUDE.md`, `CREDITS.md` e `.gitignore`
 - [x] Testes automáticos das regras de combate
-- [x] Medidor de FPS e tempo de toque (Configurações → Medidor de FPS), com mínimo e média
+- [x] Medidor de FPS e tempo de toque (Controles → Medidor de FPS)
 - [x] Enviar tudo para o repositório
 - [ ] Ligar o GitHub Pages: Settings → Pages → Deploy from a branch → `main` / root
-- [x] Anotar o FPS do seu celular no mapa (90, mínimo 89)
-- [ ] Anotar o FPS do seu celular na batalha
+- [ ] Anotar o FPS do seu celular no mapa e na batalha
 
 **Saída:** você abre um link no celular e vê a versão mais nova, sem instalar nada.
 
@@ -46,40 +45,10 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [x] Aviso de "cedo" ou "tarde" em milissegundos
 - [x] Slime se encolhe antes de saltar
 - [x] Câmera de batalha que mostra o grupo inteiro com o celular em pé
-- [x] Som do parry, do golpe e do aviso (provisórios)
-- [x] Músicas provisórias de exploração e batalha
-- [x] Animações de parry e esquiva no momento do gesto
-- [x] Faísca no ponto de contato
-- [x] Terreno em blocos com níveis de altura, rampas, paredões e fundo do mar
-- [x] Visão distante sem neblina, com árvores e cactos
-- [x] Mundo em forma de ilha, sem repetição nas bordas, e shader de atmosfera
-- [x] Biomas de gelo e vulcão, ilha quase 3 vezes maior e atmosfera com a cor do bioma
-- [x] Uma fogueira em cada bioma
-- [x] Sala de testes com todos os inimigos e tipos de terreno
-- [x] Primeiros inimigos próprios de cada bioma (12 no total) e ilha com o dobro da área
-- [x] Reduzir os triângulos em cena (de 107 mil para até 37 mil; meta: 100 mil)
-- [x] Versão no canto da tela e barra retrátil de configurações
-- [x] Animação de começo e fim de batalha e quadro de subir de nível
-- [x] Movimento mais rápido e fluido, mira no inimigo próximo e golpe de espada rápido
-- [x] Mochila com 3 itens na barra retrátil e mapa em baixa resolução
-- [x] Reduzir os desenhos por quadro com o celular deitado (meta: 100)
-- [x] Janelas de parry e esquiva mais largas e sem indicador de tempo na tela
-- [x] Sequência de 2 golpes para todos, com ritmo próprio por inimigo; contra-ataque só com 2 parries
-- [x] Ataque do grupo com tempo certo; se errar, o inimigo desvia
-- [x] Regras de descanso: cura, MP, derrota, cristais dos slimes e reaparecimento (GDD, seções 4.6 e 7)
-- [x] Decidir em que gastar os cristais: equipamento e recrutamento
-- [x] Personalização, equipamento e armas, com os mesmos dados para grupo, recrutas e NPCs
-- [x] Guildas de guerreiros, magos e ladrões, com postos e vantagens, e 17 missões
-- [x] Interior de todas as casas, 5 cavernas, 3 masmorras com guardião e 11 pontos de interesse com baús
-- [x] Mapa novo com 2 cidades, 4 vilas, 11 sítios, estradas e pontes; inimigos redistribuídos por bioma e força
-- [x] Magias aprendidas com professores, um em cada fogueira, e câmera parada na batalha
-- [x] Golpe próprio de cada arma, efeito próprio de cada habilidade e ouro dos inimigos no lugar dos cristais
-- [x] Armadura em quatro peças com resistências que somam e tiram; corpo padrão; arma na bainha; aba Grupo dentro da Mochila
-- [x] Inventário por pessoa, com arrastar para equipar, usar, passar e tirar
-- [x] Elementos com fraqueza, resistência e turno extra
-- [x] Contra-ataque a cada parry, inimigos fortes com até 2 golpes e ataque do grupo com 1
-- [x] Mochila em grade com usar, descartar e descrição
-- [x] NPC de recrutamento e ferreiro no acampamento
+- [ ] Som do parry, do golpe e do aviso
+- [ ] Faísca no ponto de contato
+- [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi
+- [ ] Decidir cura, MP, derrota, cristais e reaparecimento (GDD, seção 14)
 - [ ] Tela de calibração
 - [ ] Animação de andar, de levar dano e de cair
 - [ ] Tirar a batalha de dentro do `main.js`
@@ -96,9 +65,8 @@ Quinze minutos do jogo como ele será no lançamento.
 - [ ] Acabamento final do Herói, de 1 inimigo e de 1 bioma
 - [ ] Pequena parte da cidade, 1 área, 3 inimigos e o Chefe 1
 - [ ] Diferencial de defesa do Herói e da Maga; ordem de turnos por velocidade
-- [x] Nível, recompensa e equipamento
-- [x] Salvamento com versão e cópia de segurança
-- [x] Tela inicial com 3 espaços
+- [ ] Nível, recompensa e 1 equipamento
+- [ ] Salvamento com versão e cópia de segurança
 - [ ] Tutorial jogável
 - [ ] Textos em arquivos separados, prontos para tradução
 - [ ] Medir desempenho em um celular fraco

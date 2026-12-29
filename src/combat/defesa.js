@@ -2,7 +2,7 @@
 // Todos os tempos em milissegundos. Valores explicados no GDD, seção 4.
 
 // O jogo tem uma dificuldade só.
-export const JANELA = { parryAntes: 180, parryDepois: 80, esquivaAntes: 360, esquivaDepois: 80 };
+export const JANELA = { parryAntes: 120, parryDepois: 50, esquivaAntes: 260, esquivaDepois: 50 };
 
 // toque > 0: tocou antes do impacto. toque < 0: tocou depois.
 export function calcularToque(impactoMs, toqueMs, calibracaoMs = 0) {
@@ -16,13 +16,6 @@ export function avaliarDefesa(acao, toque, janela) {
   if (noParry) return 'esquivaPerfeita';
   const naEsquiva = toque <= janela.esquivaAntes && toque >= -janela.esquivaDepois;
   return naEsquiva ? 'esquiva' : 'falhou';
-}
-
-// Espera a hora de resolver o golpe: nunca antes do impacto. Se o gesto já aconteceu, resolve
-// na hora do contato; sem gesto, espera a tolerância inteira para dar chance ao toque tardio.
-export async function esperarDecisao(relogio, impactoMs, janela, gestoFeito) {
-  await relogio.esperarAte(impactoMs);
-  await Promise.race([gestoFeito, relogio.esperarAte(impactoMs + toleranciaFinal(janela))]);
 }
 
 // O dano só pode ser decidido depois desta tolerância, senão o toque tardio nunca conta.
