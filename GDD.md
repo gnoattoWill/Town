@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.5 (defesa mais fácil) |
+| Versão | 0.6 (terreno em blocos) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -244,6 +244,22 @@ Os números ficam em `src/data/descanso.js` e as regras em `src/combat/descanso.
 
 **Exploração** `[JÁ EXISTE]`: mundo de 150 × 150 com curvatura no horizonte ("rolling log") e sem bordas: sair por um lado entra pelo outro. Tem campo, deserto, floresta, rios, mar e montanhas, além de minimapa e mapa-múndi. Essa curvatura é uma boa marca visual do jogo.
 
+**Relevo em blocos** `[JÁ EXISTE]`: o mundo é uma grade de 64 × 64 blocos com níveis de altura, no estilo dos RPGs táticos.
+
+| Terreno | Níveis | Regra |
+|---|---|---|
+| Chão | 0 a 4 | Anda. Em algumas regiões os desníveis são rampas; em outras, degraus ou platôs |
+| Rio | um abaixo da margem | Anda, 15% mais devagar |
+| Mar | -1 a -4, com degraus no fundo | Bloqueia |
+| Montanha | 6 ou mais | Bloqueia |
+
+- Desnível de 1 bloco: o grupo sobe e desce sozinho, com um pulinho. De 2 ou mais é paredão: precisa dar a volta.
+- Os slimes seguem as mesmas regras. Ninguém ataca, embosca ou coleta através de um paredão.
+- Cristais e slimes só nascem onde se chega a pé.
+- O acampamento e o ponto inicial são planos.
+- A câmera sobe sozinha quando um bloco esconderia o grupo.
+- A batalha ainda acontece em chão plano, e a altura não muda o dano.
+
 Para a 1.0, este é o **único** mapa grande. A cidade e as três áreas ficam dentro dele, uma por bioma `[PROPOSTA]`.
 
 ## 9. Interface e controles
@@ -297,7 +313,7 @@ src/
   data/        inimigos, grupo, descanso e músicas
   audio/       efeitos e música gerados por código
   render/      modelos, poses de defesa e curvatura do mundo
-  world/       terreno
+  world/       terreno: níveis, rampas, passagem e triângulos dos blocos
 vendor/        Three.js r128 guardado no projeto
 tests/
 legacy/        protótipo original do Gemini, sem alterações
@@ -312,8 +328,8 @@ Sem Vite por enquanto: o jogo roda direto no GitHub Pages, sem compilar nada. At
 | Item | Meta |
 |---|---|
 | Quadros por segundo | 60, com opção de 30 (falta medir no seu celular) |
-| Chamadas de desenho | até 100 (hoje: pico de 48) |
-| Triângulos em cena | até 100 mil (hoje: pico de 50 mil, quase tudo chão) |
+| Chamadas de desenho | até 100 (hoje: até 63 em pé e 108 deitado, no navegador de teste) |
+| Triângulos em cena | até 100 mil (hoje: pico de 19 mil) |
 | Resolução (`pixelRatio`) | limitada a 1,5; 2 no modo alto (hoje: 2) |
 | Texturas | até 1024 px |
 | Primeira carga | até 5 s |

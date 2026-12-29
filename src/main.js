@@ -6,7 +6,17 @@ import { criarRelogio } from './core/relogio.js';
 import { DISTANCIA_SEGURA, MP_ATAQUE_BASICO, PONTOS_DE_DESCANSO, RAIO_DESCANSO } from './data/descanso.js';
 import { SLIMES } from './data/inimigos.js';
 import { PARTY_INICIAL } from './data/party.js';
+import { criarTerreno } from './render/terreno3d.js';
 import {
+  ALTURA_NIVEL,
+  CELULA,
+  acessivel,
+  acompanharChao,
+  alturaDoChao,
+  criarPasso,
+  inclinacaoParaVer,
+  mesmoAlcance,
+  podePassar,
   WORLD_SIZE,
   HALF_WORLD,
   wrapCoord,
@@ -163,32 +173,12 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    const groundTex = new THREE.CanvasTexture(mapCanvas);
-    groundTex.wrapS = THREE.RepeatWrapping;
-    groundTex.wrapT = THREE.RepeatWrapping;
-    groundTex.magFilter = THREE.NearestFilter;
-    groundTex.minFilter = THREE.NearestFilter;
-    groundTex.generateMipmaps = false;
-    groundTex.needsUpdate = true;
+    // Chão, paredes e água em blocos
+    const terreno = criarTerreno(mapCanvas);
+    overworldGroup.add(terreno.grupo);
 
-    // Grade 3x3 de terreno compartilhando a mesma geometria e material (zero bordas vazias)
-    const groundGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 64, 64);
-    groundGeo.rotateX(-Math.PI / 2);
-    const groundMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ map: groundTex }));
-
-    for (let gz = -1; gz <= 1; gz++) {
-      for (let gx = -1; gx <= 1; gx++) {
-        const tile = new THREE.Mesh(groundGeo, groundMat);
-        tile.position.set(gx * WORLD_SIZE, 0, gz * WORLD_SIZE);
-        tile.receiveShadow = true;
-        overworldGroup.add(tile);
-      }
-    }
-
-    // Decorações 3D: montanhas intransponíveis e árvores com wrap relativo toroidal
+    // Decorações 3D: árvores e cactos no meio de blocos planos, com wrap relativo toroidal
     const worldProps = [];
-    const mountainMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x64748b }));
-    const snowCapMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0xf1f5f9 }));
     const trunkMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x78350f }));
     const leafMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x22c55e }));
     const pineMat = applyRollingLogShader(new THREE.MeshLambertMaterial({ color: 0x15803d }));
@@ -201,23 +191,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (Math.hypot(jx, jz) < 9.5) continue;
         const info = getTerrainInfoAt(jx, jz);
 
-        if (info.type === 'mountain') {
-          const mGroup = new THREE.Group();
-          const h = 3.2 + (info.height - 0.54) * 7.5;
-          const peak = new THREE.Mesh(new THREE.ConeGeometry(2.6, h, 5), mountainMat);
-          peak.position.y = h / 2;
-          peak.castShadow = true;
-          mGroup.add(peak);
-
-          const cap = new THREE.Mesh(new THREE.ConeGeometry(1.15, h * 0.35, 5), snowCapMat);
-          cap.position.y = h * 0.84;
-          mGroup.add(cap);
-
-          mGroup.position.set(jx, 0, jz);
-          mGroup.userData = { baseX: jx, baseZ: jz };
-          overworldGroup.add(mGroup);
-          worldProps.push(mGroup);
-        } else if (info.type === 'land' && Math.abs(x * 3 + z * 5) % 3 === 0) {
+        if (info.type === 'land' && !info.rampa && Math.abs(x * 3 + z * 5) % 3 === 0) {
           const prop = new THREE.Group();
           if (info.biome === 'deserto') {
             const c = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 1.8, 6), cactusMat);
@@ -241,8 +215,10 @@ window.addEventListener('DOMContentLoaded', () => {
             c2.castShadow = true;
             prop.add(c2);
           }
-          prop.position.set(jx, 0, jz);
-          prop.userData = { baseX: jx, baseZ: jz };
+          const bx = (info.cx + 0.5) * CELULA - HALF_WORLD;
+          const bz = (info.cz + 0.5) * CELULA - HALF_WORLD;
+          prop.position.set(bx, alturaDoChao(bx, bz), bz);
+          prop.userData = { baseX: bx, baseZ: bz };
           overworldGroup.add(prop);
           worldProps.push(prop);
         }
@@ -272,7 +248,7 @@ window.addEventListener('DOMContentLoaded', () => {
       for (let tries = 0; tries < 20; tries++) {
         const tx = (Math.random() - 0.5) * 120;
         const tz = (Math.random() - 0.5) * 120;
-        if (Math.hypot(tx, tz) > 7 && getTerrainInfoAt(tx, tz).walkable) {
+        if (Math.hypot(tx, tz) > 7 && acessivel(tx, tz)) {
           cx = tx;
           cz = tz;
           break;
@@ -280,7 +256,7 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       const c = new THREE.Mesh(crystalGeo, crystalMat);
       c.position.set(cx, 0.65, cz);
-      c.userData = { collected: false, phase: Math.random() * Math.PI * 2, baseX: cx, baseZ: cz };
+      c.userData = { collected: false, phase: Math.random() * Math.PI * 2, baseX: cx, baseY: alturaDoChao(cx, cz), baseZ: cz };
       overworldGroup.add(c);
       crystals.push(c);
     }
@@ -305,7 +281,7 @@ window.addEventListener('DOMContentLoaded', () => {
       for (let tries = 0; tries < 25; tries++) {
         const tx = (Math.random() - 0.5) * 120;
         const tz = (Math.random() - 0.5) * 120;
-        if (Math.hypot(tx, tz) > 10 && longeDasFogueiras(tx, tz) && getTerrainInfoAt(tx, tz).walkable) {
+        if (Math.hypot(tx, tz) > 10 && longeDasFogueiras(tx, tz) && acessivel(tx, tz)) {
           ex = tx;
           ez = tz;
           break;
@@ -325,7 +301,8 @@ window.addEventListener('DOMContentLoaded', () => {
         origemZ: ez,
         defeated: false,
         cooldownUntil: 0,
-        phase: Math.random() * Math.PI * 2
+        phase: Math.random() * Math.PI * 2,
+        passo: criarPasso()
       });
     }
 
@@ -1121,7 +1098,8 @@ window.addEventListener('DOMContentLoaded', () => {
           const toEn = en.mesh.position.clone().sub(state.playerPos);
           toEn.y = 0;
           const d = toEn.length();
-          if (d <= 2.9 && toEn.normalize().dot(forward) >= 0) {
+          const alcanca = mesmoAlcance(state.playerPos.x, state.playerPos.z, en.baseX, en.baseZ);
+          if (alcanca && d <= 2.9 && toEn.normalize().dot(forward) >= 0) {
             battleSystem.triggerEncounterTransition(en, 'PLAYER');
             break;
           }
@@ -1376,6 +1354,10 @@ window.addEventListener('DOMContentLoaded', () => {
     // 12. LOOP PRINCIPAL
     // ============================================================
     let elapsedTotal = 0;
+    const passoJogador = criarPasso();
+    const passoMaga = criarPasso();
+    let alturaCamera = 0;
+    let inclinacaoCamera = baseCameraOffset.y / baseCameraOffset.z;
 
     function animate(now) {
       requestAnimationFrame(animate);
@@ -1413,8 +1395,8 @@ window.addEventListener('DOMContentLoaded', () => {
             const prevPlayerX = state.playerPos.x;
             const prevPlayerZ = state.playerPos.z;
 
-            if (getTerrainInfoAt(nextX, state.playerPos.z).walkable) state.playerPos.x = nextX;
-            if (getTerrainInfoAt(state.playerPos.x, nextZ).walkable) state.playerPos.z = nextZ;
+            if (podePassar(state.playerPos.x, state.playerPos.z, nextX, state.playerPos.z)) state.playerPos.x = nextX;
+            if (podePassar(state.playerPos.x, state.playerPos.z, state.playerPos.x, nextZ)) state.playerPos.z = nextZ;
 
             // Se o Herói atravessou a borda toroidal (-75 <-> +75), aplica o mesmo deslocamento à Maga
             const shiftX = state.playerPos.x - prevPlayerX;
@@ -1428,8 +1410,8 @@ window.addEventListener('DOMContentLoaded', () => {
             player.rotation.y = state.playerAngle;
           }
 
-          const wadeOffset = curInfo.type === 'river' ? -0.14 : 0;
-          player.position.set(state.playerPos.x, wadeOffset, state.playerPos.z);
+          const alturaJogador = acompanharChao(passoJogador, alturaDoChao(state.playerPos.x, state.playerPos.z), dt);
+          player.position.set(state.playerPos.x, alturaJogador, state.playerPos.z);
 
           // Maga seguindo o Herói usando o menor delta toroidal
           const followDist = 1.55;
@@ -1446,23 +1428,33 @@ window.addEventListener('DOMContentLoaded', () => {
           const followLerp = Math.min(1, dt * 6);
           mageFollower.position.x = wrapRelativeCoord(mageFollower.position.x + mageDx * followLerp, state.playerPos.x);
           mageFollower.position.z = wrapRelativeCoord(mageFollower.position.z + mageDz * followLerp, state.playerPos.z);
-          mageFollower.position.y =
-            getTerrainInfoAt(mageFollower.position.x, mageFollower.position.z).type === 'river' ? -0.14 : 0;
+          // Cortando caminho, a Maga pode passar por cima da água: não afunda até o leito do mar
+          const chaoMaga = Math.max(-ALTURA_NIVEL, alturaDoChao(mageFollower.position.x, mageFollower.position.z));
+          mageFollower.position.y = acompanharChao(passoMaga, chaoMaga, dt);
           mageFollower.rotation.y = state.playerAngle;
 
           rollingLogUniforms.uPlayerPos.value.copy(state.playerPos);
 
           const effZoom = Math.max(0.55, state.zoomLevel + state.battleTransitionZoomOffset);
+          // A câmera sobe devagar, sem copiar cada pulinho
+          alturaCamera += (passoJogador.alvo - alturaCamera) * (1 - Math.exp(-6 * dt));
+          // e fica mais de cima quando um bloco na frente esconderia o grupo
+          const inclinacao = Math.max(
+            baseCameraOffset.y / baseCameraOffset.z,
+            inclinacaoParaVer(state.playerPos.x, state.playerPos.z, state.curveStrength)
+          );
+          inclinacaoCamera += (inclinacao - inclinacaoCamera) * (1 - Math.exp(-3 * dt));
           camera.position.set(
             state.playerPos.x,
-            baseCameraOffset.y * effZoom,
+            alturaCamera + inclinacaoCamera * baseCameraOffset.z * effZoom,
             state.playerPos.z + baseCameraOffset.z * effZoom
           );
-          camera.lookAt(state.playerPos.x, 1.0, state.playerPos.z);
+          camera.lookAt(state.playerPos.x, alturaCamera + 1.0, state.playerPos.z);
           camera.rotation.z = 0;
 
-          sunLight.position.set(state.playerPos.x + 16, 26, state.playerPos.z + 14);
-          sunLight.target.position.copy(state.playerPos);
+          sunLight.position.set(state.playerPos.x + 16, alturaCamera + 26, state.playerPos.z + 14);
+          sunLight.target.position.set(state.playerPos.x, alturaCamera, state.playerPos.z);
+          terreno.atualizar(state.playerPos.x, state.playerPos.z);
 
           for (const p of worldProps) {
             p.position.x = wrapRelativeCoord(p.userData.baseX, state.playerPos.x);
@@ -1481,8 +1473,9 @@ window.addEventListener('DOMContentLoaded', () => {
             c.rotation.y += dt * 1.8;
             c.position.x = wrapRelativeCoord(c.userData.baseX, state.playerPos.x);
             c.position.z = wrapRelativeCoord(c.userData.baseZ, state.playerPos.z);
-            c.position.y = 0.65 + Math.sin(elapsedTotal * 2.5 + c.userData.phase) * 0.15;
-            if (state.playerPos.distanceTo(c.position) < 1.35) {
+            c.position.y = c.userData.baseY + 0.65 + Math.sin(elapsedTotal * 2.5 + c.userData.phase) * 0.15;
+            const perto = Math.hypot(c.position.x - state.playerPos.x, c.position.z - state.playerPos.z) < 1.35;
+            if (perto && mesmoAlcance(state.playerPos.x, state.playerPos.z, c.userData.baseX, c.userData.baseZ)) {
               c.userData.collected = true;
               c.visible = false;
               state.crystals++;
@@ -1518,20 +1511,20 @@ window.addEventListener('DOMContentLoaded', () => {
                 const nz = dz / dist;
                 const tx = wrapCoord(en.baseX + nx * 2.35 * dt);
                 const tz = wrapCoord(en.baseZ + nz * 2.35 * dt);
-                if (getTerrainInfoAt(tx, tz).walkable) {
+                if (podePassar(en.baseX, en.baseZ, tx, tz)) {
                   en.baseX = tx;
                   en.baseZ = tz;
                 }
                 en.mesh.rotation.y = Math.atan2(nx, nz);
               }
-              if (dist < 1.25) {
+              if (dist < 1.25 && mesmoAlcance(state.playerPos.x, state.playerPos.z, en.baseX, en.baseZ)) {
                 battleSystem.triggerEncounterTransition(en, 'ENEMY');
               }
             }
 
             en.mesh.position.set(
               wrapRelativeCoord(en.baseX, state.playerPos.x),
-              0,
+              acompanharChao(en.passo, alturaDoChao(en.baseX, en.baseZ), dt),
               wrapRelativeCoord(en.baseZ, state.playerPos.z)
             );
           }
