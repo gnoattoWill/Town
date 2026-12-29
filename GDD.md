@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.23 (animações de golpe e ouro) |
+| Versão | 0.23.1 (animações de golpe e ouro) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |

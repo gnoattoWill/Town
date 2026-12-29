@@ -923,7 +923,6 @@ window.addEventListener('DOMContentLoaded', () => {
         this.cameraOverride = { pos: cameraBatalha().pos, lookAt: cameraBatalha().lookAt };
 
         const chegada = casa.clone().lerp(alvo.homePos, 0.86);
-        chegada.z += 0.55; // a mão da arma fica na linha do alvo, e o corpo não cobre o golpe
         const posto = magia ? casa.clone() : chegada.clone().setX(chegada.x - 1.4);
         if (magia) chegada.copy(casa);
         const carga = magia ? criarCarga(ELEMENTOS[elemento].cor) : null;
@@ -937,6 +936,8 @@ window.addEventListener('DOMContentLoaded', () => {
           preparar(0);
           carregar(0);
           battleRoom.add(carga);
+          // O mesmo tempo da corrida: a câmera se afasta antes de o quadrado aparecer
+          await relogio.esperar(INVESTIDA_DO_GRUPO.avancoMs);
         } else {
           som.tocar('salto');
           await animar(INVESTIDA_DO_GRUPO.avancoMs, (p) => {

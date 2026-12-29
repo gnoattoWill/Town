@@ -11,6 +11,7 @@ O dono do projeto trabalha só pelo celular. Responda em português, explique se
 
 ## Regras
 
+- **Só mudar o que foi pedido.** Não mexer em câmera, tempos, números, sons, telas ou qualquer outra coisa fora do pedido, mesmo que pareça melhoria. Se o pedido exigir mudar outra coisa, ou surgir uma ideia, perguntar antes.
 - Sem etapa de build. `index.html` carrega módulos diretamente.
 - Three.js r128 em `vendor/`. Não atualizar sem pedido: a curvatura do mundo depende dos shaders desta versão.
 - Nada carregado da internet durante o jogo.
