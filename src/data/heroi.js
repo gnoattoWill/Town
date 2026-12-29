@@ -25,7 +25,7 @@ const CANELA = {
 export const PECAS = [
   {
     nome: 'tronco', forma: 'tubo', lados: 6, tampaBaixo: true, tampaCima: true, area: [0, 48, 96, 40], pos: [0, 0.8, 0],
-    aneis: [[-0.08, 0.18, 0.13], [0.12, 0.15, 0.105], [0.4, 0.21, 0.14], [0.56, 0.09, 0.08]]
+    aneis: [[-0.12, 0.2, 0.15], [0.1, 0.155, 0.11], [0.38, 0.205, 0.14], [0.49, 0.175, 0.12], [0.56, 0.085, 0.08]]
   },
   {
     nome: 'cabeca', pai: 'tronco', forma: 'tubo', lados: 8, quinaNaFrente: true, tampaBaixo: true, tampaCima: true,
@@ -45,11 +45,6 @@ export const PECAS = [
       [[0, 0.17, -0.14], 0.12, [0, 0.03, -0.27]]
     ]
   },
-  {
-    // Pano: [altura, meia largura, recuo], de baixo para cima
-    nome: 'capa', pai: 'tronco', forma: 'pano', colunas: 2, area: [96, 48, 32, 40], pos: [0, 0.5, -0.09],
-    faixas: [[-0.66, 0.21, -0.12], [-0.42, 0.2, -0.1], [-0.16, 0.19, -0.07], [0.02, 0.12, 0.01]]
-  },
   { ...BRACO, nome: 'bracoD', pai: 'tronco', pos: [-0.25, 0.4, 0] },
   { ...ANTEBRACO, nome: 'antebracoD', pai: 'bracoD' },
   { ...BRACO, nome: 'bracoE', pai: 'tronco', pos: [0.25, 0.4, 0] },
@@ -60,7 +55,11 @@ export const PECAS = [
   { ...CANELA, nome: 'canelaE', pai: 'coxaE' }
 ];
 
-// Movimentos do soco e da esquiva, em ms desde o começo.
+// Movimentos, em ms desde o começo.
 // O braço está esticado de esticadoMs a seguraMs, quando o golpe acerta.
 export const SOCO = { preparoMs: 120, esticadoMs: 220, seguraMs: 400, fimMs: 780 };
 export const ESQUIVA = { entraMs: 70, seguraMs: 210, fimMs: 420 };
+// O parry começa no toque e segura até passar o fim da janela
+export const PARRY = { entraMs: 60, seguraMs: 320, fimMs: 560 };
+export const DANO = { entraMs: 60, seguraMs: 160, fimMs: 520 };
+export const QUEDA = { entraMs: 60, caiMs: 620 }; // e fica no chão

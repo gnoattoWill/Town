@@ -1,9 +1,9 @@
 import { JANELA, avaliarDefesa, calcularToque, toleranciaFinal } from './combat/defesa.js';
 import { danoRecebido, ganharXp } from './combat/regras.js';
 import { lugarNoCarrossel, opcaoNoMeio } from './core/carrossel.js';
-import { comPernasDe, correndo, esquiva, guarda, misturar, parado, soco } from './core/poses.js';
+import { comPernasDe, correndo, dano, esquiva, guarda, misturar, parado, parry, queda, soco } from './core/poses.js';
 import { criarRelogio } from './core/relogio.js';
-import { ESQUIVA, SOCO } from './data/heroi.js';
+import { DANO, ESQUIVA, PARRY, QUEDA, SOCO } from './data/heroi.js';
 import { SLIMES } from './data/inimigos.js';
 import { PARTY_INICIAL } from './data/party.js';
 import { SALA } from './data/sala.js';
@@ -43,7 +43,7 @@ window.addEventListener('DOMContentLoaded', () => {
       playerPos: new THREE.Vector3(inicio.x, 0, inicio.z),
       playerAngle: Math.PI, // de frente para os slimes
       moveSpeed: 7.4,
-      zoomLevel: 2.15, // Padrão: zoom out máximo
+      zoomLevel: 0.9, // a pinça vai de 0,55 (perto) a 2,15 (longe)
       curveStrength: 0.012,
       moveInput: new THREE.Vector2(0, 0),
       isOverworldAttacking: false,
@@ -240,13 +240,19 @@ window.addEventListener('DOMContentLoaded', () => {
       await relogio.esperar(260);
     }
 
-    // Põe o Herói na pose deste instante: a de base e, por cima, o golpe ou a esquiva
+    // Põe o Herói na pose deste instante: a de base e, por cima, o gesto que estiver acontecendo
     function moverHeroi(heroi, base, correndoQuanto = 0) {
       const desde = (inicio) => (inicio === null ? -1 : relogio.agora() - inicio);
-      const { soco: socoEm, esquiva: esquivaEm } = heroi.userData;
-      const golpe = comPernasDe(soco(desde(socoEm), base, SOCO), base, correndoQuanto);
-      posar(heroi, esquiva(desde(esquivaEm), golpe, ESQUIVA));
+      const em = heroi.userData;
+      let pose = comPernasDe(soco(desde(em.soco), base, SOCO), base, correndoQuanto);
+      pose = parry(desde(em.parry), pose, PARRY);
+      pose = esquiva(desde(em.esquiva), pose, ESQUIVA);
+      pose = dano(desde(em.dano), pose, DANO);
+      posar(heroi, queda(desde(em.queda), pose, QUEDA));
     }
+
+    // Começa o gesto já na pose cheia, para ela aparecer durante a pausa do impacto
+    const jaNaPose = (tempos) => relogio.agora() - tempos.entraMs;
 
     // Com o celular em pé a tela é estreita: a câmera recua e sobe para caber o grupo inteiro.
     const CAMERA_EM_PE = { pos: new THREE.Vector3(-15, 6.6, 202.2), lookAt: new THREE.Vector3(-0.6, 0.2, 200) };
@@ -259,10 +265,10 @@ window.addEventListener('DOMContentLoaded', () => {
       activeEnemies: [],
       activePartyIdx: 0,
       selectedTargetIdx: 0,
-      golpe: null, // golpe em andamento: { impacto, inicio, tentativa, dedo }
+      golpe: null, // golpe em andamento: { impacto, inicio, alvo, tentativa, dedo }
 
-      openReactionWindow(inicio, impacto) {
-        this.golpe = { inicio, impacto, tentativa: null, dedo: null };
+      openReactionWindow(inicio, impacto, alvo) {
+        this.golpe = { inicio, impacto, alvo, tentativa: null, dedo: null };
         reactionUi.classList.add('active');
         this.atualizarBarra();
       },
@@ -282,6 +288,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (!g || g.tentativa || toqueMs < g.inicio) return;
         const toque = calcularToque(g.impacto, toqueMs, state.calibracaoMs);
         g.tentativa = { toque, resultado: avaliarDefesa(acao, toque, janela) };
+        if (acao === 'parry') g.alvo.mesh.userData.parry = relogio.agora();
       },
 
       // Fecha o golpe e devolve a tentativa, ou null se o jogador não reagiu.
@@ -430,6 +437,7 @@ window.addEventListener('DOMContentLoaded', () => {
           m.defending = false;
           m.mesh.position.copy(m.homePos);
           m.mesh.visible = m.hp > 0;
+          Object.assign(m.mesh.userData, { soco: null, esquiva: null, parry: null, dano: null, queda: null });
         });
 
         this.selectedTargetIdx = 0;
@@ -470,11 +478,11 @@ window.addEventListener('DOMContentLoaded', () => {
 
       // Investida com câmera em 2 fases. Todos os tempos saem de um único início,
       // para o impacto acontecer exatamente quando a defesa espera.
-      async investir({ mesh, casa, alvo, doJogador, preparoMs = 0, avancoMs = 260, aoAvancar, aoImpacto }) {
+      async investir({ mesh, casa, alvo, doJogador, vitima, preparoMs = 0, avancoMs = 260, aoAvancar, aoImpacto }) {
         const inicio = relogio.agora();
         const inicioAvanco = inicio + ESPERA_MS + preparoMs;
         const impacto = inicioAvanco + avancoMs;
-        if (!doJogador) this.openReactionWindow(inicio, impacto);
+        if (!doJogador) this.openReactionWindow(inicio, impacto, vitima);
 
         await relogio.esperarAte(inicio + ESPERA_MS);
 
@@ -598,6 +606,7 @@ window.addEventListener('DOMContentLoaded', () => {
             mesh: en.mesh,
             casa: en.homePos,
             alvo: victim.homePos,
+            vitima: victim,
             doJogador: false,
             ...en.golpe,
             aoImpacto: (tentativa) => {
@@ -607,6 +616,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
               if (resultado === 'parry') {
                 triggeredParry = true;
+                victim.mesh.userData.parry = jaNaPose(PARRY);
                 victim.mp = Math.min(victim.maxMp, victim.mp + 5);
                 battleFlash.classList.add('parry');
                 setTimeout(() => battleFlash.classList.remove('parry'), 160);
@@ -627,13 +637,13 @@ window.addEventListener('DOMContentLoaded', () => {
                 });
               } else {
                 victim.hp = Math.max(0, victim.hp - dmg);
+                victim.mesh.userData[victim.hp > 0 ? 'dano' : 'queda'] = jaNaPose(victim.hp > 0 ? DANO : QUEDA);
                 aviso(`-${dmg}`, '#f43f5e');
                 if (tentativa) {
                   const ms = Math.abs(Math.round(tentativa.toque));
                   battleLog.textContent =
                     tentativa.toque > 0 ? `Cedo demais (${ms} ms antes)` : `Tarde demais (${ms} ms depois)`;
                 }
-                if (victim.hp <= 0) victim.mesh.visible = false;
               }
             }
           });
@@ -950,6 +960,8 @@ window.addEventListener('DOMContentLoaded', () => {
         const dt = relogio.avancar(now) / 1000;
         atualizarAnimacoes();
         battleSystem.atualizarBarra();
+        // Antes da checagem de pausa, para a pose do impacto aparecer enquanto o jogo congela
+        if (state.mode === 'BATTLE') moverHeroi(battleHero, guarda(elapsedTotal));
         if (dt === 0) {
           renderer.render(scene, camera);
           return;
@@ -1036,8 +1048,6 @@ window.addEventListener('DOMContentLoaded', () => {
           }
 
         } else {
-          moverHeroi(battleHero, guarda(elapsedTotal));
-
           // Parada durante a luta toda
           camera.position.copy(cameraBatalha().pos);
           camera.lookAt(cameraBatalha().lookAt);

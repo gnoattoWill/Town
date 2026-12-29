@@ -36,7 +36,6 @@ export function parado(s) {
   return {
     tronco: [0.02 + r * 0.02, 0, 0],
     cabeca: [-r * 0.02, 0, 0],
-    capa: [0.05 + r * 0.03, 0, 0],
     bracoD: [0.05 + r * 0.03, 0, -0.12], antebracoD: [-0.25, 0, 0],
     bracoE: [0.05 + r * 0.03, 0, 0.12], antebracoE: [-0.25, 0, 0],
     coxaD: [0, 0, -0.04], canelaD: [0, 0, 0],
@@ -51,7 +50,6 @@ export function correndo(fase) {
   return {
     tronco: [0.2, s * 0.22, 0],
     cabeca: [-0.14, -s * 0.2, 0],
-    capa: [0.75 + Math.sin(fase * 2) * 0.12, 0, 0],
     bracoD: [-s * 0.95, 0, -0.14], antebracoD: [-1.35, 0, 0],
     bracoE: [s * 0.95, 0, 0.14], antebracoE: [-1.35, 0, 0],
     coxaD: [s * 0.8 - 0.12, 0, 0], canelaD: [0.25 + Math.max(0, -c) * 1.2, 0, 0],
@@ -65,7 +63,6 @@ export function guarda(s) {
   return {
     tronco: [0.12 + r * 0.02, -0.35, 0],
     cabeca: [-0.08, 0.32, 0],
-    capa: [0.12 + r * 0.03, 0, 0],
     bracoD: [-0.55 + r * 0.05, 0, -0.18], antebracoD: [-1.75, 0, 0],
     bracoE: [-0.85 - r * 0.05, 0, 0.14], antebracoE: [-1.35, 0, 0],
     coxaD: [0.3, 0, -0.16], canelaD: [0.42 + r * 0.04, 0, 0],
@@ -74,25 +71,49 @@ export function guarda(s) {
 }
 
 const PREPARO = {
-  tronco: [0.05, -0.85, 0], cabeca: [-0.02, 0.75, 0], capa: [0.3, 0, 0],
+  tronco: [0.05, -0.85, 0], cabeca: [-0.02, 0.75, 0],
   bracoD: [0.75, 0, -0.35], antebracoD: [-2, 0, 0],
   bracoE: [-1.1, 0, 0.1], antebracoE: [-0.9, 0, 0],
   coxaD: [0.1, 0, -0.1], canelaD: [0.7, 0, 0],
   coxaE: [-0.6, 0, 0.08], canelaE: [0.75, 0, 0]
 };
 const ESTICADO = {
-  tronco: [0.28, 0.75, 0], cabeca: [-0.15, -0.68, 0], capa: [0.75, 0, 0],
+  tronco: [0.28, 0.75, 0], cabeca: [-0.15, -0.68, 0],
   bracoD: [-1.8, 0, -0.65], antebracoD: [0, 0, 0],
   bracoE: [0.55, 0, 0.3], antebracoE: [-1.9, 0, 0],
   coxaD: [0.75, 0, -0.08], canelaD: [0.2, 0, 0],
   coxaE: [-0.85, 0, 0.08], canelaE: [0.8, 0, 0]
 };
 const ABAIXADO = {
-  tronco: [0.35, 0, 0.5], cabeca: [-0.2, 0, -0.35], capa: [0.4, 0, -0.2],
+  tronco: [0.35, 0, 0.5], cabeca: [-0.2, 0, -0.35],
   bracoD: [-0.7, 0, -0.7], antebracoD: [-1.5, 0, 0],
   bracoE: [-0.9, 0, 0.5], antebracoE: [-1.6, 0, 0],
   coxaD: [-0.75, 0, -0.35], canelaD: [1.25, 0, 0],
   coxaE: [-0.35, 0, 0.45], canelaE: [0.75, 0, 0]
+};
+
+const BLOQUEIO = {
+  tronco: [-0.05, 0.3, 0], cabeca: [0.1, -0.25, 0],
+  bracoD: [-1.25, 0, 0.45], antebracoD: [-1.35, 0, 0],
+  bracoE: [-1.45, 0, -0.45], antebracoE: [-1.3, 0, 0],
+  coxaD: [0.55, 0, -0.14], canelaD: [0.25, 0, 0],
+  coxaE: [-0.65, 0, 0.12], canelaE: [0.75, 0, 0]
+};
+const ATINGIDO = {
+  tronco: [-0.45, 0.35, 0.1], cabeca: [0.4, -0.2, 0.15],
+  bracoD: [-0.7, 0, -0.95], antebracoD: [-0.5, 0, 0],
+  bracoE: [-0.5, 0, 0.95], antebracoE: [-0.6, 0, 0],
+  coxaD: [0.3, 0, -0.14], canelaD: [0.6, 0, 0],
+  coxaE: [-0.6, 0, 0.12], canelaE: [0.35, 0, 0]
+};
+// "corpo" gira o boneco inteiro a partir dos pés
+const CAIDO = {
+  corpo: [Math.PI / 2, 0, 0],
+  tronco: [0, 0, 0], cabeca: [0, 0.7, 0],
+  bracoD: [0, 0, -2.3], antebracoD: [0, 0, 0.7],
+  bracoE: [0, 0, 1.2], antebracoE: [0, 0, 0.5],
+  coxaD: [0, 0, -0.18], canelaD: [0.35, 0, 0],
+  coxaE: [0, 0, 0.12], canelaE: [0.1, 0, 0]
 };
 
 // Soco com a mão direita, por cima da pose em que o Herói estava
@@ -113,8 +134,20 @@ export function comPernasDe(pose, outra, quanto) {
   return { ...pose, ...misturar(pernas(pose), pernas(outra), quanto) };
 }
 
-export function esquiva(ms, base, t) {
+// Entra na pose do gesto, segura e volta para a de base
+function gesto(ms, base, alvo, t) {
   if (ms < 0 || ms >= t.fimMs) return base;
   const quanto = ms < t.seguraMs ? suave(ms / t.entraMs) : 1 - suave((ms - t.seguraMs) / (t.fimMs - t.seguraMs));
-  return misturar(base, ABAIXADO, quanto);
+  return misturar(base, alvo, quanto);
+}
+export const esquiva = (ms, base, t) => gesto(ms, base, ABAIXADO, t);
+export const parry = (ms, base, t) => gesto(ms, base, BLOQUEIO, t);
+export const dano = (ms, base, t) => gesto(ms, base, ATINGIDO, t);
+
+// Leva o golpe, cai para a frente e fica no chão
+export function queda(ms, base, t) {
+  if (ms < 0) return base;
+  if (ms < t.entraMs) return misturar(base, ATINGIDO, suave(ms / t.entraMs));
+  const p = Math.min(1, (ms - t.entraMs) / (t.caiMs - t.entraMs));
+  return misturar(ATINGIDO, CAIDO, p * p);
 }

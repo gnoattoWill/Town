@@ -56,7 +56,8 @@ Nada de história ou menu novo ainda. Só o combate com slimes.
 - [ ] Golpe atrasado do Slime Azul e golpe duplo do Slime Vermelho
 - [ ] Decidir cura, MP, derrota, moeda e reaparecimento (GDD, seção 14)
 - [ ] Tela de calibração
-- [ ] Animação de parry, de levar dano e de cair
+- [x] Animação de parry, de levar dano e de cair
+- [x] Herói com roupa de plebeu, sem capa; slimes no mesmo estilo; câmera mais perto na exploração
 - [ ] Tirar a batalha de dentro do `main.js`
 
 **Saída:** 5 pessoas jogam sem explicação, entendem o parry em até 3 minutos e pelo menos 3 pedem para jogar de novo.

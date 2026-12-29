@@ -18,7 +18,8 @@ export function malhaDaPeca(peca, texturaPx) {
     const base = aneis[0][0];
     const alto = aneis[aneis.length - 1][0] - base;
     const folga = 1 / Math.cos(Math.PI / lados);
-    // O anel começa e termina atrás; u = 0,5 é a frente
+    // O anel começa e termina atrás. Com quina na frente, a frente é u = 0,5;
+    // sem quina, é o meio do lado que está à frente: u = 0,5 - 0,5 / lados.
     const voltas = aneis.map(([y, rx, rz, avanco = 0]) =>
       Array.from({ length: lados + 1 }, (_, i) => {
         const passo = i + (peca.quinaNaFrente ? 0 : 0.5);
@@ -26,10 +27,6 @@ export function malhaDaPeca(peca, texturaPx) {
         return ponto(Math.sin(a) * rx * folga, y, Math.cos(a) * rz * folga + avanco, i / lados, (y - base) / alto);
       })
     );
-    if (!peca.quinaNaFrente) {
-      // Metade de um lado para trás, para a emenda ficar no meio das costas da textura
-      for (const volta of voltas) volta.forEach((q, i) => { q.t[0] = (ax + 0.2 + (((i + 0.5) / lados) % 1.0001) * (largura - 0.4)) / texturaPx; });
-    }
     for (let k = 0; k < voltas.length - 1; k++) {
       for (let i = 0; i < lados; i++) quadro(voltas[k][i], voltas[k][i + 1], voltas[k + 1][i + 1], voltas[k + 1][i]);
     }
@@ -53,20 +50,6 @@ export function malhaDaPeca(peca, texturaPx) {
         return ponto(...q, i / 4, 0);
       };
       for (let i = 0; i < 4; i++) triangulo(canto(i), canto(i + 1), ponto(...ponta, (i + 0.5) / 4, 1));
-    }
-  } else if (peca.forma === 'pano') {
-    const { colunas, faixas } = peca;
-    const base = faixas[0][0];
-    const alto = faixas[faixas.length - 1][0] - base;
-    // Visto de trás, por isso x diminui quando u aumenta
-    const linhas = faixas.map(([y, meia, z]) =>
-      Array.from({ length: colunas + 1 }, (_, i) => {
-        const u = i / colunas;
-        return ponto((1 - 2 * u) * meia, y, z - 0.03 * Math.sin(u * Math.PI), u, (y - base) / alto);
-      })
-    );
-    for (let k = 0; k < linhas.length - 1; k++) {
-      for (let i = 0; i < colunas; i++) quadro(linhas[k][i], linhas[k][i + 1], linhas[k + 1][i + 1], linhas[k + 1][i]);
     }
   }
   return { posicoes, uvs };

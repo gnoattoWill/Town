@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Versão | 0.8 (Herói novo, soco no lugar da espada) |
+| Versão | 0.9 (parry, dano e queda animados, slimes novos) |
 | Atualizado em | 29/12/2026 |
 | Gênero | JRPG por turnos com defesa em tempo real |
 | Plataforma | Android (Google Play), protótipo jogável no navegador |
@@ -149,7 +149,7 @@ Multiplicadores: crítico 1,5; fraqueza 1,3; resistência 0,7; postura quebrada 
 
 ## 5. Personagens
 
-`[JÁ EXISTE]` Só o Herói, feito em código com 256 triângulos e 4 cabeças de altura. Olhos, cabelo e roupas são pintados na textura. Ele não usa espada: ataca com a mão. As medidas ficam em `src/data/heroi.js`.
+`[JÁ EXISTE]` Só o Herói, feito em código com 256 triângulos e 4 cabeças de altura. Olhos, cabelo, roupas simples de plebeu e sandálias são pintados na textura. Ele não usa espada: ataca com a mão. As medidas ficam em `src/data/heroi.js`.
 
 | Personagem | Vida | MP | ATQ | Habilidades |
 |---|---|---|---|---|
@@ -220,7 +220,7 @@ Para a 1.0, haverá um **único** mapa grande, com a cidade e as três áreas de
 ## 9. Interface e controles
 
 - Orientação: em pé, jogável com uma mão `[PROPOSTA]`. O protótipo já foi desenhado assim; deitado também funciona.
-- Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom. `[JÁ EXISTE]`
+- Mapa: joystick que aparece onde o dedo toca, toque rápido ataca, pinça dá zoom. O jogo começa com a câmera a menos da metade da distância máxima. `[JÁ EXISTE]`
 - Batalha: as opções (Atacar, Feroz, Defender, Fugir) ficam em um carrossel na direita da tela. Deslizar gira, tocar na do meio usa, e tocar em outra traz para o meio. Cada batalha começa em Atacar. `[JÁ EXISTE]`
 - O jogo não usa emojis, e as cores têm nomes simples (verde, azul, vermelho).
 - Gestos de defesa não devem começar nas bordas usadas pelo Android.
@@ -250,8 +250,8 @@ O som pode sair atrasado no Android, principalmente com fone Bluetooth. O jogo p
 - Estilo: low poly de blocos, cores vivas e chão quadriculado. `[JÁ EXISTE]`
 - Modelos feitos em código, com meta de até 256 triângulos por personagem. Dispensa programa 3D e computador, o que resolve a maior dificuldade do projeto.
 - `.glb` só se um chefe pedir algo que o código não consiga fazer bem.
-- Animações do Herói: parado, correr, guarda, soco e esquiva. `[JÁ EXISTE]`
-- Falta: animação de parry, de levar dano e de cair.
+- Animações do Herói: parado, correr, guarda, soco, esquiva, parry, levar dano e cair. `[JÁ EXISTE]`
+- Os slimes seguem o estilo do Herói: poucos triângulos e rosto pintado na textura. `[JÁ EXISTE]`
 - Falta: todo o som.
 - Animações mínimas por inimigo: parado, cada ataque, dano, postura quebrada, morte.
 - Som: 1 música da cidade, 1 de exploração, 2 de combate, 1 de chefe. O som do parry merece mais capricho que todos os outros.

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { malhaDaPeca } from '../src/core/malha.js';
-import { correndo, descidaDoQuadril, esquiva, guarda, parado, soco } from '../src/core/poses.js';
-import { ESQUIVA, PECAS, SOCO, TEXTURA_PX } from '../src/data/heroi.js';
+import { correndo, dano, descidaDoQuadril, esquiva, guarda, parado, parry, queda, soco } from '../src/core/poses.js';
+import { JANELA } from '../src/combat/defesa.js';
+import { DANO, ESQUIVA, PARRY, PECAS, QUEDA, SOCO, TEXTURA_PX } from '../src/data/heroi.js';
+import { CORPO_SLIME } from '../src/data/slime.js';
 
 const malhas = Object.fromEntries(PECAS.map((p) => [p.nome, malhaDaPeca(p, TEXTURA_PX)]));
 const alturaDaJunta = (nome) => {
@@ -36,12 +38,34 @@ test('o braço está esticado para a frente quando o soco acerta', () => {
   }
 });
 
-test('soco e esquiva começam e terminam na pose de antes', () => {
+test('os gestos começam e terminam na pose de antes', () => {
   const base = guarda(1);
-  for (const [f, t] of [[soco, SOCO], [esquiva, ESQUIVA]]) {
+  for (const [f, t] of [[soco, SOCO], [esquiva, ESQUIVA], [parry, PARRY], [dano, DANO]]) {
     assert.deepEqual(f(0, base, t), base);
     assert.deepEqual(f(t.fimMs, base, t), base);
   }
+});
+
+test('nenhum lado repete ou inverte a textura', () => {
+  for (const p of [...PECAS, CORPO_SLIME].filter((q) => q.forma === 'tubo')) {
+    const { uvs } = malhaDaPeca(p, 128);
+    const doCorpo = uvs.slice(0, p.lados * (p.aneis.length - 1) * 12);
+    for (let i = 0; i < doCorpo.length; i += 6) {
+      const us = [doCorpo[i], doCorpo[i + 2], doCorpo[i + 4]];
+      assert.ok(Math.max(...us) - Math.min(...us) <= p.area[2] / 128 / p.lados + 1e-9, p.nome ?? 'slime');
+    }
+  }
+});
+
+test('o slime cabe em 256 triângulos', () => {
+  assert.ok(malhaDaPeca(CORPO_SLIME, 128).posicoes.length / 9 <= 256);
+});
+
+test('o bloqueio do parry dura toda a janela, e o Herói derrotado fica no chão', () => {
+  assert.ok(PARRY.seguraMs >= JANELA.parryAntes + JANELA.parryDepois);
+  const deitado = queda(QUEDA.caiMs, guarda(0), QUEDA);
+  assert.ok(Math.abs(deitado.corpo[0] - Math.PI / 2) < 1e-9);
+  assert.deepEqual(queda(99999, guarda(0), QUEDA), deitado);
 });
 
 test('a bota mais baixa encosta no chão em todas as poses', () => {
@@ -60,7 +84,7 @@ test('a bota mais baixa encosta no chão em todas as poses', () => {
   };
   for (let i = 0; i < 40; i++) {
     const g = guarda(i / 5);
-    for (const p of [parado(i / 5), correndo(i / 5), g, soco(i * 20, g, SOCO), esquiva(i * 11, g, ESQUIVA)]) {
+    for (const p of [parado(i / 5), correndo(i / 5), g, soco(i * 20, g, SOCO), esquiva(i * 11, g, ESQUIVA), parry(i * 14, g, PARRY), dano(i * 13, g, DANO)]) {
       assert.ok(Math.abs(maisBaixo(p)) < 0.03, `${maisBaixo(p)}`);
     }
   }
