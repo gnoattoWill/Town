@@ -1,0 +1,188 @@
+# TOWN: Roadmap
+
+Atualizado em 29/12/2026. Acompanha o `GDD.md`.
+
+**Regras do roadmap**
+
+- As fases não têm data; têm **condição de saída**. Só avance quando ela for cumprida.
+- Uma tarefa por vez, um commit por tarefa, teste no celular antes da próxima.
+- Ideia nova vai para a lista "Depois", no fim do arquivo.
+
+| Fase | Objetivo | Tamanho |
+|---|---|---|
+| 0 | Base do projeto e link de teste | Pequeno |
+| 1 | Parry divertido com 1 inimigo | Médio |
+| 2 | Fatia vertical: 15 min com qualidade final | Grande |
+| 3 | App Android instalável | Médio |
+| 4 | Conteúdo completo | Muito grande |
+| 5 | Polimento e beta | Grande |
+| 6 | Play Store | Médio |
+
+---
+
+## Fase 0: Base
+
+- [x] Guardar o HTML feito no Gemini em `legacy/`, sem alterar
+- [x] Anotar o que funciona e o que precisa mudar (`legacy/NOTAS.md`)
+- [x] Fixar o Three.js r128 dentro do projeto e remover os CDNs
+- [x] Primeira divisão do código em módulos
+- [x] `GDD.md`, `ROADMAP.md`, `README.md`, `CLAUDE.md`, `CREDITS.md` e `.gitignore`
+- [x] Testes automáticos das regras de combate
+- [x] Medidor de FPS e tempo de toque (Controles → Medidor de FPS)
+- [x] Enviar tudo para o repositório
+- [ ] Ligar o GitHub Pages: Settings → Pages → Deploy from a branch → `main` / root
+- [ ] Anotar o FPS do seu celular no mapa e na batalha
+
+**Saída:** você abre um link no celular e vê a versão mais nova, sem instalar nada.
+
+## Fase 1: Protótipo do parry
+
+Nada de história ou menu novo ainda. Só o combate com slimes.
+
+- [x] Relógio único em milissegundos, com pausa e hit stop
+- [x] Regras de defesa com testes nos limites exatos e a 30, 60 e 120 fps
+- [x] Parry, esquiva, esquiva perfeita, uma tentativa por golpe e contra-ataque
+- [x] Aviso de "cedo" ou "tarde" em milissegundos
+- [x] Slime se encolhe antes de saltar
+- [x] Câmera de batalha que mostra o grupo inteiro com o celular em pé
+- [ ] Som do parry, do golpe e do aviso
+- [ ] Faísca no ponto de contato
+- [ ] Golpe atrasado do Slime Cobalto e golpe duplo do Slime Rubi
+- [ ] Decidir cura, MP, derrota, cristais e reaparecimento (GDD, seção 14)
+- [ ] Tela de calibração
+- [ ] Animação de andar, de levar dano e de cair
+- [ ] Tirar a batalha de dentro do `main.js`
+
+**Saída:** 5 pessoas jogam sem explicação, entendem o parry em até 3 minutos e pelo menos 3 pedem para jogar de novo.
+
+**Se não ficou divertido, pare e ajuste aqui.** Mais conteúdo não conserta combate sem graça.
+
+## Fase 2: Fatia vertical
+
+Quinze minutos do jogo como ele será no lançamento.
+
+- [ ] Fechar as decisões em aberto do GDD (seção 14)
+- [ ] Acabamento final do Herói, de 1 inimigo e de 1 bioma
+- [ ] Pequena parte da cidade, 1 área, 3 inimigos e o Chefe 1
+- [ ] Diferencial de defesa do Herói e da Maga; ordem de turnos por velocidade
+- [ ] Nível, recompensa e 1 equipamento
+- [ ] Salvamento com versão e cópia de segurança
+- [ ] Tutorial jogável
+- [ ] Textos em arquivos separados, prontos para tradução
+- [ ] Medir desempenho em um celular fraco
+
+**Saída:** o trecho roda dentro das metas do GDD, e você sabe quanto tempo levou para fazer 1 inimigo e 1 cenário. Use esse tempo para recalcular o tamanho da Fase 4.
+
+## Fase 3: App Android
+
+Faça antes do conteúdo, porque problemas de aparelho aparecem aqui.
+
+- [ ] Adicionar Capacitor e escolher o `appId` (**não pode mudar depois de publicar**)
+- [ ] Tela cheia, orientação, recorte da câmera e botão Voltar
+- [ ] Pausar jogo e som em segundo plano
+- [ ] Salvamento nativo
+- [ ] Todos os arquivos dentro do app; nada carregado de CDN (já resolvido na Fase 0)
+- [ ] Gerar a chave de assinatura e guardar **2 cópias fora do repositório**
+- [ ] GitHub Actions gerando APK (teste) e AAB (loja), com a chave em *Secrets*
+- [ ] Compilar para Android 16 (API 36) ou superior
+- [ ] Repetir os testes de parry dentro do app, com e sem fone Bluetooth
+- [ ] Criar a conta de desenvolvedor e verificar a identidade
+- [ ] Distribuir pelo teste interno da Play Store
+
+**Saída:** o app instala pela Play Store em 3 celulares diferentes e o parry funciona igual ao navegador.
+
+## Fase 4: Conteúdo
+
+Repita o ciclo por área: inimigos, cenário, chefe, história, equilíbrio, teste.
+
+- [ ] Área 1 (campo) completa
+- [ ] Área 2 (deserto) completa e terceiro personagem
+- [ ] Área 3 (floresta) completa e final
+- [ ] Cidade evoluindo com o progresso
+- [ ] Todas as habilidades e amuletos
+- [ ] Músicas e sons finais
+- [ ] Simulador de batalhas para achar inimigos fortes ou fracos demais
+
+**Saída:** dá para jogar do início aos créditos.
+
+**Plano de corte, nesta ordem:** pulo, amuletos raros, Área 3, terceiro personagem. Nunca corte a qualidade do parry.
+
+## Fase 5: Polimento e beta
+
+- [ ] Congelar: nenhuma função nova
+- [ ] Acessibilidade completa
+- [ ] Revisar textos e traduzir para inglês
+- [ ] Testar em pelo menos 5 aparelhos, incluindo um fraco
+- [ ] Testar: ligação recebida, bateria fraca, app fechado no meio da batalha, pouco espaço
+- [ ] Sessão de 60 minutos sem travar nem perder desempenho
+- [ ] Atualizar por cima de uma versão antiga sem perder o salvamento
+- [ ] Conferir a licença de tudo em `CREDITS.md`
+
+**Saída:** nenhum erro que trave o jogo ou apague progresso.
+
+## Fase 6: Play Store
+
+### Preparação
+
+- [ ] Verificar se o nome está livre: loja, busca e marcas no INPI
+- [ ] Ícone 512×512, imagem de destaque 1024×500, capturas de tela e vídeo curto
+- [ ] Descrição curta e completa em português e inglês
+- [ ] Política de privacidade em uma página pública
+- [ ] Formulários: segurança dos dados, classificação indicativa, público-alvo, anúncios
+- [ ] Se houver venda: perfil de pagamentos e Google Play Billing
+
+### Teste fechado obrigatório
+
+Vale para contas **pessoais** criadas após 13/11/2023.
+
+- [ ] Reunir de 15 a 20 testadores (o mínimo é 12, mas há desistências)
+- [ ] Manter pelo menos 12 inscritos por **14 dias seguidos**
+- [ ] Pedir que joguem de verdade e registrar o que relataram e o que você corrigiu
+- [ ] Pedir acesso à produção e responder ao questionário com detalhes
+
+### Lançamento
+
+- [ ] Conferir de novo a API mínima exigida, que sobe todo ano
+- [ ] Liberação gradual: 10%, 50%, 100%
+- [ ] Acompanhar falhas e avaliações todos os dias na primeira semana
+
+**Saída:** jogo público.
+
+---
+
+## Rotina de trabalho pelo celular
+
+1. Escolha **uma** tarefa deste arquivo.
+2. Peça ao Claude para ler `CLAUDE.md` e o `GDD.md` antes de começar.
+3. Diga o resultado esperado e o que **não** pode mudar.
+4. Peça os testes junto com o código.
+5. Abra o link de teste e jogue.
+6. Funcionou: commit e marque a tarefa. Falhou: envie o erro e uma captura, ou volte ao commit anterior.
+
+Modelo de pedido:
+
+```
+Leia CLAUDE.md e GDD.md.
+Tarefa: [uma tarefa do ROADMAP].
+Pronto quando: [resultado que eu consigo ver].
+Não altere: [arquivos ou sistemas].
+Escreva testes para as regras e rode todos no final.
+```
+
+## Prazos externos
+
+| Item | Regra em 29/12/2026 | Fonte |
+|---|---|---|
+| Versão do Android | Apps novos devem mirar API 36+ | https://support.google.com/googleplay/android-developer/answer/11926878 |
+| Teste fechado | 12 testadores por 14 dias seguidos | https://support.google.com/googleplay/android-developer/answer/14151465 |
+| APK fora da loja | Verificação de desenvolvedor em vigor no Brasil desde 30/09/2026 | https://developer.android.com/developer-verification |
+
+As regras mudam: confira de novo no início das Fases 3 e 6.
+
+## Depois (fora da 1.0)
+
+- Pulo avançado e golpes especiais em câmera lenta
+- Modo só de chefes e Novo Jogo+
+- Conquistas e salvamento na nuvem
+- Controle Bluetooth
+- iOS
